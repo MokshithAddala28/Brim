@@ -9,7 +9,7 @@ struct NotchRootView: View {
     var body: some View {
         let size = vm.isExpanded ? vm.expandedSize : vm.collapsedSize
         let shape = NotchShape(topRadius: vm.topRadius,
-                               bottomRadius: vm.isExpanded ? 26 : vm.collapsedBottomRadius)
+                               bottomRadius: vm.isExpanded ? NotchViewModel.outerRadius : vm.collapsedBottomRadius)
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 shape

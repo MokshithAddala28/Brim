@@ -157,11 +157,19 @@ final class NotchViewModel: ObservableObject {
         CGSize(width: notchSize.width + 2 * wingWidth + 2 * topRadius, height: notchSize.height)
     }
 
-    var headerHeight: CGFloat { max(notchSize.height, 26) }
-    static let tabBarHeight: CGFloat = 30
+    /// The strip beside the camera: tabs on the left, status on the right.
+    var headerHeight: CGFloat { max(notchSize.height, 28) }
+    /// Height of the tab's content under the header.
+    static let contentHeight: CGFloat = 118
+    /// Even margin between the content and the panel's edges; inner corner radii are
+    /// the outer radius minus this, so rounded shapes sit concentric to the panel.
+    static let margin: CGFloat = 12
+    static let outerRadius: CGFloat = 20
+    static var innerRadius: CGFloat { outerRadius - margin }
 
     var expandedSize: CGSize {
-        CGSize(width: max(700, notchSize.width + 480), height: headerHeight + Self.tabBarHeight + 222)
+        CGSize(width: max(600, notchSize.width + 430),
+               height: headerHeight + 4 + Self.contentHeight + Self.margin)
     }
 
     // MARK: Two-finger swipe on the calendar's week strip

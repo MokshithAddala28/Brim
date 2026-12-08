@@ -4,19 +4,19 @@ struct ExpandedView: View {
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var updates = UpdateChecker.shared
 
+    /// Width of each side of the header, left and right of the camera.
+    private var wingWidth: CGFloat {
+        let inner = vm.expandedSize.width - 2 * vm.topRadius - 2 * NotchViewModel.margin
+        return max(0, (inner - vm.notchSize.width) / 2 - 8)
+    }
+
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 4) {
             header
-            if vm.isDragging {
-                Text("Drop it where you want it to go")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.7))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: NotchViewModel.tabBarHeight)
-                DropZonesView(vm: vm)
-            } else {
-                tabBar
-                Group {
+            Group {
+                if vm.isDragging {
+                    DropZonesView(vm: vm)
+                } else {
                     switch vm.settings.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
                     case .calendar: CalendarView(cal: vm.calendar)
@@ -25,11 +25,11 @@ struct ExpandedView: View {
                     case .ai: AIUsageView(ai: vm.ai)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
+        .padding(.horizontal, NotchViewModel.margin)
+        .padding(.bottom, NotchViewModel.margin)
         .overlay(alignment: .bottom) {
             if let toast = vm.toast {
                 Text(toast)
@@ -46,75 +46,122 @@ struct ExpandedView: View {
         .animation(.easeInOut(duration: 0.18), value: vm.isDragging)
     }
 
-    /// The strip beside the physical notch (menu-bar height): display only, no controls.
+    /// The strip beside the camera, the same height as the menu bar notch, so the
+    /// panel reads as the bar continuing down rather than a box under it.
     private var header: some View {
         HStack(spacing: 0) {
-            Text(Date.now, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.6))
-            Spacer(minLength: vm.notchSize.width + 20)
-            HStack(spacing: 10) {
-                Text(Date.now, format: .dateTime.hour().minute())
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundColor(.white.opacity(0.6))
-                BatteryBadge(battery: vm.battery)
+            Group {
+                if vm.isDragging {
+                    Text("Drop it where you want it to go")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.7))
+                        .lineLimit(1)
+                } else {
+                    tabs
+                }
             }
+            .frame(width: wingWidth, alignment: .leading)
+            Spacer(minLength: 0)
+            status.frame(width: wingWidth, alignment: .trailing)
         }
-        .padding(.top, 2)
         .frame(height: vm.headerHeight)
-        .allowsHitTesting(false)
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 6) {
+    private var tabs: some View {
+        HStack(spacing: 0) {
             ForEach(NotchTab.allCases.filter { vm.settings.isVisible($0) }) { t in
+                let selected = vm.tab == t
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) { vm.tab = t }
+                    withAnimation(.easeInOut(duration: 0.18)) { vm.tab = t }
                     if t == .calendar { vm.calendar.reload() }
                 } label: {
                     HStack(spacing: 5) {
-                        Sym(name: t.symbol, size: 11, color: vm.tab == t ? .black : .white.opacity(0.75))
-                        Text(t.title)
+                        Sym(name: t.symbol, size: 10.5, color: selected ? .black : .white.opacity(0.6))
+                        if selected {
+                            Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundColor(.black)
+                                .lineLimit(1).fixedSize()
+                        }
                     }
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(vm.tab == t ? .black : .white.opacity(0.75))
-                        .padding(.horizontal, 11)
-                        .frame(height: 26)
-                        .background(vm.tab == t ? Color.white : Color.white.opacity(0.1), in: Capsule())
-                        .contentShape(Capsule())
+                    .padding(.horizontal, selected ? 8 : 0)
+                    .frame(minWidth: 23)
+                    .frame(height: 21)
+                    .background(selected ? Color.white : Color.clear, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(PressScaleStyle())
+                .buttonStyle(HoverCapsuleStyle(enabled: !selected))
+                .help(t.title)
+                .accessibilityLabel(t.title)
             }
-            Spacer(minLength: 0)
+        }
+    }
+
+    /// Display-only clock and battery, then the two controls.
+    private var status: some View {
+        HStack(spacing: 6) {
             if updates.availableVersion != nil || updates.state == .downloading || updates.state == .installing {
                 Button { if updates.availableVersion != nil { updates.install() } } label: {
-                    HStack(spacing: 5) {
-                        Sym(name: "arrow.down.to.line", size: 11, color: .black)
-                        Text(updatePillTitle)
+                    HStack(spacing: 4) {
+                        Sym(name: "arrow.down.to.line", size: 10, color: .black)
+                        Text(updatePillTitle).lineLimit(1).fixedSize()
                     }
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.black)
-                    .padding(.horizontal, 11)
-                    .frame(height: 26)
+                    .padding(.horizontal, 9)
+                    .frame(height: 20)
                     .background(Color.green, in: Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressScaleStyle())
-                .help("Install the update; Brim restarts when it's done")
+                .help(updates.availableVersion.map { "Install Brim \($0); Brim restarts when it's done" } ?? "Updating Brim")
             }
+            if updates.availableVersion == nil && updates.state != .downloading && updates.state != .installing {
+                Text(Date.now, format: .dateTime.hour().minute())
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundColor(.white.opacity(0.6))
+                    .allowsHitTesting(false)
+            }
+            BatteryBadge(battery: vm.battery).allowsHitTesting(false)
             Button { vm.openSettings() } label: {
-                Sym(name: "gearshape.fill", size: 12, color: .white.opacity(0.7))
-                    .frame(width: 26, height: 26)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                Sym(name: "gearshape.fill", size: 11, color: .white.opacity(0.6))
+                    .frame(width: 21, height: 21)
                     .contentShape(Circle())
             }
-            .buttonStyle(PressScaleStyle())
+            .buttonStyle(HoverCapsuleStyle(enabled: true))
             .help("Settings")
+            .accessibilityLabel("Settings")
         }
-        .frame(height: NotchViewModel.tabBarHeight)
     }
 }
 
+/// Plain control that shows a faint capsule while the pointer is over it.
+struct HoverCapsuleStyle: ButtonStyle {
+    var enabled: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HoverCapsule(configuration: configuration, enabled: enabled)
+    }
+    private struct HoverCapsule: View {
+        let configuration: Configuration
+        let enabled: Bool
+        @StateObject private var hover = HoverFlag()
+        var body: some View {
+            configuration.label
+                .background(Capsule().fill(Color.white.opacity(enabled && hover.on ? 0.12 : 0)))
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+                .onHover { hover.on = $0 }
+        }
+    }
+}
+
+/// Hover state without the @State macro (not available with the command-line tools).
+final class HoverFlag: ObservableObject { @Published var on = false }
+
+/// Thin line that separates side-by-side sections; no boxes.
+struct Hairline: View {
+    var body: some View {
+        Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).padding(.vertical, 6)
+    }
+}
 
 extension ExpandedView {
     var updatePillTitle: String {
@@ -132,8 +179,8 @@ struct BatteryBadge: View {
     var body: some View {
         if let pct = battery.percent {
             HStack(spacing: 4) {
-                Text("\(pct)%").font(.system(size: 11, weight: .semibold).monospacedDigit())
-                Sym(name: symbol(pct), size: 13, weight: .regular,
+                Text("\(pct)%").font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                Sym(name: symbol(pct), size: 12, weight: .regular,
                     color: battery.isCharging ? .green : (pct <= 20 ? .red : .white))
             }
         }
@@ -153,10 +200,10 @@ struct BatteryBadge: View {
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
+        // Sections sit straight on the black; spacing and hairlines separate them.
         content
-            .padding(12)
+            .padding(.vertical, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -189,5 +236,32 @@ struct Sym: View {
                 .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor(color)]))) {
             Image(nsImage: img)
         }
+    }
+}
+
+/// List row with no box of its own: a soft highlight appears under the pointer.
+struct HoverRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
+    private struct Row: View {
+        let configuration: Configuration
+        @StateObject private var hover = HoverFlag()
+        var body: some View {
+            configuration.label
+                .background(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.16 : (hover.on ? 0.09 : 0))))
+                .onHover { hover.on = $0 }
+        }
+    }
+}
+
+/// Vertical scroll area whose last line fades out at the panel's edge instead of being cut.
+struct FadingScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) { content }
+            .mask(VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16)
+            })
     }
 }

@@ -29,6 +29,15 @@ final class NowPlaying: ObservableObject {
 
     var hasTrack: Bool { player != nil && !title.isEmpty }
 
+    /// Self-test only: show a made-up track.
+    func debugSample() {
+        player = .music; title = "Northern Lights"; artist = "The Sample Band"; isPlaying = true
+        duration = 214; basePosition = 63; baseDate = Date()
+        artwork = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in
+            NSGradient(colors: [.systemTeal, .systemIndigo])?.draw(in: r, angle: -45); return true
+        }
+    }
+
     init() {
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(self, selector: #selector(musicChanged), name: .init("com.apple.Music.playerInfo"), object: nil)

@@ -104,6 +104,7 @@ enum SelfTest {
                 let files = (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.map(\.lastPathComponent) ?? []
                 log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
             case "fakecal": vm.calendar.loadSample()
+            case "fakemusic": vm.nowPlaying.debugSample()
             case "dragstate": vm.isDragging = parts[1] == "on"; delay = 0.5
             case "zone": vm.hoveredZone = DropZone(rawValue: parts[1]); delay = 0.5
             case "dropfile", "droptext":

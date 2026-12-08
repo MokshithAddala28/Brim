@@ -49,10 +49,17 @@ struct PressScaleStyle: ButtonStyle {
     }
 }
 
+/// Round icon button: no fill at rest, a soft circle under the pointer.
 struct CircleHighlightStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(Color.white.opacity(configuration.isPressed ? 0.2 : 0.08), in: Circle())
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+    func makeBody(configuration: Configuration) -> some View { Circ(configuration: configuration) }
+    private struct Circ: View {
+        let configuration: Configuration
+        @StateObject private var hover = HoverFlag()
+        var body: some View {
+            configuration.label
+                .background(Color.white.opacity(configuration.isPressed ? 0.2 : (hover.on ? 0.12 : 0)), in: Circle())
+                .scaleEffect(configuration.isPressed ? 0.92 : 1)
+                .onHover { hover.on = $0 }
+        }
     }
 }

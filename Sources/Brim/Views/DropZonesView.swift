@@ -37,17 +37,17 @@ private struct ZoneCard: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack {
-                Circle().fill(tint.opacity(active ? 1 : 0.22)).frame(width: 52, height: 52)
-                Sym(name: zone.symbol, size: 22, color: active ? .white : tint)
+                Circle().fill(tint.opacity(active ? 1 : 0.22)).frame(width: 40, height: 40)
+                Sym(name: zone.symbol, size: 17, color: active ? .white : tint)
             }
             .scaleEffect(active ? 1.12 : 1)
-            Text(zone.title).font(.system(size: 13, weight: .semibold))
+            Text(zone.title).font(.system(size: 12, weight: .semibold))
             Text(zone.subtitle).font(.system(size: 10.5)).foregroundColor(.white.opacity(0.55))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(tint.opacity(active ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(tint.opacity(active ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: active ? [] : [6, 5]))
                 .foregroundColor(tint.opacity(active ? 0.9 : 0.4))
         )

@@ -6,6 +6,9 @@ notch-app category; no code, art or branding was copied.
 
 Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 
+![Brim's Home tab](Screenshots/compact-home.png)
+![Brim's Calendar tab](Screenshots/compact-calendar.png)
+
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".

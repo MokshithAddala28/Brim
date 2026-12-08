@@ -12,8 +12,8 @@ struct ClipboardView: View {
             EmptyState(symbol: "doc.on.clipboard", title: "Clipboard history is empty",
                        detail: "Copy some text and it shows up here. Passwords from password managers are skipped.")
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 4) {
+            FadingScroll {
+                LazyVStack(spacing: 0) {
                     ForEach(clipboard.items) { item in
                         Button {
                             clipboard.copy(item)
@@ -25,16 +25,15 @@ struct ClipboardView: View {
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                 Spacer(minLength: 8)
-                                Text(copiedID == item.id ? "Copied" : item.date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow)))
+                                Text(copiedID == item.id ? "Copied" : (Date().timeIntervalSince(item.date) < 10 ? "now" : item.date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow))))
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundColor(copiedID == item.id ? .green : .white.opacity(0.4))
                             }
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .padding(.vertical, 6)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressScaleStyle())
+                        .buttonStyle(HoverRowStyle())
                         .contextMenu {
                             Button("Copy") { clipboard.copy(item) }
                             Button("Remove") { clipboard.remove(item) }
@@ -56,12 +55,12 @@ struct ShelfView: View {
 
     var body: some View {
         if shelf.urls.isEmpty {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                 .foregroundColor(.white.opacity(targeted ? 0.8 : 0.3))
                 .overlay {
-                    VStack(spacing: 6) {
-                        Sym(name: "tray.and.arrow.down.fill", size: 24, weight: .regular, color: .white.opacity(targeted ? 1 : 0.7))
+                    VStack(spacing: 4) {
+                        Sym(name: "tray.and.arrow.down.fill", size: 20, weight: .regular, color: .white.opacity(targeted ? 1 : 0.7))
                         Text("Drop files here").font(.system(size: 13, weight: .semibold))
                         Text("Drag a file up to the notch to park it. Drag it out again when you need it.")
                             .font(.system(size: 11)).foregroundColor(.white.opacity(0.5))
@@ -83,8 +82,7 @@ struct ShelfView: View {
                     smallButton("Clear", "xmark") { shelf.clear() }
                 }
             }
-            .padding(10)
-            .background(Color.white.opacity(targeted ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.top, 4)
         }
     }
 
@@ -107,7 +105,7 @@ struct ShelfItem: View {
     var body: some View {
         VStack(spacing: 5) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable().frame(width: 48, height: 48)
+                .resizable().frame(width: 40, height: 40)
             Text(url.lastPathComponent)
                 .font(.system(size: 10.5))
                 .lineLimit(2)
@@ -115,7 +113,6 @@ struct ShelfItem: View {
                 .frame(width: 78)
         }
         .padding(6)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(alignment: .topTrailing) {
             Button { shelf.remove(url) } label: {
                 Sym(name: "xmark.circle.fill", size: 13, weight: .regular, color: .white.opacity(0.55))
@@ -146,8 +143,9 @@ struct AIUsageView: View {
             EmptyState(symbol: "sparkles", title: "No Claude Code usage found",
                        detail: "Brim reads Claude Code's local logs in ~/.claude. Nothing leaves your Mac.")
         } else {
-            HStack(spacing: 10) {
+            HStack(spacing: 14) {
                 stat("Last 5 hours", ai.window, accent: .purple)
+                Hairline()
                 stat("Today", ai.today, accent: .blue)
             }
             .overlay(alignment: .bottomTrailing) {
@@ -165,7 +163,7 @@ struct AIUsageView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) { Sym(name: "sparkles", size: 11, color: accent); Text(title) }.font(.system(size: 11, weight: .semibold)).foregroundColor(accent)
                 Text(AIUsage.compact(t.total))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit())
                     .redacted(reason: ai.lastUpdated == nil ? .placeholder : [])
                 Text("tokens · \(t.messages) responses")
                     .font(.system(size: 11)).foregroundColor(.white.opacity(0.55))
