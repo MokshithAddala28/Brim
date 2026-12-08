@@ -1,0 +1,314 @@
+import AppKit
+import Combine
+import SwiftUI
+
+enum NotchTab: String, CaseIterable, Identifiable {
+    case home, calendar, clipboard, shelf, ai
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .home: return "house.fill"
+        case .calendar: return "calendar"
+        case .clipboard: return "doc.on.clipboard.fill"
+        case .shelf: return "tray.full.fill"
+        case .ai: return "sparkles"
+        }
+    }
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .calendar: return "Calendar"
+        case .clipboard: return "Clipboard"
+        case .shelf: return "Shelf"
+        case .ai: return "AI usage"
+        }
+    }
+}
+
+/// Where something dragged up to the notch can go.
+enum DropZone: String, CaseIterable, Identifiable {
+    case airdrop, clipboard, shelf
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .airdrop: return "AirDrop"
+        case .clipboard: return "Clipboard"
+        case .shelf: return "Shelf"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .airdrop: return "Send to a nearby device"
+        case .clipboard: return "Copy, ready to paste"
+        case .shelf: return "Park it for later"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .airdrop: return "airplayaudio"
+        case .clipboard: return "doc.on.clipboard.fill"
+        case .shelf: return "tray.and.arrow.down.fill"
+        }
+    }
+}
+
+/// What the collapsed island shows in its "wings" either side of the notch.
+enum LiveActivity: Equatable {
+    case timerDone, timer, charging, music
+}
+
+final class NotchViewModel: ObservableObject {
+    @Published var isExpanded = false
+    @Published var tab: NotchTab = .home
+    /// True while something is being dragged onto the notch: shows the drop chooser.
+    @Published var isDragging = false
+    /// The drop zone the drag is currently over.
+    @Published var hoveredZone: DropZone?
+    /// Shown briefly after a drop lands ("Copied to Clipboard", ...).
+    @Published private(set) var toast: String?
+    @Published private(set) var hasNotch = true
+    @Published private(set) var notchSize = CGSize(width: 190, height: 32)
+
+    let nowPlaying = NowPlaying()
+    let clipboard = ClipboardHistory()
+    let shelf = Shelf()
+    let pomodoro = PomodoroTimer()
+    let camera = CameraPreview()
+    let settings = Settings.shared
+    /// Opens the Settings window (set by the app delegate).
+    var openSettings: () -> Void = {}
+    let battery = BatteryMonitor()
+    let ai = AIUsage()
+    let calendar = CalendarStore()
+
+    private var bag = Set<AnyCancellable>()
+
+    init() {
+        let publishers: [ObservableObjectPublisher] = [
+            nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange
+        ]
+        for p in publishers {
+            p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        }
+        // Settings changed: refresh the Pomodoro lengths and leave any tab that was hidden.
+        settings.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                self.pomodoro.settingsChanged()
+                if !self.settings.isVisible(self.tab) { self.tab = .home }
+            }
+            .store(in: &bag)
+        // The camera may only run while the notch is open on Home.
+        Publishers.CombineLatest($isExpanded, $tab)
+            .sink { [weak self] expanded, tab in self?.camera.isVisible = expanded && tab == .home }
+            .store(in: &bag)
+    }
+
+    func apply(_ g: NotchGeometry) {
+        hasNotch = g.hasNotch
+        notchSize = g.notchSize
+    }
+
+    // MARK: State
+
+    var activity: LiveActivity? {
+        if settings.activityPomodoro {
+            if pomodoro.justFinished != nil { return .timerDone }
+            if pomodoro.isRunning { return .timer }
+        }
+        if settings.activityCharging && battery.flash { return .charging }
+        if settings.activityMusic && nowPlaying.isPlaying { return .music }
+        return nil
+    }
+
+    func expand() {
+        guard !isExpanded else { return }
+        if settings.startTab == .home && !isDragging { tab = .home }
+        isExpanded = true
+        Haptic.notchOpened()
+        nowPlaying.resync()
+        if tab == .ai { ai.refresh() }
+        if tab == .calendar { calendar.reload() }
+        camera.refreshAccess()
+    }
+
+    func collapse() {
+        guard isExpanded else { return }
+        isExpanded = false
+        isDragging = false
+        hoveredZone = nil
+    }
+
+    // MARK: Geometry
+
+    var topRadius: CGFloat { hasNotch ? 8 : 0 }
+    var collapsedBottomRadius: CGFloat { hasNotch ? 10 : notchSize.height / 2 }
+
+    var wingWidth: CGFloat {
+        switch activity {
+        case nil: return 0
+        case .music: return max(notchSize.height + 6, 38)
+        case .timer, .timerDone, .charging: return 64
+        }
+    }
+
+    var collapsedSize: CGSize {
+        CGSize(width: notchSize.width + 2 * wingWidth + 2 * topRadius, height: notchSize.height)
+    }
+
+    var headerHeight: CGFloat { max(notchSize.height, 26) }
+    static let tabBarHeight: CGFloat = 30
+
+    var expandedSize: CGSize {
+        CGSize(width: max(700, notchSize.width + 480), height: headerHeight + Self.tabBarHeight + 222)
+    }
+
+    // MARK: Two-finger swipe on the calendar's week strip
+
+    /// The week strip's frame in the panel (top-left origin), reported by the view.
+    var weekStripFrame: CGRect { calendar.stripFrame }
+    private var swipeActive = false
+    private var swipeLocked = false
+
+    /// Horizontal two-finger scrolls over the date row move through the days: the dates
+    /// follow the fingers, each day that passes gives a haptic tick and selects the next
+    /// day, a flick keeps coasting, and it always comes to rest exactly on a day.
+    /// Returns true if the event was used.
+    func handleScroll(at point: CGPoint, deltaX: CGFloat, deltaY: CGFloat, began: Bool, ended: Bool, momentum: Bool) -> Bool {
+        let cal = calendar
+        if began {
+            snapWork?.cancel(); snapWork = nil
+            swipeActive = isExpanded && tab == .calendar && !isDragging
+                && weekStripFrame.insetBy(dx: -6, dy: -10).contains(point)
+            if swipeActive { cal.finishSettle(); swipeLocked = false }
+        }
+        if momentum {
+            // The coast after a flick: keep moving, then rest on a day when it ends.
+            guard coasting else { return false }
+            snapWork?.cancel(); snapWork = nil
+            moveDays(by: deltaX * 0.9)
+            scheduleSnap(after: 0.12)
+            return true
+        }
+        guard swipeActive else { return false }
+        if !ended {
+            // Decide once per gesture whether it's sideways (ours) or up/down (not ours).
+            if !swipeLocked && (abs(deltaX) > 0.5 || abs(deltaY) > 0.5) {
+                if abs(deltaY) > abs(deltaX) * 1.2 { swipeActive = false; cal.snapToDay(); return false }
+                swipeLocked = true
+            }
+            moveDays(by: deltaX)
+            return true
+        }
+        // Fingers lifted: a coast may follow; if none comes, rest on the nearest day.
+        swipeActive = false
+        coasting = swipeLocked
+        scheduleSnap(after: 0.08)
+        return true
+    }
+
+    private var snapWork: DispatchWorkItem?
+    private var coasting = false
+
+    private func moveDays(by dx: CGFloat) {
+        let cal = calendar
+        cal.pageOffset += dx
+        let half = cal.dayWidth / 2
+        while cal.pageOffset <= -half { cal.stepDay(1); Haptic.dayScrolled() }
+        while cal.pageOffset >= half { cal.stepDay(-1); Haptic.dayScrolled() }
+    }
+
+    private func scheduleSnap(after s: Double) {
+        snapWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            self?.coasting = false
+            self?.calendar.snapToDay()
+        }
+        snapWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
+    }
+
+    // MARK: Drops
+
+    /// What a drop carried, once loaded.
+    struct Payload {
+        var files: [URL] = []
+        var links: [URL] = []
+        var texts: [String] = []
+        var images: [NSImage] = []
+        var isEmpty: Bool { files.isEmpty && links.isEmpty && texts.isEmpty && images.isEmpty }
+        var shareItems: [Any] {
+            var a: [Any] = []
+            a += files; a += links; a += texts; a += images
+            return a
+        }
+    }
+
+    func handleDrop(_ providers: [NSItemProvider], zone: DropZone) -> Bool {
+        guard !providers.isEmpty else { return false }
+        Self.load(providers) { [weak self] payload in self?.deliver(payload, to: zone) }
+        isDragging = false
+        hoveredZone = nil
+        return true
+    }
+
+    static func load(_ providers: [NSItemProvider], completion: @escaping (Payload) -> Void) {
+        var payload = Payload()
+        let group = DispatchGroup()
+        let lock = NSLock()
+        for p in providers {
+            group.enter()
+            if p.canLoadObject(ofClass: URL.self) {
+                _ = p.loadObject(ofClass: URL.self) { url, _ in
+                    lock.lock()
+                    if let url { if url.isFileURL { payload.files.append(url) } else { payload.links.append(url) } }
+                    lock.unlock(); group.leave()
+                }
+            } else if p.canLoadObject(ofClass: NSImage.self) {
+                _ = p.loadObject(ofClass: NSImage.self) { img, _ in
+                    lock.lock(); if let img = img as? NSImage { payload.images.append(img) }; lock.unlock(); group.leave()
+                }
+            } else if p.canLoadObject(ofClass: NSString.self) {
+                _ = p.loadObject(ofClass: NSString.self) { str, _ in
+                    lock.lock(); if let str = str as? String { payload.texts.append(str) }; lock.unlock(); group.leave()
+                }
+            } else {
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { completion(payload) }
+    }
+
+    /// Sends a loaded drop to the chosen place. `airDropper` is swapped out by the self-test.
+    var airDropper: ([Any]) -> Void = { items in
+        NSApp.activate(ignoringOtherApps: true) // AirDrop's picker needs Brim in front
+        NSSharingService(named: .sendViaAirDrop)?.perform(withItems: items)
+    }
+
+    func deliver(_ p: Payload, to zone: DropZone) {
+        guard !p.isEmpty else { return }
+        switch zone {
+        case .airdrop:
+            airDropper(p.shareItems)
+            showToast("Opening AirDrop…")
+        case .clipboard:
+            if !p.files.isEmpty { clipboard.store(files: p.files) }
+            else if let img = p.images.first { clipboard.store(image: img) }
+            else { clipboard.store(text: (p.links.map(\.absoluteString) + p.texts).joined(separator: "\n")) }
+            tab = .clipboard
+            showToast("Copied to Clipboard")
+        case .shelf:
+            p.files.forEach { shelf.add($0) }
+            tab = .shelf
+            showToast(p.files.isEmpty ? "Only files can go on the Shelf" : "Added to Shelf")
+        }
+    }
+
+    private func showToast(_ text: String) {
+        toast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            if self?.toast == text { self?.toast = nil }
+        }
+    }
+}

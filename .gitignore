@@ -1,0 +1,5 @@
+.build/
+.swiftpm/
+Brim.app/
+dist/
+.DS_Store

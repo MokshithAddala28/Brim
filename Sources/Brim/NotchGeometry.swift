@@ -1,0 +1,28 @@
+import AppKit
+
+/// Where the island lives on a screen: the real notch on notched MacBooks,
+/// or a pill at the top centre of any other display.
+struct NotchGeometry {
+    let hasNotch: Bool
+    let notchSize: CGSize
+    let centerX: CGFloat
+
+    init(screen: NSScreen) {
+        let top = screen.safeAreaInsets.top
+        if top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            let width = screen.frame.width - left.width - right.width
+            hasNotch = true
+            notchSize = CGSize(width: width, height: top)
+            centerX = screen.frame.minX + left.width + width / 2
+        } else {
+            hasNotch = false
+            let h = max(NSStatusBar.system.thickness, 24)
+            notchSize = CGSize(width: 130, height: h)
+            centerX = screen.frame.midX
+        }
+    }
+
+    static func preferredScreen() -> NSScreen? {
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
+    }
+}

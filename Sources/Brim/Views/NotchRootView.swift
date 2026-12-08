@@ -1,0 +1,145 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+let brimSpring = Animation.spring(response: 0.42, dampingFraction: 0.8)
+
+struct NotchRootView: View {
+    @ObservedObject var vm: NotchViewModel
+
+    var body: some View {
+        let size = vm.isExpanded ? vm.expandedSize : vm.collapsedSize
+        let shape = NotchShape(topRadius: vm.topRadius,
+                               bottomRadius: vm.isExpanded ? 26 : vm.collapsedBottomRadius)
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                shape
+                    .fill(Color.black)
+                    .shadow(color: .black.opacity(vm.isExpanded ? 0.45 : 0), radius: 14, y: 6)
+                ZStack(alignment: .top) {
+                    if vm.isExpanded {
+                        ExpandedView(vm: vm)
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).animation(brimSpring.delay(0.05)),
+                                removal: .opacity.animation(.easeOut(duration: 0.12))))
+                    } else {
+                        CollapsedView(vm: vm)
+                            .transition(.opacity.animation(.easeInOut(duration: 0.18)))
+                    }
+                }
+                .padding(.horizontal, vm.topRadius)
+                .clipShape(shape)
+                if vm.isDragging {
+                    shape.stroke(Color.white.opacity(0.35), lineWidth: 1.5)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(brimSpring, value: vm.isExpanded)
+        .animation(brimSpring, value: vm.activity)
+        .environment(\.colorScheme, .dark)
+        .symbolRenderingMode(.monochrome)
+        .foregroundColor(.white)
+    }
+}
+
+// MARK: - Collapsed (live activities in the wings)
+
+struct CollapsedView: View {
+    @ObservedObject var vm: NotchViewModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            leading
+                .frame(width: vm.wingWidth, alignment: .leading)
+                .padding(.leading, 6)
+            Spacer(minLength: 0)
+            trailing
+                .frame(width: vm.wingWidth, alignment: .trailing)
+                .padding(.trailing, 8)
+        }
+        .frame(height: vm.notchSize.height)
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch vm.activity {
+        case .music:
+            ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.notchSize.height - 10, 18), radius: 5)
+        case .timer:
+            Sym(name: vm.pomodoro.phase.symbol, size: 12, color: vm.pomodoro.phase.color)
+        case .timerDone:
+            Sym(name: "bell.fill", size: 13, color: (vm.pomodoro.justFinished ?? .focus).color)
+                .symbolEffectBounce()
+        case .charging:
+            Sym(name: "bolt.fill", size: 13, color: .green)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var trailing: some View {
+        switch vm.activity {
+        case .music:
+            EqualizerBars(active: vm.nowPlaying.isPlaying)
+        case .timer:
+            Text(TimeFormat.clock(vm.pomodoro.remaining))
+                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundColor(vm.pomodoro.phase.color)
+        case .timerDone:
+            Text(vm.pomodoro.justFinished == .focus ? "Break" : "Focus")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundColor((vm.pomodoro.justFinished ?? .focus).color)
+        case .charging:
+            Text("\(vm.battery.percent ?? 0)%")
+                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundColor(.green)
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+struct EqualizerBars: View {
+    var active: Bool
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.22)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    let h = active ? 4 + 9 * abs(sin(t * (2.1 + Double(i) * 0.7) + Double(i))) : 3
+                    Capsule().fill(Color.white.opacity(0.9)).frame(width: 2.5, height: h)
+                }
+            }
+            .frame(height: 14)
+            .animation(.easeInOut(duration: 0.22), value: t)
+        }
+    }
+}
+
+struct ArtworkView: View {
+    var image: NSImage?
+    var size: CGFloat
+    var radius: CGFloat
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    LinearGradient(colors: [Color(white: 0.28), Color(white: 0.14)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Sym(name: "music.note", size: size * 0.42, color: .white.opacity(0.7))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+extension View {
+    @ViewBuilder func symbolEffectBounce() -> some View {
+        if #available(macOS 15.0, *) { self.symbolEffect(.bounce, options: .repeating) } else { self }
+    }
+}

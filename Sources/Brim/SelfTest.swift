@@ -1,0 +1,241 @@
+import AppKit
+import SwiftUI
+
+/// Developer self-test: `Brim --selftest <script> <outdir>`.
+/// Runs a small script against the real panel, in-process: expand/collapse, switch
+/// tabs, send real mouse-down/up events to points in the window, and save PNG
+/// snapshots of what the window draws. Never runs in normal use.
+///
+/// Script lines (coordinates are window points from the top-left):
+///   expand | collapse | tab <name> | click <x> <y> | snap <name> | wait <sec> | state | quit
+enum SelfTest {
+    static var isActive: Bool { CommandLine.arguments.contains("--selftest") }
+    /// Set by the window controller: run hover logic at a screen point.
+    static var hover: ((NSPoint, Bool) -> Void)?
+    /// Screen point at the top centre of the notch.
+    static var screenTop: (() -> NSPoint)?
+    static var notes: [String] = []
+    static func note(_ s: String) { notes.append(s) }
+
+    static func run(vm: NotchViewModel, panel: NSPanel) {
+        vm.openSettings = { SelfTest.note("settings opened") } // never pop a real window in a test
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--selftest"), args.count > i + 2,
+              let script = try? String(contentsOfFile: args[i + 1], encoding: .utf8) else { exit(2) }
+        let out = URL(fileURLWithPath: args[i + 2])
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        var log = "window \(Int(panel.frame.width))x\(Int(panel.frame.height)) at \(panel.frame.origin) level \(panel.level.rawValue)\n"
+        let lines = script.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+
+        let savedClipboard = NSPasteboard.general.string(forType: .string)
+        func write() {
+            NSPasteboard.general.clearContents()
+            if let savedClipboard { NSPasteboard.general.setString(savedClipboard, forType: .string) }
+            vm.shelf.clear()
+            writeLog()
+        }
+        func writeLog() { try? log.write(to: out.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8) }
+
+        vm.airDropper = { items in log += "airdrop called with \(items.count) item(s): \(items.map { String(describing: $0) }.joined(separator: ", "))\n" }
+
+        func key(_ chars: String, code: UInt16) {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: panel.windowNumber, context: nil, characters: chars,
+                                            charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) {
+                    panel.sendEvent(e)
+                }
+            }
+        }
+
+        func step(_ n: Int) {
+            guard n < lines.count else { write(); exit(0) }
+            let parts = lines[n].split(separator: " ").map(String.init)
+            var delay = 0.15
+            switch parts[0] {
+            case "expand": vm.expand(); delay = 0.8
+            case "collapse": vm.collapse(); delay = 0.8
+            case "tab": vm.tab = NotchTab(rawValue: parts[1]) ?? .home; delay = 0.5
+            case "wait": delay = Double(parts[1]) ?? 1
+            case "state":
+                log += "state: expanded=\(vm.isExpanded) tab=\(vm.tab.rawValue) pomodoro=\(vm.pomodoro.phase.rawValue)/\(vm.pomodoro.isRunning ? "running" : "stopped")/\(Int(vm.pomodoro.remaining))s/done\(vm.pomodoro.completedFocus) clip=\(vm.clipboard.items.count) shelf=\(vm.shelf.urls.count) activity=\(String(describing: vm.activity)) dragging=\(vm.isDragging) toast=\(vm.toast ?? "-") ignoresMouse=\(panel.ignoresMouseEvents)\n"
+            case "click":
+                let x = Double(parts[1]) ?? 0, y = Double(parts[2]) ?? 0
+                let h = panel.contentView?.bounds.height ?? panel.frame.height
+                let p = NSPoint(x: x, y: h - y)
+                let hit = panel.contentView?.hitTest(p)
+                log += "click \(Int(x)),\(Int(y)) hit=\(hit.map { String(describing: type(of: $0)) } ?? "nil")\n"
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                        panel.sendEvent(e)
+                    }
+                }
+                delay = 0.5
+            case "snap":
+                if let v = panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(parts[1] + ".png"))
+                }
+            case "hover", "drag":
+                // dx/dy are offsets in points from the top-centre of the notch (dy downward).
+                let o = screenTop?() ?? .zero
+                let p = NSPoint(x: o.x + (Double(parts[1]) ?? 0), y: o.y - (Double(parts[2]) ?? 0))
+                hover?(p, parts[0] == "drag")
+                log += "\(parts[0]) \(parts[1]),\(parts[2]) -> expanded=\(vm.isExpanded) tab=\(vm.tab.rawValue)\n"
+                delay = parts.count > 3 ? Double(parts[3]) ?? 0.6 : 0.6
+            case "update":
+                // update feed <file> | check | install | state
+                let u = UpdateChecker.shared
+                switch parts[1] {
+                case "feed": u.testFeedURL = URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))
+                case "check": u.check(userInitiated: true); delay = 2
+                case "install": u.install(relaunch: false) { ok in SelfTest.note("install finished ok=\(ok)") }; delay = 8
+                default: break
+                }
+                log += "update: current=\(u.currentVersion) state=\(u.state) configured=\(u.isConfigured)\n"
+            case "notes": log += "notes: \(SelfTest.notes)\n"; SelfTest.notes = []
+            case "copytext":
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(parts.dropFirst().joined(separator: " "), forType: .string)
+                delay = 1.2
+            case "shelfadd": vm.shelf.add(URL(fileURLWithPath: parts.dropFirst().joined(separator: " ")))
+            case "pasteboard":
+                let files = (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.map(\.lastPathComponent) ?? []
+                log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
+            case "fakecal": vm.calendar.loadSample()
+            case "dragstate": vm.isDragging = parts[1] == "on"; delay = 0.5
+            case "zone": vm.hoveredZone = DropZone(rawValue: parts[1]); delay = 0.5
+            case "dropfile", "droptext":
+                let zone = DropZone(rawValue: parts[1]) ?? .shelf
+                let rest = parts.dropFirst(2).joined(separator: " ")
+                let provider = parts[0] == "dropfile" ? NSItemProvider(contentsOf: URL(fileURLWithPath: rest))! : NSItemProvider(object: rest as NSString)
+                vm.isDragging = true
+                let ok = vm.handleDrop([provider], zone: zone)
+                log += "\(parts[0]) to \(zone.rawValue) accepted=\(ok)\n"
+                delay = 0.8
+            case "type": parts.dropFirst().joined(separator: " ").forEach { key(String($0), code: 0) }; delay = 0.4
+            case "return": key("\r", code: 36); delay = 0.5
+            case "keywindow":
+                log += "key=\(panel.isKeyWindow) firstResponder=\(panel.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")\n"
+            case "reminders": log += "reminders: \(vm.calendar.reminders.map(\.title)) draft='\(vm.calendar.draft)' due=\(vm.calendar.draftDue.rawValue)\n"
+            case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+            case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+            case "pomo":
+                switch parts[1] {
+                case "start": vm.pomodoro.start()
+                case "pause": vm.pomodoro.pause()
+                case "skip": vm.pomodoro.skip()
+                case "reset": vm.pomodoro.reset()
+                case "fast": vm.pomodoro.debugSetRemaining(Double(parts[2]) ?? 1)
+                default: break
+                }
+                delay = 0.4
+            case "set":
+                let st = Settings.shared, v = parts.count > 2 ? parts[2] : ""
+                switch parts[1] {
+                case "haptic": st.hapticStrength = Settings.HapticStrength(rawValue: v.capitalized) ?? .medium
+                case "opendelay": st.openDelay = Settings.OpenDelay(rawValue: v.capitalized) ?? .instant
+                case "starttab": st.startTab = v == "home" ? .home : .last
+                case "camera": st.showCamera = v == "on"
+                case "calendar": st.showCalendar = v == "on"
+                case "ai": st.showAI = v == "on"
+                case "music": st.activityMusic = v == "on"
+                case "pomoactivity": st.activityPomodoro = v == "on"
+                case "focus": st.focusMinutes = Int(v) ?? 25
+                case "sessions": st.sessionsBeforeLongBreak = Int(v) ?? 4
+                case "autostart": st.autoStartNext = v == "on"
+                case "sound": st.pomodoroSound = v == "on"
+                case "pomohaptic": st.hapticOnPomodoro = v == "on"
+                case "scrollhaptic": st.hapticOnScroll = v == "on"
+                case "reset": st.resetToDefaults()
+                default: log += "unknown setting \(parts[1])\n"
+                }
+                delay = 0.4
+            case "camera":
+                if parts.count > 1 {
+                    let map: [String: CameraPreview.Access] = ["granted": .granted, "denied": .denied, "unknown": .unknown, "none": .noCamera]
+                    vm.camera.debugSetAccess(map[parts[1]] ?? .unknown)
+                }
+                log += "camera: access=\(vm.camera.access) wantsOn=\(vm.camera.wantsOn) visible=\(vm.camera.isVisible) running=\(vm.camera.isRunning) wouldRun=\(vm.camera.wouldRun)\n"
+            case "swipe":
+                // swipe <dx> [dy] [strip|off]: a two-finger swipe over the week strip (or away from it)
+                let dx = Double(parts[1]) ?? 0, dy = parts.count > 2 ? Double(parts[2]) ?? 0 : 0
+                let f = vm.calendar.stripFrame
+                let p = (parts.count > 3 && parts[3] == "off") ? CGPoint(x: f.midX, y: f.maxY + 80) : CGPoint(x: f.midX, y: f.midY)
+                var used = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: true, ended: false, momentum: false)
+                for _ in 0..<6 { used = vm.handleScroll(at: p, deltaX: dx / 6, deltaY: dy / 6, began: false, ended: false, momentum: false) || used }
+                _ = vm.handleScroll(at: p, deltaX: dx / 2, deltaY: 0, began: false, ended: false, momentum: true)
+                _ = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+                log += "swipe \(Int(dx)),\(Int(dy)) at \(Int(p.x)),\(Int(p.y)) used=\(used) week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+                delay = 0.5
+            case "fingers":
+                // fingers down | move <dx> [dy] | up | momentum <dx>: one step of a trackpad swipe over the strip
+                let f = vm.calendar.stripFrame, p = CGPoint(x: f.midX, y: f.midY)
+                var used = false
+                switch parts[1] {
+                case "down": used = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: true, ended: false, momentum: false)
+                case "move":
+                    let dx = Double(parts[2]) ?? 0, dy = parts.count > 3 ? Double(parts[3]) ?? 0 : 0
+                    for _ in 0..<4 { used = vm.handleScroll(at: p, deltaX: dx / 4, deltaY: dy / 4, began: false, ended: false, momentum: false) || used }
+                case "momentum": used = vm.handleScroll(at: p, deltaX: Double(parts[2]) ?? 0, deltaY: 0, began: false, ended: false, momentum: true)
+                case "flick":
+                    // Fingers lift, then the coast arrives right away in small steps, like a real trackpad.
+                    _ = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+                    let total = Double(parts[2]) ?? 0
+                    for i in 0..<10 {
+                        let step = total * Double(10 - i) / 55   // slowing down
+                        used = vm.handleScroll(at: p, deltaX: step, deltaY: 0, began: false, ended: false, momentum: true) || used
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.016))
+                    }
+                default: used = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+                }
+                log += "fingers \(parts.dropFirst().joined(separator: " ")) used=\(used) offset=\(Int(vm.calendar.pageOffset))\n"
+                delay = 0.15
+            case "week":
+                log += "week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day())) offset=\(Int(vm.calendar.pageOffset)) selected=\(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())) haptics=\(Haptic.fired)\n"
+                Haptic.fired = []
+            case "realswipe":
+                // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+                let f = vm.calendar.stripFrame
+                let h = panel.contentView?.bounds.height ?? 0
+                let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+                let primaryH = NSScreen.screens.first?.frame.height ?? 0
+                let dx = Int32(Double(parts[1]) ?? 0)
+                for (i, phase) in [(0, 1), (1, 2), (2, 2), (3, 4)] { // began, changed, changed, ended
+                    guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0,
+                                           wheel2: i == 0 || i == 3 ? 0 : dx / 2, wheel3: 0) else { continue }
+                    cg.location = CGPoint(x: screenPt.x, y: primaryH - screenPt.y)
+                    cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+                    cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                    cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+                    cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+                    if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+                }
+                log += "realswipe \(dx) -> week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+                delay = 0.5
+            case "events":
+                log += "events on \(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())): \(vm.calendar.eventsForSelectedDay.map { "\($0.title)@\($0.isAllDay ? "allday" : $0.start.formatted(.dateTime.hour().minute()))-\($0.end.formatted(.dateTime.hour().minute()))" }) adding=\(vm.calendar.isAddingEvent) start=\(vm.calendar.eventStart.formatted(.dateTime.hour().minute())) len=\(vm.calendar.eventLength.rawValue)\n"
+            case "tabs": log += "visible tabs: \(NotchTab.allCases.filter { vm.settings.isVisible($0) }.map(\.rawValue))\n"
+            case "settingswindow":
+                // Render the Settings window off-screen so it never takes focus.
+                let host = NSHostingView(rootView: SettingsView())
+                let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 480, height: 1180), styleMask: [.borderless], backing: .buffered, defer: false)
+                w.contentView = host
+                w.orderBack(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("settings.png"))
+                    }
+                    w.orderOut(nil)
+                }
+                delay = 1.2
+            case "quit": write(); exit(0)
+            default: log += "unknown: \(lines[n])\n"
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { step(n + 1) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { step(0) }
+    }
+}
