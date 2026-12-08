@@ -12,6 +12,7 @@ ditto Brim.app "$STAGE/Brim.app"
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read Me.txt" <<'TXT'
 Brim: your notch, extended
+For macOS 13 or newer, on Apple silicon and Intel Macs.
 
 1. Drag Brim onto the Applications folder.
 2. Open Brim from Applications.

@@ -4,6 +4,8 @@ An original Dynamic-Island-style app for the MacBook notch, built from scratch i
 Swift/SwiftUI. Feature ideas were studied (clean-room, public website only) from the
 notch-app category; no code, art or branding was copied.
 
+Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
+
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".

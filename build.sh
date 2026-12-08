@@ -9,11 +9,18 @@ VERSION=$(cat VERSION 2>/dev/null || echo 0.1.0)
 BUILD=$(date +%Y%m%d%H%M)
 # GitHub repository ("owner/name") whose releases Brim checks for updates. Empty = no updates.
 UPDATE_REPO=$(cat UPDATE_REPO 2>/dev/null | tr -d ' \n' || true)
-swift build -c release
+# Universal: one build for Apple silicon, one for Intel, joined with lipo.
+# Each is copied out right after building because both can share an output folder.
+BIN=$(mktemp -d)
+for ARCH in arm64 x86_64; do
+  swift build -c release --triple "$ARCH-apple-macosx13.0"
+  cp "$(swift build -c release --triple "$ARCH-apple-macosx13.0" --show-bin-path)/Brim" "$BIN/Brim-$ARCH"
+done
 APP=Brim.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/Brim" "$APP/Contents/MacOS/Brim"
+lipo -create "$BIN/Brim-arm64" "$BIN/Brim-x86_64" -output "$APP/Contents/MacOS/Brim"
+rm -rf "$BIN"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -46,4 +53,4 @@ if security find-identity -v -p codesigning 2>/dev/null | grep -q "Brim Local Si
   IDENTITY="Brim Local Signing"
 fi
 codesign --force --sign "$IDENTITY" "$APP" >/dev/null 2>&1 || codesign --force --sign - "$APP"
-echo "Built $(pwd)/$APP (version $VERSION, signed: $([ "$IDENTITY" = "-" ] && echo ad hoc || echo "$IDENTITY"))"
+echo "Built $(pwd)/$APP (version $VERSION, $(lipo -archs "$APP/Contents/MacOS/Brim" | tr " " "+"), signed: $([ "$IDENTITY" = "-" ] && echo ad hoc || echo "$IDENTITY"))"
