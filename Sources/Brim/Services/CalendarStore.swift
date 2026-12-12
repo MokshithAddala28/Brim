@@ -88,6 +88,24 @@ final class CalendarStore: ObservableObject {
         reloadEvents()
     }
 
+    /// Back to today's date and week, e.g. when the notch closes after browsing other days.
+    /// Leaves a half-filled new-event form alone.
+    func resetToToday() {
+        guard !isAddingEvent else { return }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let week = cal.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        guard !cal.isDate(selectedDay, inSameDayAs: today) || weekStart != week || pageOffset != 0 else { return }
+        finishSettle()
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) {
+            pageOffset = 0
+            selectedDay = today
+            weekStart = week
+        }
+        reloadEvents()
+    }
+
     /// Mid-swipe: the row moved half a day over, so step one day and keep the rest
     /// of the drag (no visible jump in the dates).
     func stepDay(_ n: Int) {

@@ -72,6 +72,22 @@ enum SelfTest {
                     }
                 }
                 delay = 0.5
+            case "mousedrag":
+                // mousedrag x1 y1 x2 y2: press, slide in steps, release (window points from the top-left).
+                let v = parts.dropFirst().compactMap { Double($0) }
+                let h = panel.contentView?.bounds.height ?? panel.frame.height
+                func send(_ type: NSEvent.EventType, _ x: Double, _ y: Double) {
+                    if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: h - y), modifierFlags: [],
+                                                  timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                                  context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { panel.sendEvent(e) }
+                }
+                send(.leftMouseDown, v[0], v[1])
+                for i in 1...12 {
+                    let f = Double(i) / 12
+                    send(.leftMouseDragged, v[0] + (v[2] - v[0]) * f, v[1] + (v[3] - v[1]) * f)
+                }
+                send(.leftMouseUp, v[2], v[3])
+                delay = 0.6
             case "snap":
                 if let v = panel.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                     v.cacheDisplay(in: v.bounds, to: rep)
@@ -120,6 +136,13 @@ enum SelfTest {
             case "keywindow":
                 log += "key=\(panel.isKeyWindow) firstResponder=\(panel.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")\n"
             case "reminders": log += "reminders: \(vm.calendar.reminders.map(\.title)) draft='\(vm.calendar.draft)' due=\(vm.calendar.draftDue.rawValue)\n"
+            case "convert":
+                if let t = ConvertTarget(rawValue: parts[1]) { vm.convert?.run(t) }
+                delay = parts.count > 2 ? Double(parts[2]) ?? 3 : 3
+            case "convertstate":
+                log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) kind=\($0.kind) targets=\($0.targets.map(\.rawValue)) state=\($0.state)" } ?? "none")\n"
+            case "battery":
+                vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging"); delay = 0.5
             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
             case "pomo":

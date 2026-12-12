@@ -46,6 +46,13 @@ final class BatteryMonitor: ObservableObject {
         if !found { percent = nil }
     }
 
+    /// Self-test only: pretend the charger state changed.
+    func debugSet(plugged: Bool, charging: Bool) {
+        if plugged && !isPluggedIn { showFlash() }
+        isPluggedIn = plugged
+        isCharging = charging
+    }
+
     private func showFlash() {
         flash = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.flash = false }

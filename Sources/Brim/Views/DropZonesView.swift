@@ -29,7 +29,7 @@ private struct ZoneCard: View {
     private var tint: Color {
         switch zone {
         case .airdrop: return .blue
-        case .clipboard: return .green
+        case .convert: return .purple
         case .shelf: return .orange
         }
     }

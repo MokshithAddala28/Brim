@@ -151,6 +151,7 @@ final class NotchWindowController {
     /// Hover logic, given a point in screen coordinates (separate so the self-test can drive it).
     func handleMouse(at p: NSPoint, pressed: Bool = NSEvent.pressedMouseButtons & 1 != 0) {
         lastPoint = p
+        publishPointer(p)
         let openRect = shapeRect(vm.expandedSize).insetBy(dx: -14, dy: -14)
         if pressed && !wasPressed { pressBeganInside = vm.isExpanded && openRect.contains(p) }
         if !pressed && wasPressed {
@@ -202,5 +203,19 @@ final class NotchWindowController {
                 openWork?.cancel(); openWork = nil
             }
         }
+    }
+}
+
+extension NotchWindowController {
+    /// Hands the pointer, in the hosting view's top-left coordinates, to the hover highlights.
+    fileprivate func publishPointer(_ p: NSPoint) {
+        let tracker = PointerTracker.shared.location
+        guard vm.isExpanded, let panel, let content = panel.contentView else {
+            if tracker.value != nil { tracker.send(nil) }
+            return
+        }
+        let local = content.convert(panel.convertPoint(fromScreen: p), from: nil)
+        let point = CGPoint(x: local.x, y: content.isFlipped ? local.y : content.bounds.height - local.y)
+        if tracker.value != point { tracker.send(point) }
     }
 }
