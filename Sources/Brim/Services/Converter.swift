@@ -102,7 +102,11 @@ final class ConvertSession: ObservableObject, Identifiable {
 
     /// Formats offered: the kind's list, minus the one every file already is.
     var targets: [ConvertTarget] {
-        let exts = Set(files.map { $0.pathExtension.lowercased() == "jpeg" ? "jpg" : $0.pathExtension.lowercased() })
+        let aliases = ["jpeg": "jpg", "tif": "tiff", "htm": "html", "text": "txt", "aif": "aiff"]
+        let exts = Set(files.map { f -> String in
+            let e = f.pathExtension.lowercased()
+            return aliases[e] ?? e
+        })
         return kind.targets.filter { !(exts.count == 1 && exts.contains($0.ext)) }
     }
 
@@ -295,6 +299,7 @@ enum Converter {
 
     static func fromPDF(_ url: URL, to out: URL, _ target: ConvertTarget) throws -> URL {
         guard let doc = PDFDocument(url: url) else { throw ConvertError("Couldn't open the PDF.") }
+        guard !doc.isLocked else { throw ConvertError("This PDF needs a password.") }
         if target == .txt {
             try (doc.string ?? "").write(to: out, atomically: true, encoding: .utf8)
             return out
@@ -329,6 +334,9 @@ enum Converter {
 
     static func video(_ url: URL, to out: URL, _ target: ConvertTarget, _ finish: @escaping (Result<URL, Error>) -> Void) {
         let asset = AVURLAsset(url: url)
+        if target == .m4a && !asset.tracks(withMediaType: .video).isEmpty && asset.tracks(withMediaType: .audio).isEmpty {
+            return finish(.failure(ConvertError("This video has no sound.")))
+        }
         let preset = target == .m4a ? AVAssetExportPresetAppleM4A : AVAssetExportPresetHighestQuality
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             return finish(.failure(ConvertError("This video can't be converted.")))
@@ -347,9 +355,17 @@ enum Converter {
         switch target {
         case .wav: args = ["-f", "WAVE", "-d", "LEI16"]
         case .aiff: args = ["-f", "AIFF", "-d", "BEI16"]
-        default: args = ["-f", "m4af", "-d", "aac", "-b", "256000"]
+        default: args = ["-f", "m4af", "-d", "aac"]
         }
-        try run("/usr/bin/afconvert", args + [url.path, out.path])
+        let files = [url.path, out.path]
+        if target == .m4a {
+            // 256 kbps is too high for low sample rates (voice recordings, phone calls);
+            // the encoder refuses it, so let it pick its own bitrate for those.
+            do { try run("/usr/bin/afconvert", args + ["-b", "256000"] + files) }
+            catch { try run("/usr/bin/afconvert", args + files) }
+        } else {
+            try run("/usr/bin/afconvert", args + files)
+        }
         guard FileManager.default.fileExists(atPath: out.path) else { throw ConvertError("Couldn't convert the audio.") }
         return out
     }

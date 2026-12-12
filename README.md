@@ -15,11 +15,20 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 - **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.
 - **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots; lengths in Settings.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.
-- **Clipboard history** (text, in memory only; skips password-manager items).
+- **Tabs**: click an icon, or press and slide across the strip to flick through the pages.
+- **Clipboard history** (text, files and images, in memory only; skips password-manager items).
 - **File shelf**: drag files up to the notch, drag them out later, AirDrop them.
 - **AI usage**: Claude Code token usage for the last 5 hours and today, from local logs.
 - **Calendar**: week view of your events (two-finger swipe over the dates moves day by day, with a haptic tick per day; a flick coasts through several days; ‹ › jump a week), **+** to add an event (time, 30 min / 1 hr / 2 hr / All day), plus Reminders: add one (with No date / In 1 hr / Tonight / Tomorrow) and tick them off.
-- **Drag to the notch**: a chooser appears. Drop on AirDrop, Clipboard or Shelf.
+  It goes back to today after the notch closes.
+- **Drag to the notch**: a chooser appears. Drop on AirDrop, Convert or Shelf.
+- **Convert files**: drop one or more files on Convert and pick a format. The new file is saved
+  next to the original, which is left alone. Everything is converted on your Mac.
+  - Documents (Word, ODT, RTF, text, Markdown, web pages) to PDF, Word, RTF, text or web page
+  - PDFs to PNG or JPEG (one picture per page) or text
+  - Images to PNG, JPEG, HEIC, TIFF or PDF
+  - Video to MP4 or MOV, or just its sound as M4A
+  - Audio to M4A, WAV or AIFF
 - **Haptic** on the trackpad when the pointer reaches the notch and it opens (strength in Settings).
 - **Settings** (gear in the notch, or the menu-bar icon, ⌘,): haptic strength, open delay, start tab, which live activities, tabs and cards to show, Pomodoro lengths, clipboard size, launch at login.
 - Menu-bar icon: clear clipboard/shelf, Settings, Launch at Login, Quit.
