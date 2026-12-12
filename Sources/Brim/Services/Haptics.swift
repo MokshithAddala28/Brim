@@ -59,7 +59,7 @@ struct CircleHighlightStyle: ButtonStyle {
             configuration.label
                 .background(Color.white.opacity(configuration.isPressed ? 0.2 : (hover.on ? 0.12 : 0)), in: Circle())
                 .scaleEffect(configuration.isPressed ? 0.92 : 1)
-                .onHover { hover.on = $0 }
+                .pointerHover(hover)
         }
     }
 }

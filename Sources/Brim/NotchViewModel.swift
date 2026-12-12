@@ -27,26 +27,26 @@ enum NotchTab: String, CaseIterable, Identifiable {
 
 /// Where something dragged up to the notch can go.
 enum DropZone: String, CaseIterable, Identifiable {
-    case airdrop, clipboard, shelf
+    case airdrop, convert, shelf
     var id: String { rawValue }
     var title: String {
         switch self {
         case .airdrop: return "AirDrop"
-        case .clipboard: return "Clipboard"
+        case .convert: return "Convert"
         case .shelf: return "Shelf"
         }
     }
     var subtitle: String {
         switch self {
         case .airdrop: return "Send to a nearby device"
-        case .clipboard: return "Copy, ready to paste"
+        case .convert: return "Change the file type"
         case .shelf: return "Park it for later"
         }
     }
     var symbol: String {
         switch self {
         case .airdrop: return "airplayaudio"
-        case .clipboard: return "doc.on.clipboard.fill"
+        case .convert: return "arrow.triangle.2.circlepath"
         case .shelf: return "tray.and.arrow.down.fill"
         }
     }
@@ -64,6 +64,8 @@ final class NotchViewModel: ObservableObject {
     @Published var isDragging = false
     /// The drop zone the drag is currently over.
     @Published var hoveredZone: DropZone?
+    /// A file dropped on Convert, waiting for a format or being converted.
+    @Published var convert: ConvertSession?
     /// Shown briefly after a drop lands ("Copied to Clipboard", ...).
     @Published private(set) var toast: String?
     @Published private(set) var hasNotch = true
@@ -124,6 +126,8 @@ final class NotchViewModel: ObservableObject {
 
     func expand() {
         guard !isExpanded else { return }
+        // Reopened before it finished closing: stay on the day being viewed.
+        calendarResetWork?.cancel(); calendarResetWork = nil
         if settings.startTab == .home && !isDragging { tab = .home }
         isExpanded = true
         Haptic.notchOpened()
@@ -138,7 +142,18 @@ final class NotchViewModel: ObservableObject {
         isExpanded = false
         isDragging = false
         hoveredZone = nil
+        // A finished or untouched conversion goes away; one still running stays.
+        if let c = convert, !c.isWorking { convert = nil }
+        // Browsed to another day? Open on today next time, but only switch once the
+        // notch has finished closing, so the date doesn't visibly jump on the way out.
+        let work = DispatchWorkItem { [weak self] in self?.calendar.resetToToday() }
+        calendarResetWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.closeDuration, execute: work)
     }
+
+    /// How long the closing animation (`brimSpring`) takes to settle.
+    private static let closeDuration: Double = 0.6
+    private var calendarResetWork: DispatchWorkItem?
 
     // MARK: Geometry
 
@@ -300,12 +315,10 @@ final class NotchViewModel: ObservableObject {
         case .airdrop:
             airDropper(p.shareItems)
             showToast("Opening AirDrop…")
-        case .clipboard:
-            if !p.files.isEmpty { clipboard.store(files: p.files) }
-            else if let img = p.images.first { clipboard.store(image: img) }
-            else { clipboard.store(text: (p.links.map(\.absoluteString) + p.texts).joined(separator: "\n")) }
-            tab = .clipboard
-            showToast("Copied to Clipboard")
+        case .convert:
+            if p.files.isEmpty { showToast("Drop a file to convert it"); return }
+            guard let session = ConvertSession(urls: p.files) else { showToast("Brim can't convert that kind of file"); return }
+            convert = session
         case .shelf:
             p.files.forEach { shelf.add($0) }
             tab = .shelf
