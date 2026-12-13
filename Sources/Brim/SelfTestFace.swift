@@ -5,6 +5,8 @@ import SwiftUI
 /// Self-test commands for face recognition. They use their own folder and keychain item,
 /// never the camera and never the real saved face.
 enum SelfTestFace {
+    private static var store: FaceModelStore?
+
     static func run(_ parts: [String], out: URL) -> String {
         func check(_ name: String, _ ok: Bool) -> String { "\(ok ? "PASS" : "FAIL") \(name)\n" }
         func vector(_ seed: UInt64) -> [Float] {
@@ -92,26 +94,14 @@ enum SelfTestFace {
             try? FileManager.default.removeItem(at: broken)
             let problem = FaceModelStore.install(zip: zip)
             log += check("the real one installs \(problem ?? "")", problem == nil && FaceModelStore.isIntact)
+        // The real download, as the button does it. Use "wait" between these: updates arrive on the main thread.
         case "download":
-            // The real download, as the button does it.
-            try? FileManager.default.removeItem(at: FaceModelStore.modelURL)
-            let store = FaceModelStore()
-            store.download()
-            let end = Date().addingTimeInterval(120)
-            var sawProgress = false
-            while Date() < end {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-                if case .downloading(let f) = store.state { if f > 0 && f < 1 { sawProgress = true }; continue }
-                if store.state == .checking { continue }
-                break
-            }
-            log += check("download finishes (\(store.state)), shows progress: \(sawProgress)", store.state == .ready && FaceModelStore.isIntact)
-            store.remove()
-            store.download()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-            store.cancel()
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-            log += check("cancelling leaves nothing behind", store.state == .missing && !FileManager.default.fileExists(atPath: FaceModelStore.modelURL.path))
+            if store == nil { try? FileManager.default.removeItem(at: FaceModelStore.modelURL); store = FaceModelStore() }
+            store?.download()
+        case "canceldownload": store?.cancel()
+        case "removemodel": store?.remove()
+        case "downloadstate":
+            log += "download: \(store.map { String(describing: $0.state) } ?? "-") intact=\(FaceModelStore.isIntact)\n"
         case "engine":
             do {
                 let t0 = Date()
