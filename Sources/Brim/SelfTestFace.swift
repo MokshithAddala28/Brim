@@ -1,0 +1,228 @@
+import AppKit
+import CryptoKit
+import SwiftUI
+
+/// Self-test commands for face recognition. They use their own folder and keychain item,
+/// never the camera and never the real saved face.
+enum SelfTestFace {
+    static func run(_ parts: [String], out: URL) -> String {
+        func check(_ name: String, _ ok: Bool) -> String { "\(ok ? "PASS" : "FAIL") \(name)\n" }
+        func vector(_ seed: UInt64) -> [Float] {
+            var s = seed
+            return FaceVector.normalised((0..<FaceVector.length).map { _ in
+                s = s &* 6364136223846793005 &+ 1442695040888963407
+                return Float(Int64(bitPattern: s) >> 40) / Float(1 << 23)
+            })!
+        }
+        var log = ""
+        switch parts.dropFirst().first {
+        case "logic":
+            // Feeds a decision with 20 frames a second.
+            func decide(_ frames: [(open: Double, score: Float?)]) -> [FaceDecision.Verdict] {
+                var d = FaceDecision(), t = 0.0
+                return frames.map { f in t += 0.05; return d.feed(time: t, openness: f.open, proportion: 1.1, score: f.score) }
+            }
+            let open = { (n: Int, s: Float) in Array(repeating: (open: 0.3, score: Optional(s)), count: n) }
+            let blink = { (s: Float) in [(open: 0.1, score: Optional(s)), (open: 0.1, score: Optional(s))] }
+            log += check("owner with a blink is accepted", decide(open(8, 0.8) + blink(0.8) + open(4, 0.8)).last == .accepted)
+            log += check("owner without a blink is never accepted", !decide(open(200, 0.9)).contains(.accepted))
+            log += check("stranger who blinks is refused", !decide(open(8, 0.2) + blink(0.2) + open(8, 0.2)).contains(.accepted)
+                         && decide(open(8, 0.2)).last == .notYou)
+            log += check("just under the limit is refused", !decide(open(8, 0.449) + blink(0.449) + open(8, 0.449)).contains(.accepted))
+            log += check("swapping to a stranger after the blink is refused", !decide(open(8, 0.8) + blink(0.8) + open(8, 0.1)).contains(.accepted))
+            log += check("stranger blinks, then owner's photo: refused", !decide(open(8, 0.1) + blink(0.1) + open(30, 0.9)).contains(.accepted))
+            log += check("eyes shut for long isn't a blink", !decide(open(8, 0.8) + Array(repeating: (open: 0.1, score: Optional(Float(0.8))), count: 30) + open(2, 0.8)).contains(.accepted))
+            log += check("malformed vectors score -1", FaceVector.similarity([], []) == -1 && FaceVector.similarity([1], [1, 2]) == -1
+                         && FaceVector.similarity([.nan], [1]) == -1 && FaceVector.normalised([Float](repeating: 0, count: 512)) == nil)
+
+            // Walk through the head positions.
+            func scan(_ path: [(Double, Double)], vectors: (Int) -> [Float]) -> PoseGuide {
+                var g = PoseGuide(), t = 0.0
+                for (i, p) in path.enumerated() {
+                    for _ in 0..<40 where g.pose == PoseGuide.Pose.allCases[min(i, 4)] {
+                        t += 0.1
+                        _ = g.feed(time: t, yaw: p.0, pitch: p.1, sample: .init(time: t, yaw: p.0, pitch: p.1, vector: vectors(i)))
+                    }
+                }
+                return g
+            }
+            let path: [(Double, Double)] = [(0, 0), (0.4, 0), (-0.4, 0), (0, 0.2), (0, -0.2)]
+            let full = scan(path) { _ in vector(1) }
+            log += check("full scan collects 20 samples", full.pose == nil && full.vectors.count == 20)
+            let swapped = scan(path) { vector($0 == 0 ? 1 : 2) }
+            log += check("another face can't join the scan", swapped.vectors.count == 4 && swapped.vectors.allSatisfy { FaceVector.similarity($0, vector(1)) > 0.99 })
+            let oneSide = scan([(0, 0), (0.4, 0), (0.4, 0)]) { _ in vector(1) }
+            log += check("turning the same way twice doesn't count", oneSide.vectors.count == 8)
+        case "store":
+            FaceStore.delete()
+            let p = FaceProfile(modelID: FaceModelStore.id, created: Date(timeIntervalSince1970: 1000), vectors: [vector(1), vector(2)])
+            do {
+                try FaceStore.save(p)
+                log += check("face can be saved and opened", try FaceStore.load(interactive: false) == p)
+                let first = try Data(contentsOf: FaceStore.url)
+                let mode = (try FileManager.default.attributesOfItem(atPath: FaceStore.url.path)[.posixPermissions] as? Int) ?? 0
+                log += check("file is private to this user", mode == 0o600)
+                log += check("file isn't readable text", !String(decoding: first, as: UTF8.self).contains("vectors"))
+                var bad = first; bad[bad.count / 2] ^= 1
+                try bad.write(to: FaceStore.url)
+                log += check("a changed file is refused", (try? FaceStore.load(interactive: false)) == nil)
+                try FaceStore.save(p)
+                try first.write(to: FaceStore.url)
+                log += check("an old copy put back is refused", (try? FaceStore.load(interactive: false)) == nil)
+                var other = p; other.modelID = "another"
+                try FaceStore.save(other)
+                log += check("another model's data is refused", (try? FaceStore.load(interactive: false)) == nil)
+                FaceStore.delete()
+                log += check("delete removes the file and the key", try FaceKey.read(interactive: false) == nil && !FaceStore.exists)
+            } catch { log += "FAIL store threw \(error)\n" }
+        case "keysave":
+            do { try FaceStore.save(FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [vector(1)])); log += "saved\n" } catch { log += "FAIL \(error)\n" }
+        case "keyload":
+            do { log += check("another build can open the saved face silently", try FaceStore.load(interactive: false) != nil) }
+            catch { log += "NOTE another build can't open it silently: \(error)\n" }
+        case "cleanup":
+            FaceStore.delete(); try? FileManager.default.removeItem(at: FaceModelStore.folder)
+        case "model":
+            // model <zip> : install from a local copy, then damage it.
+            try? FileManager.default.removeItem(at: FaceModelStore.modelURL) // start clean
+            let zip = URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))
+            let broken = out.appendingPathComponent("broken.zip")
+            if var d = try? Data(contentsOf: zip) { d[d.count / 2] ^= 1; try? d.write(to: broken) }
+            log += check("a damaged download is refused", FaceModelStore.install(zip: broken) != nil && !FileManager.default.fileExists(atPath: FaceModelStore.modelURL.path))
+            try? FileManager.default.removeItem(at: broken)
+            let problem = FaceModelStore.install(zip: zip)
+            log += check("the real one installs \(problem ?? "")", problem == nil && FaceModelStore.isIntact)
+        case "download":
+            // The real download, as the button does it.
+            try? FileManager.default.removeItem(at: FaceModelStore.modelURL)
+            let store = FaceModelStore()
+            store.download()
+            let end = Date().addingTimeInterval(120)
+            var sawProgress = false
+            while Date() < end {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                if case .downloading(let f) = store.state { if f > 0 && f < 1 { sawProgress = true }; continue }
+                if store.state == .checking { continue }
+                break
+            }
+            log += check("download finishes (\(store.state)), shows progress: \(sawProgress)", store.state == .ready && FaceModelStore.isIntact)
+            store.remove()
+            store.download()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            store.cancel()
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            log += check("cancelling leaves nothing behind", store.state == .missing && !FileManager.default.fileExists(atPath: FaceModelStore.modelURL.path))
+        case "engine":
+            do {
+                let t0 = Date()
+                let intact = FaceModelStore.isIntact
+                let t1 = Date()
+                let reader = try FaceReader(modelURL: FaceModelStore.modelURL)
+                let t2 = Date()
+                let a = picture(seed: 1), b = picture(seed: 2)
+                var pts = FaceAlignment.template
+                pts = FacePoints(leftEye: at(pts.leftEye), rightEye: at(pts.rightEye), nose: at(pts.nose), mouthLeft: at(pts.mouthLeft), mouthRight: at(pts.mouthRight))
+                let va = try reader.read(a, pts), va2 = try reader.read(a, pts), vb = try reader.read(b, pts)
+                let t3 = Date()
+                for _ in 0..<20 { _ = try reader.read(a, pts) }
+                log += String(format: "timing: hash %.2fs, load %.2fs, one face %.1fms\n", t1.timeIntervalSince(t0), t2.timeIntervalSince(t1), Date().timeIntervalSince(t3) * 50)
+                log += check("model is intact and gives 512 numbers", intact && va.count == 512)
+                log += check("same picture, same result", FaceVector.similarity(va, va2) > 0.999)
+                log += "different patterns score \(FaceVector.similarity(va, vb))\n"
+                let t = FaceAlignment.transform(from: pts)!
+                let eye = pts.leftEye.applying(t)
+                log += check("faces are lined up correctly", hypot(eye.x - FaceAlignment.template.leftEye.x, eye.y - FaceAlignment.template.leftEye.y) < 0.01)
+            } catch { log += "FAIL engine: \(error)\n" }
+        case "look":
+            // look <image>...: run the whole pipeline on pictures, compare each with the first.
+            var first: [Float]?
+            for path in parts.dropFirst(2) {
+                guard let image = NSImage(contentsOfFile: path), let buffer = pixels(image) else { log += "can't open \(path)\n"; continue }
+                do {
+                    let o = try FaceSetup.shared.camera.debugLook(at: buffer)
+                    if let f = o.face {
+                        let s = o.vector.flatMap { v in first.map { FaceVector.similarity($0, v) } }
+                        if first == nil { first = o.vector }
+                        log += "\((path as NSString).lastPathComponent): face width=\(Int(f.widthInPixels)) yaw=\(String(format: "%.2f", f.yaw)) pitch=\(String(format: "%.2f", f.pitch)) eyes=\(String(format: "%.2f", f.eyeOpenness)) count=\(f.count) vs first=\(s.map { String(format: "%.3f", $0) } ?? "-")\n"
+                    } else { log += "\((path as NSString).lastPathComponent): no face\n" }
+                } catch { log += "look error: \(error.localizedDescription)\n" }
+            }
+        case "windows": snapshots(out)
+        default: log += "unknown face command\n"
+        }
+        return log
+    }
+
+    private static func at(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * 3 + 200, y: p.y * 3 + 100) }
+
+    private static func buffer(_ w: Int, _ h: Int, draw: (CGContext) -> Void) -> CVPixelBuffer? {
+        var b: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
+        guard let b else { return nil }
+        CVPixelBufferLockBaseAddress(b, []); defer { CVPixelBufferUnlockBaseAddress(b, []) }
+        guard let c = CGContext(data: CVPixelBufferGetBaseAddress(b), width: w, height: h, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b),
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        draw(c)
+        return b
+    }
+
+    private static func pixels(_ image: NSImage) -> CVPixelBuffer? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return buffer(cg.width, cg.height) { c in
+            c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+    }
+
+    private static func picture(seed: Int) -> CVPixelBuffer {
+        buffer(800, 600) { c in
+            for i in 0..<400 {
+                let v = (i * 7919 * seed) % 997
+                c.setFillColor(red: CGFloat(v % 10) / 10, green: CGFloat(v % 7) / 7, blue: CGFloat(v % 13) / 13, alpha: 1)
+                c.fill(CGRect(x: (v * 31) % 800, y: (v * 17 + i) % 600, width: 60, height: 45))
+            }
+        }!
+    }
+
+    /// Draws the window in its different states, off-screen.
+    private static func snapshots(_ out: URL) {
+        let face = FaceSetup.shared
+        func snap(_ name: String) {
+            let host = NSHostingView(rootView: FaceSetupView().background(Color(nsColor: .windowBackgroundColor)))
+            host.frame.size = host.fittingSize
+            let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+            w.contentView = host
+            w.orderBack(nil)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("face-\(name).png"))
+            }
+            w.orderOut(nil)
+        }
+        func see(_ t: Double, yaw: Double = 0, pitch: Double = 0, open: Double = 0.3, vector: [Float]?) {
+            let f = SeenFace(points: FaceAlignment.template, widthInPixels: 300, eyeOpenness: open, yaw: yaw, pitch: pitch, count: 1)
+            face.feed(.init(time: t, face: f, vector: vector))
+        }
+        var mine = [Float](repeating: 0, count: 512); mine[0] = 1
+        var other = [Float](repeating: 0, count: 512); other[1] = 1
+        snap("idle")
+        face.debugStart(.idle, profile: FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [mine]))
+        face.test()
+        SelfTest.note("camera with the window closed: \(face.mode == .idle ? "stays off" : "FAIL, started")")
+        face.debugStart(.learning)
+        for i in 0..<5 { see(Double(i) * 0.25 + 1, vector: mine) }
+        snap("learning")
+        let p = FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [mine])
+        face.debugStart(.testing, profile: p)
+        for i in 0..<8 { see(Double(i) * 0.05 + 1, vector: other) }
+        snap("stranger")
+        face.debugStart(.testing, profile: p)
+        for i in 0..<8 { see(Double(i) * 0.05 + 10, vector: mine) }
+        snap("blink")
+        see(10.5, open: 0.1, vector: mine); see(10.55, open: 0.1, vector: mine)
+        for i in 0..<4 { see(Double(i) * 0.05 + 10.6, vector: mine) }
+        snap("accepted")
+        face.stop()
+    }
+}

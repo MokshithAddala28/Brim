@@ -258,6 +258,7 @@ enum SelfTest {
                     w.orderOut(nil)
                 }
                 delay = 1.2
+            case "face": log += SelfTestFace.run(parts, out: out)
             case "quit": write(); exit(0)
             default: log += "unknown: \(lines[n])\n"
             }

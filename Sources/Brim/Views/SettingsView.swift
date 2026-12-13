@@ -71,6 +71,15 @@ struct SettingsView: View {
                     .font(.caption).foregroundColor(.secondary)
             } header: { Text("Clipboard history") }
 
+            Section {
+                HStack {
+                    Text("See how well Brim recognises your face. It doesn't unlock your Mac yet.")
+                        .font(.caption).foregroundColor(.secondary)
+                    Spacer()
+                    Button("Open…") { FaceSetupWindowController.shared.show() }
+                }
+            } header: { Text("Face recognition (early test)") }
+
             if updates.isConfigured {
                 Section {
                     HStack {

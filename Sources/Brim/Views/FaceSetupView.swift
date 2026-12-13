@@ -1,0 +1,206 @@
+import AppKit
+import SwiftUI
+
+/// The "Face Recognition" window, opened from Settings.
+struct FaceSetupView: View {
+    @ObservedObject var face = FaceSetup.shared
+
+    var body: some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("Face Recognition").font(.title2.weight(.semibold))
+                    Text("Early test").font(.caption.weight(.semibold))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.2), in: Capsule()).foregroundColor(.orange)
+                }
+                Text("This only checks how well Brim recognises you. It doesn't unlock your Mac, and it never asks for your password.")
+                    .font(.callout).foregroundColor(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            circle
+            VStack(spacing: 4) {
+                Text(title).font(.headline).multilineTextAlignment(.center)
+                Text(detail).font(.callout).foregroundColor(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minHeight: 58, alignment: .top)
+            buttons
+            Divider()
+            Text("Everything runs on this Mac. Pictures are never saved: Brim keeps only numbers that describe your face, encrypted with a key in your keychain.")
+                .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if face.mode == .idle { cleanup }
+        }
+        .padding(24)
+        .frame(width: 420)
+    }
+
+    // MARK: The round preview
+
+    private var circle: some View {
+        ZStack {
+            Circle().fill(Color.primary.opacity(0.06))
+            if face.mode == .idle {
+                Image(systemName: face.hasFace ? "checkmark.circle.fill" : "face.dashed")
+                    .font(.system(size: 62, weight: .light))
+                    .foregroundColor(face.hasFace ? .green : .secondary)
+            } else if SelfTest.isActive {
+                Image(systemName: "person.fill").font(.system(size: 90)).foregroundColor(.secondary)
+            } else {
+                CameraPreviewView(layer: face.camera.previewLayer).clipShape(Circle())
+            }
+            Circle().stroke(Color.primary.opacity(0.1), lineWidth: 6).padding(-8)
+            Circle().trim(from: 0, to: ring).stroke(ringColor, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90)).padding(-8)
+                .animation(.easeOut(duration: 0.25), value: ring)
+        }
+        .frame(width: 200, height: 200)
+        .padding(10)
+        .accessibilityHidden(true)
+    }
+
+    private var ring: Double {
+        switch face.mode {
+        case .idle: if case .downloading(let f) = face.model.state { return f } else { return 0 }
+        case .learning: return face.progress
+        case .testing: return face.verdict == .accepted || face.verdict == .notYou ? 1 : Double(max(0, min(1, (face.score ?? 0))))
+        }
+    }
+
+    private var ringColor: Color {
+        guard face.mode == .testing else { return .accentColor }
+        switch face.verdict {
+        case .accepted, .blink: return .green
+        case .notYou: return .red
+        default: return .orange
+        }
+    }
+
+    // MARK: Words
+
+    private var title: String {
+        switch face.mode {
+        case .learning:
+            guard face.faceVisible else { return "Look at the camera" }
+            switch face.pose {
+            case .front: return "Look straight at the camera"
+            case .side: return "Slowly turn your head to one side"
+            case .otherSide: return "Now to the other side"
+            case .upDown: return "Tilt your head up a little"
+            case .otherUpDown: return "Now tilt it down a little"
+            case nil: return "Saving…"
+            }
+        case .testing:
+            switch face.verdict {
+            case .noFace: return "Looking for a face…"
+            case .checking: return "Checking…"
+            case .notYou: return "Not recognised"
+            case .blink: return "That looks like you. Now blink."
+            case .accepted: return "It's you"
+            }
+        case .idle:
+            if !FaceSetup.isSupported { return "Needs macOS 14 or newer" }
+            switch face.model.state {
+            case .missing, .failed: return "First, get the face model"
+            case .downloading(let f): return "Downloading… \(Int(f * 100))%"
+            case .checking: return "Checking the download…"
+            case .ready: return face.hasFace ? "Your face is set up" : "Scan your face"
+            }
+        }
+    }
+
+    private var detail: String {
+        switch face.mode {
+        case .learning:
+            guard face.faceVisible else { return "Come a bit closer, with light on your face." }
+            switch face.hint {
+            case .hold: return "Hold it there…"
+            case .further: return face.pose == .front ? "Face the camera." : "A little further."
+            case .tooFar: return "A bit less."
+            case .unclear: return "Make sure only you are in view, with light on your face."
+            }
+        case .testing:
+            let s = face.score.map { "Match \(percent($0)), needs \(percent(FaceDecision.threshold))" } ?? " "
+            if face.verdict == .accepted, let t = face.secondsToAccept { return "Recognised in \(String(format: "%.1f", t)) seconds. " + s }
+            return s
+        case .idle:
+            if let m = face.message { return m }
+            if !FaceSetup.isSupported { return "The face model doesn't run on this version of macOS." }
+            if face.needsPermission { return "Brim was updated, so macOS needs your OK before it can open your saved face." }
+            switch face.model.state {
+            case .missing: return "A one-time download of \(FaceModelStore.megabytes) MB from GitHub. After that, it works offline."
+            case .failed(let m): return m
+            case .downloading, .checking: return "\(FaceModelStore.megabytes) MB, only needed once."
+            case .ready: return face.hasFace ? "Try it: with glasses, in dim light, with a photo of you, and with someone else."
+                                            : "It takes about half a minute. You'll confirm with Touch ID or your Mac's password first."
+            }
+        }
+    }
+
+    private func percent(_ s: Float) -> String { "\(Int((max(0, s) * 100).rounded()))" }
+
+    // MARK: Buttons
+
+    @ViewBuilder private var buttons: some View {
+        HStack(spacing: 10) {
+            switch face.mode {
+            case .learning: Button("Cancel") { face.stop() }.keyboardShortcut(.cancelAction)
+            case .testing:
+                Button("Done") { face.stop() }.keyboardShortcut(.cancelAction)
+                Button("Try Again") { face.testAgain() }.keyboardShortcut(.defaultAction)
+                    .disabled(face.verdict != .accepted && face.verdict != .notYou)
+            case .idle:
+                switch face.model.state {
+                case .missing, .failed:
+                    Button("Download") { face.model.download() }.keyboardShortcut(.defaultAction).disabled(!FaceSetup.isSupported)
+                case .downloading: Button("Cancel") { face.model.cancel() }
+                case .checking: ProgressView().controlSize(.small)
+                case .ready:
+                    if face.needsPermission {
+                        Button("Allow…") { face.allowAccess() }.keyboardShortcut(.defaultAction)
+                    } else if face.hasFace {
+                        Button("Scan Again…") { face.learn() }
+                        Button("Test") { face.test() }.keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Scan My Face…") { face.learn() }.keyboardShortcut(.defaultAction)
+                    }
+                }
+            }
+        }
+        .controlSize(.large)
+    }
+
+    private var cleanup: some View {
+        HStack(spacing: 16) {
+            if face.hasFace { Button("Delete My Face Data") { face.deleteFace() } }
+            if face.model.state == .ready { Button("Remove Face Model") { face.removeModel() } }
+        }
+        .buttonStyle(.link).font(.caption)
+    }
+}
+
+/// The window (one, reused). Closing or hiding it turns the camera off.
+final class FaceSetupWindowController: NSObject, NSWindowDelegate {
+    static let shared = FaceSetupWindowController()
+    private var window: NSWindow?
+
+    func show() {
+        if window == nil {
+            let host = NSHostingController(rootView: FaceSetupView())
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled, .closable]
+            w.title = "Brim Face Recognition"
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            window = w
+            FaceSetup.shared.isWindowOpen = { [weak w] in w?.isVisible == true || w?.isMiniaturized == true }
+        }
+        FaceSetup.shared.refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) { FaceSetup.shared.stop() }
+}
