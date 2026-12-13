@@ -39,4 +39,9 @@ mkdir -p dist
 rm -f "$OUT"
 hdiutil create -volname "Brim $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$OUT" >/dev/null
 codesign --force --sign - "$OUT" >/dev/null 2>&1 || true
+# Sign the update, so installed copies can check it really came from you.
+if [ -f UPDATE_KEY.pub ]; then
+  swift Tools/sign-update.swift sign "$VERSION" "$OUT" > "$OUT.sig"
+  echo "Signed: $OUT.sig (attach it to the release together with the .dmg)"
+fi
 echo "Made $(pwd)/$OUT ($(du -h "$OUT" | cut -f1 | tr -d ' '))"

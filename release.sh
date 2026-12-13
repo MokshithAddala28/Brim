@@ -2,7 +2,7 @@
 # Publishes a new Brim version for everyone who has it.
 #   ./release.sh 1.2.0
 # 1. Sets the version, builds the .dmg and installs it on this Mac.
-# 2. Opens the GitHub "new release" page; there, drag the .dmg in and press Publish.
+# 2. Opens the GitHub "new release" page; there, drag the .dmg and .dmg.sig in and press Publish.
 # Copies of Brim (yours, your friends') notice the new release within a few hours,
 # or straight away with "Check for Updates…".
 set -e
@@ -27,6 +27,7 @@ cat <<MSG
 
 Brim $NEW is built and installed here.
 On the GitHub page that just opened:
-  1. Drag  dist/Brim-$NEW.dmg  (highlighted in Finder) into the attachments box.
+  1. Drag BOTH  dist/Brim-$NEW.dmg  and  dist/Brim-$NEW.dmg.sig  into the attachments box.
+     (Without the .sig file, installed copies refuse the update.)
   2. Write what changed (optional) and press "Publish release".
 MSG

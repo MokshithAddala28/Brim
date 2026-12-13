@@ -1,14 +1,44 @@
 import AppKit
+import CryptoKit
+import Security
+
+/// What proves that an update came from Brim's author: an Ed25519 signature over the
+/// version and the .dmg's hash, checked against the public key built into this copy.
+enum UpdateSignature {
+    /// Must match Tools/sign-update.swift.
+    static func message(version: String, sha256: String) -> Data {
+        Data("brim-update-v1\n\(version)\n\(sha256)".utf8)
+    }
+
+    static func isValid(_ signatureBase64: String, dmg: URL, version: String, publicKeyBase64: String) -> Bool {
+        guard let keyData = Data(base64Encoded: publicKeyBase64),
+              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: keyData),
+              let signature = Data(base64Encoded: signatureBase64.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let hash = sha256(of: dmg) else { return false }
+        return key.isValidSignature(signature, for: message(version: version, sha256: hash))
+    }
+
+    static func sha256(of url: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        var hash = SHA256()
+        do {
+            while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { hash.update(data: chunk) }
+        } catch { return nil }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
 
 /// Checks a GitHub repository's latest release for a newer Brim and installs it.
 ///
 /// The repository ("owner/name") is baked into Info.plist (key BrimUpdateRepo) by
 /// build.sh from the UPDATE_REPO file. A release counts when its tag is a version
-/// number ("1.2.0" or "v1.2.0") and it has a .dmg attached.
+/// number ("1.2.0" or "v1.2.0") and it has a .dmg and its .dmg.sig attached.
 ///
-/// Installing: download the .dmg, mount it, check the app inside really is Brim,
-/// copy it over this copy of Brim, and restart. If anything fails, the .dmg is
-/// opened instead so it can be dragged in by hand.
+/// Installing: download both, check the signature, mount the .dmg, check the app inside is
+/// a newer Brim signed with the same certificate, copy it over this one, and restart. An
+/// update whose signature is wrong is thrown away. If only the copying fails, the .dmg is
+/// opened so it can be dragged in by hand.
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
 
@@ -25,6 +55,7 @@ final class UpdateChecker: ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var lastChecked: Date?
     private(set) var dmgURL: URL?
+    private(set) var signatureURL: URL?
     private(set) var pageURL: URL?
 
     /// "owner/name", or nil if updates aren't set up in this build.
@@ -32,6 +63,13 @@ final class UpdateChecker: ObservableObject {
         let r = (Bundle.main.object(forInfoDictionaryKey: "BrimUpdateRepo") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return (r?.isEmpty ?? true) ? nil : r
+    }()
+
+    /// Public key updates must be signed with; nil only in builds made without one.
+    let publicKey: String? = {
+        let k = (Bundle.main.object(forInfoDictionaryKey: "BrimUpdateKey") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (k?.isEmpty ?? true) ? nil : k
     }()
 
     var currentVersion: String {
@@ -83,8 +121,12 @@ final class UpdateChecker: ObservableObject {
                 switch result {
                 case .success(let release):
                     self.pageURL = release.page
-                    if Self.isNewer(release.version, than: self.currentVersion), let dmg = release.dmg {
+                    if Self.isNewer(release.version, than: self.currentVersion), release.dmg != nil,
+                       self.publicKey != nil, release.signature == nil {
+                        if userInitiated { self.state = .failed("Brim \(release.version) isn't signed, so it can't be installed.") }
+                    } else if Self.isNewer(release.version, than: self.currentVersion), let dmg = release.dmg {
                         self.dmgURL = dmg
+                        self.signatureURL = release.signature
                         self.state = .available(version: release.version)
                     } else {
                         self.state = userInitiated ? .upToDate : (self.availableVersion == nil ? .idle : self.state)
@@ -97,7 +139,7 @@ final class UpdateChecker: ObservableObject {
         }.resume()
     }
 
-    struct Release { let version: String; let dmg: URL?; let page: URL? }
+    struct Release { let version: String; let dmg: URL?; let signature: URL?; let page: URL? }
     enum ParseResult { case success(Release), failure(String) }
 
     static func parse(data: Data?, response: URLResponse?, error: Error?) -> ParseResult {
@@ -114,11 +156,13 @@ final class UpdateChecker: ObservableObject {
         }
         let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
         let assets = json["assets"] as? [[String: Any]] ?? []
-        let dmg = assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(".dmg") == true }
-            .flatMap { $0["browser_download_url"] as? String }
-            .flatMap(URL.init(string:))
+        func asset(_ suffix: String) -> URL? {
+            assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(suffix) == true }
+                .flatMap { $0["browser_download_url"] as? String }
+                .flatMap(URL.init(string:))
+        }
         let page = (json["html_url"] as? String).flatMap(URL.init(string:))
-        return .success(Release(version: version, dmg: dmg, page: page))
+        return .success(Release(version: version, dmg: asset(".dmg"), signature: asset(".dmg.sig"), page: page))
     }
 
     /// Compares dotted version numbers: "1.10.0" is newer than "1.9.3".
@@ -137,8 +181,29 @@ final class UpdateChecker: ObservableObject {
     /// Download, verify and install the available update, then restart Brim.
     /// `relaunch: false` is for the self-test.
     func install(relaunch: Bool = true, completion: ((Bool) -> Void)? = nil) {
-        guard let dmgURL, availableVersion != nil else { completion?(false); return }
+        guard let dmgURL, let version = availableVersion else { completion?(false); return }
         state = .downloading
+        guard publicKey != nil else { download(dmgURL, version: version, signature: nil, relaunch: relaunch, completion: completion); return }
+        guard let signatureURL else {
+            state = .failed("The update isn't signed, so it wasn't installed.")
+            completion?(false)
+            return
+        }
+        URLSession.shared.dataTask(with: signatureURL) { data, response, _ in
+            let ok = (response as? HTTPURLResponse).map { $0.statusCode == 200 } ?? true
+            let signature = ok ? data.flatMap { $0.count < 1000 ? String(data: $0, encoding: .utf8) : nil } : nil
+            DispatchQueue.main.async {
+                guard let signature else {
+                    self.state = .failed("Download failed. Try again later.")
+                    completion?(false)
+                    return
+                }
+                self.download(dmgURL, version: version, signature: signature, relaunch: relaunch, completion: completion)
+            }
+        }.resume()
+    }
+
+    private func download(_ dmgURL: URL, version: String, signature: String?, relaunch: Bool, completion: ((Bool) -> Void)?) {
         URLSession.shared.downloadTask(with: dmgURL) { tmp, response, error in
             guard let tmp, error == nil,
                   (response as? HTTPURLResponse).map({ $0.statusCode == 200 }) ?? true else {
@@ -152,13 +217,18 @@ final class UpdateChecker: ObservableObject {
             try? FileManager.default.moveItem(at: tmp, to: dmg)
             DispatchQueue.main.async { self.state = .installing }
             DispatchQueue.global(qos: .userInitiated).async {
-                let result = self.installFromDMG(dmg)
+                let result = self.installFromDMG(dmg, version: version, signature: signature)
                 DispatchQueue.main.async {
                     switch result {
                     case .success:
                         try? FileManager.default.removeItem(at: dmg)
                         completion?(true)
                         if relaunch { self.relaunch() } else { self.state = .idle }
+                    case .rejected(let msg):
+                        // Not from Brim's author: never offer it, not even by hand.
+                        try? FileManager.default.removeItem(at: dmg)
+                        self.state = .failed(msg)
+                        completion?(false)
                     case .failure(let msg):
                         // Fall back: show the .dmg so it can be dragged in by hand.
                         self.state = .failed(msg)
@@ -177,10 +247,15 @@ final class UpdateChecker: ObservableObject {
         }.resume()
     }
 
-    enum InstallResult { case success, failure(String) }
+    enum InstallResult { case success, failure(String), rejected(String) }
 
     /// Runs off the main thread.
-    private func installFromDMG(_ dmg: URL) -> InstallResult {
+    private func installFromDMG(_ dmg: URL, version: String, signature: String?) -> InstallResult {
+        if let publicKey {
+            guard let signature, UpdateSignature.isValid(signature, dmg: dmg, version: version, publicKeyBase64: publicKey) else {
+                return .rejected("The update's signature isn't valid, so it wasn't installed.")
+            }
+        }
         let mount = FileManager.default.temporaryDirectory.appendingPathComponent("brim-mount-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
         defer {
@@ -195,11 +270,14 @@ final class UpdateChecker: ObservableObject {
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
               info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
               let newVersion = info["CFBundleShortVersionString"] as? String,
-              Self.isNewer(newVersion, than: currentVersion) else {
-            return .failure("The download wasn't a newer Brim, so it wasn't installed.")
+              newVersion == version, Self.isNewer(newVersion, than: currentVersion) else {
+            return .rejected("The download wasn't a newer Brim, so it wasn't installed.")
         }
         guard Self.run("/usr/bin/codesign", ["--verify", "--deep", newApp.path]) == 0 else {
-            return .failure("The update's signature didn't check out, so it wasn't installed.")
+            return .rejected("The update's signature didn't check out, so it wasn't installed.")
+        }
+        guard Self.hasSameSigner(newApp) else {
+            return .rejected("The update was signed by someone else, so it wasn't installed.")
         }
         // Copy next to the current app, then swap, so a failure never leaves no Brim at all.
         let target = Bundle.main.bundleURL
@@ -217,6 +295,22 @@ final class UpdateChecker: ObservableObject {
         // Files we downloaded ourselves aren't quarantined, but make sure.
         _ = Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", target.path])
         return .success
+    }
+
+    /// True if `app` is signed with the same certificate as this running copy. Copies signed
+    /// ad hoc (development builds) have no certificate to compare, so they skip this check.
+    static func hasSameSigner(_ app: URL) -> Bool {
+        var me: SecCode?, mine: SecStaticCode?, requirement: SecRequirement?, theirs: SecStaticCode?, info: CFDictionary?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
+              SecCodeCopyStaticCode(me, [], &mine) == errSecSuccess, let mine,
+              SecCodeCopySigningInformation(mine, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+        else { return false }
+        let certificates = (info as? [String: Any])?[kSecCodeInfoCertificates as String] as? [Any] ?? []
+        if certificates.isEmpty { return true }
+        guard SecCodeCopyDesignatedRequirement(mine, [], &requirement) == errSecSuccess, let requirement,
+              SecStaticCodeCreateWithPath(app as CFURL, [], &theirs) == errSecSuccess, let theirs else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+        return SecStaticCodeCheckValidity(theirs, flags, requirement) == errSecSuccess
     }
 
     private func relaunch() {

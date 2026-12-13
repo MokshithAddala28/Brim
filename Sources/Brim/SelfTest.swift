@@ -28,9 +28,12 @@ enum SelfTest {
         let lines = script.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
 
         let savedClipboard = NSPasteboard.general.string(forType: .string)
+        let usesClipboard = lines.contains { $0.hasPrefix("copytext") }
         func write() {
-            NSPasteboard.general.clearContents()
-            if let savedClipboard { NSPasteboard.general.setString(savedClipboard, forType: .string) }
+            if usesClipboard {
+                NSPasteboard.general.clearContents()
+                if let savedClipboard { NSPasteboard.general.setString(savedClipboard, forType: .string) }
+            }
             vm.shelf.clear()
             writeLog()
         }

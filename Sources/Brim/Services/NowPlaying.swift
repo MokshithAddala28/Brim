@@ -3,6 +3,7 @@ import AppKit
 enum Script {
     @discardableResult
     static func run(_ source: String) -> NSAppleEventDescriptor? {
+        if SelfTest.isActive { return nil } // tests never control the real music apps
         var error: NSDictionary?
         let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
         return error == nil ? result : nil

@@ -43,7 +43,7 @@ typing, hovers and drops, and saves PNG snapshots. See `Sources/Brim/SelfTest.sw
 ```
 
 To share it: `./make-dmg.sh` makes `dist/Brim-<version>.dmg` (drag Brim to Applications).
-It is signed ad hoc, not notarized, so on another Mac the first open needs
+It is not notarized by Apple, so on another Mac the first open needs
 System Settings > Privacy & Security > Open Anyway.
 
 ## Updates
@@ -52,6 +52,11 @@ Brim checks a GitHub repository's latest release for a newer version (every 6 ho
 1. Make a **public** GitHub repository and put `owner/name` in the `UPDATE_REPO` file.
    Builds made after that know where to look; send friends a .dmg made after this step.
 2. To publish: `./release.sh 1.3.0`. It builds the .dmg, installs it here, and opens the
-   GitHub "new release" page: drag the .dmg in and press Publish.
-Releases must be tagged with the version (`v1.3.0`) and have the .dmg attached.
+   GitHub "new release" page: drag the .dmg and the .dmg.sig in and press Publish.
+Releases must be tagged with the version (`v1.3.0`) and have both files attached.
+
+**Signing.** `Tools/setup-signing.sh` (once, on the Mac that publishes) makes a code-signing
+certificate and an update key. Brim only installs updates signed with both. Back them up with
+`Tools/backup-signing.sh <folder>`: if they are lost, people have to install the next version by hand.
+
 The first time music plays, macOS asks to let Brim talk to Music/Spotify. Allow it.
