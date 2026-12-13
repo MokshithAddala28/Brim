@@ -37,24 +37,45 @@ enum SelfTestFace {
             log += check("malformed vectors score -1", FaceVector.similarity([], []) == -1 && FaceVector.similarity([1], [1, 2]) == -1
                          && FaceVector.similarity([.nan], [1]) == -1 && FaceVector.normalised([Float](repeating: 0, count: 512)) == nil)
 
-            // Walk through the head positions.
-            func scan(_ path: [(Double, Double)], vectors: (Int) -> [Float]) -> PoseGuide {
-                var g = PoseGuide(), t = 0.0
-                for (i, p) in path.enumerated() {
-                    for _ in 0..<40 where g.pose == PoseGuide.Pose.allCases[min(i, 4)] {
-                        t += 0.1
-                        _ = g.feed(time: t, yaw: p.0, pitch: p.1, sample: .init(time: t, yaw: p.0, pitch: p.1, vector: vectors(i)))
-                    }
-                }
-                return g
+            log += check("a blink right at the start counts", decide(open(5, 0.8) + blink(0.8) + open(3, 0.8)).last == .accepted)
+            log += check("a low score mid-blink doesn't start over", decide(open(6, 0.8) + blink(0.2) + open(3, 0.8)).last == .accepted)
+            var quick = FaceDecision(requiresBlink: false)
+            let q = (1...3).map { quick.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.8) }
+            log += check("without the blink: accepted on the third frame (0.1 s)", q == [.checking, .checking, .accepted])
+            var quick2 = FaceDecision(requiresBlink: false)
+            log += check("without the blink: strangers still refused", !(1...200).map { quick2.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.44) }.contains(.accepted))
+
+            // Scan: a head moving in a circle, 12 readings a second. `flip` = Vision's angles point the other way.
+            func pts(_ yaw: Double, _ pitch: Double, _ flip: Double) -> FacePoints {
+                var p = FaceAlignment.template
+                p.nose.x += yaw * flip * 30; p.nose.y += pitch * flip * 30
+                return p
             }
-            let path: [(Double, Double)] = [(0, 0), (0.4, 0), (-0.4, 0), (0, 0.2), (0, -0.2)]
-            let full = scan(path) { _ in vector(1) }
-            log += check("full scan collects 20 samples", full.pose == nil && full.vectors.count == 20)
-            let swapped = scan(path) { vector($0 == 0 ? 1 : 2) }
-            log += check("another face can't join the scan", swapped.vectors.count == 4 && swapped.vectors.allSatisfy { FaceVector.similarity($0, vector(1)) > 0.99 })
-            let oneSide = scan([(0, 0), (0.4, 0), (0.4, 0)]) { _ in vector(1) }
-            log += check("turning the same way twice doesn't count", oneSide.vectors.count == 8)
+            func scan(_ seconds: Double, flip: Double = 1, at path: (Double) -> (Double, Double), vector v: (Double) -> [Float]) -> (ScanGuide, Double, [[Bool]]) {
+                var g = ScanGuide(), t = 0.0, seen: [[Bool]] = []
+                while t < seconds, !g.isDone {
+                    t += 1.0 / 12
+                    let (y, p) = path(t)
+                    _ = g.feed(time: t, points: pts(y, p, flip), sample: .init(yaw: y, pitch: p, vector: v(t)))
+                    if seen.last != g.covered { seen.append(g.covered) }
+                }
+                return (g, t, seen)
+            }
+            let circle = { (t: Double) -> (Double, Double) in t < 1 ? (0.03, 0.05) : (0.03 + 0.25 * sin((t - 1) * 1.05), 0.05 + 0.13 * cos((t - 1) * 1.05)) }
+            let full = scan(60, at: circle) { _ in vector(1) }
+            log += check("one circle is enough (\(String(format: "%.1f", full.1)) s, \(full.0.vectors.count) samples)", full.0.isDone && full.1 < 8)
+            for flip in [1.0, -1.0] {
+                // Turning only so the nose goes left in the mirrored preview must light the left arc (6 of 0...7).
+                let left = scan(6, flip: flip, at: { t in t < 1 ? (0, 0) : (0.3 * flip, 0) }) { _ in vector(1) }
+                let up = scan(6, flip: flip, at: { t in t < 1 ? (0, 0) : (0, 0.15 * flip) }) { _ in vector(1) }
+                log += check("the arc on the right side lights up (\(flip))", left.0.covered.firstIndex(of: true) == 6 && up.0.covered.firstIndex(of: true) == 0)
+            }
+            let swapped = scan(40, at: circle) { vector($0 < 1 ? 1 : 2) }
+            log += check("another face can't join the scan", !swapped.0.isDone && swapped.0.vectors.allSatisfy { FaceVector.similarity($0, vector(1)) > 0.99 })
+            let still = scan(60, at: { _ in (0, 0) }) { _ in vector(1) }
+            log += check("not moving at all never finishes", !still.0.isDone)
+            let little = scan(60, at: { t in t < 1 ? (0, 0) : (0.2 * sin(t), 0) }) { _ in vector(1) }
+            log += check("side to side only still finishes (\(String(format: "%.0f", little.1)) s)", little.0.isDone)
         case "store":
             FaceStore.delete()
             let p = FaceProfile(modelID: FaceModelStore.id, created: Date(timeIntervalSince1970: 1000), vectors: [vector(1), vector(2)])
@@ -202,6 +223,7 @@ enum SelfTestFace {
         SelfTest.note("camera with the window closed: \(face.mode == .idle ? "stays off" : "FAIL, started")")
         face.debugStart(.learning)
         for i in 0..<5 { see(Double(i) * 0.25 + 1, vector: mine) }
+        for i in 0..<6 { see(Double(i) * 0.25 + 3, yaw: 0.3, pitch: i > 2 ? 0.15 : 0, vector: mine) }
         snap("learning")
         let p = FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [mine])
         face.debugStart(.testing, profile: p)

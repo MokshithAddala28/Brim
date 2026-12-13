@@ -20,6 +20,7 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let finder = FaceFinder()
     private var reader: FaceReader?
     private var lastRead = 0.0
+    private var readInterval = 0.0
 
     /// A face narrower than this is too far away to judge.
     static let minFaceWidth: CGFloat = 90
@@ -35,9 +36,25 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified) ?? .default(for: .video)
     }
 
-    /// Callbacks arrive on the main thread.
-    func start(onOutput: @escaping (Output) -> Void, onError: @escaping (String) -> Void) {
+    /// Gets everything slow out of the way: loads the model, wakes up Vision and sets up the
+    /// camera without turning it on.
+    func prepare() {
+        control.async { [self] in
+            if AVCaptureDevice.authorizationStatus(for: .video) == .authorized { try? configure() }
+        }
+        frames.async { [self] in
+            _ = try? loadReader()
+            var blank: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 1280, 720, kCVPixelFormatType_32BGRA,
+                                [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &blank)
+            if let blank { _ = try? finder.warmUp(blank) }
+        }
+    }
+
+    /// Callbacks arrive on the main thread. `every`: seconds between face readings (0: each frame).
+    func start(every: TimeInterval, onOutput: @escaping (Output) -> Void, onError: @escaping (String) -> Void) {
         lock.lock(); run += 1; let mine = run; handler = onOutput; self.onError = onError; lock.unlock()
+        frames.async { self.readInterval = every; self.lastRead = 0 }
         control.async { [self] in
             guard isCurrent(mine) else { return }
             do {
@@ -70,6 +87,8 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func configure() throws {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { throw Failure(message: "Brim isn't allowed to use the camera.") }
         guard let device = Self.device else { throw Failure(message: "No camera found.") }
+        if let current = session.inputs.first as? AVCaptureDeviceInput, current.device.uniqueID == device.uniqueID,
+           session.outputs.contains(output) { return } // already set up
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         session.inputs.forEach(session.removeInput)
@@ -111,7 +130,7 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             return Output(time: time, face: nil, vector: nil)
         }
         var vector: [Float]?
-        if abs(face.yaw) < PoseGuide.maxYaw, time - lastRead >= 0.1 || time < lastRead {
+        if abs(face.yaw) < ScanGuide.maxYaw + 0.1, time - lastRead >= readInterval || time < lastRead {
             lastRead = time
             vector = try loadReader().read(buffer, face.points)
         }

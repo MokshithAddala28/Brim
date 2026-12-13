@@ -16,26 +16,36 @@ final class FaceSetup: ObservableObject {
     @Published private(set) var message: String?
 
     // Learning
-    @Published private(set) var progress = 0.0
-    @Published private(set) var pose: PoseGuide.Pose?
-    @Published private(set) var hint: PoseGuide.Hint = .hold
+    @Published private(set) var covered: [Bool] = []
+    @Published private(set) var needsFront = true
+    @Published private(set) var hint: ScanGuide.Hint = .none
     @Published private(set) var faceVisible = false
 
     // Testing
     @Published private(set) var verdict: FaceDecision.Verdict = .noFace
     @Published private(set) var score: Float?
-    @Published private(set) var bestScore: Float?
-    @Published private(set) var secondsToAccept: Double?
+    /// Where the time went, from pressing Test (or Try Again) to "It's you".
+    struct Timing: Equatable { var camera = 0.0, recognised = 0.0, total = 0.0 }
+    @Published private(set) var timing: Timing?
+    /// Safer, but the blink is what takes longest.
+    @Published var requiresBlink = FaceSetup.savedBlink {
+        didSet {
+            if !SelfTest.isActive { UserDefaults.standard.set(requiresBlink, forKey: "faceRequiresBlink") }
+            testAgain()
+        }
+    }
+    private static var savedBlink: Bool { UserDefaults.standard.object(forKey: "faceRequiresBlink") as? Bool ?? true }
 
     /// The camera only ever runs while the window is open.
     var isWindowOpen: () -> Bool = { false }
 
     let model = FaceModelStore()
     let camera = FaceCamera()
-    private var guide = PoseGuide()
+    private var guide = ScanGuide()
     private var decision = FaceDecision()
     private var profile: FaceProfile?
-    private var lastFace = 0.0, firstFace: Double?
+    private var lastFace = 0.0
+    private var started = 0.0, sawCamera: Double?, matched: Double?
     private var timeout: Timer?
     private var bag = Set<AnyCancellable>()
 
@@ -43,6 +53,9 @@ final class FaceSetup: ObservableObject {
     static var isSupported: Bool { if #available(macOS 14.0, *) { return true } else { return false } }
 
     private init() {
+        model.$state.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] s in
+            if s == .ready, self?.isWindowOpen() == true { self?.prepare() }
+        }.store(in: &bag)
         model.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
         let w = NSWorkspace.shared.notificationCenter
         for n in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
@@ -53,6 +66,9 @@ final class FaceSetup: ObservableObject {
         }
         refresh()
     }
+
+    /// Called when the window opens, so nothing has to load once you press a button.
+    func prepare() { if model.state == .ready, FaceSetup.isSupported, !SelfTest.isActive { camera.prepare() } }
 
     func refresh() {
         hasFace = FaceStore.exists
@@ -80,11 +96,15 @@ final class FaceSetup: ObservableObject {
         Owner.confirm("add your face to Brim") { ok in
             guard ok, self.mode == .idle else { return }
             self.withCamera {
-                self.guide = PoseGuide()
-                self.progress = 0; self.pose = self.guide.pose; self.hint = .hold; self.faceVisible = false
+                self.clearScan()
                 self.begin(.learning, limit: 120)
             }
         }
+    }
+
+    private func clearScan() {
+        guide = ScanGuide()
+        covered = guide.covered; needsFront = true; hint = .none; faceVisible = false
     }
 
     private func learned() {
@@ -94,6 +114,8 @@ final class FaceSetup: ObservableObject {
             try FaceStore.save(p)
             profile = p; hasFace = true; needsPermission = false
             message = "Your face is saved. Now try it with Test."
+            // Your eyes may be anywhere at the end of the circle, so say it's done.
+            if !SelfTest.isActive { NSSound(named: "Glass")?.play() }
         } catch {
             FaceStore.delete()
             profile = nil; hasFace = false
@@ -113,8 +135,9 @@ final class FaceSetup: ObservableObject {
     func testAgain() { if mode == .testing { clearTest(); restartTimeout(90) } }
 
     private func clearTest() {
-        decision = FaceDecision(); verdict = .noFace
-        score = nil; bestScore = nil; secondsToAccept = nil; firstFace = nil
+        decision = FaceDecision(requiresBlink: requiresBlink); verdict = .noFace
+        score = nil; timing = nil
+        started = CACurrentMediaTime(); sawCamera = nil; matched = nil
     }
 
     // MARK: Camera
@@ -137,7 +160,7 @@ final class FaceSetup: ObservableObject {
         guard mode == .idle, isWindowOpen() else { return }
         mode = m
         restartTimeout(limit)
-        camera.start(onOutput: { [weak self] in self?.feed($0) },
+        camera.start(every: m == .learning ? 0.08 : 0, onOutput: { [weak self] in self?.feed($0) },
                      onError: { [weak self] in self?.stop(); self?.message = $0 })
     }
 
@@ -164,26 +187,30 @@ final class FaceSetup: ObservableObject {
             guard let f = o.face else { return }
             // Two people in view: don't guess whose face to learn.
             guard f.count == 1 else { hint = .unclear; return }
-            let s = o.vector.map { PoseGuide.Sample(time: o.time, yaw: f.yaw, pitch: f.pitch, vector: $0) }
-            let h = guide.feed(time: o.time, yaw: f.yaw, pitch: f.pitch, sample: s)
+            let s = o.vector.map { ScanGuide.Sample(yaw: f.yaw, pitch: f.pitch, vector: $0) }
+            let h = guide.feed(time: o.time, points: f.points, sample: s)
             if hint != h { hint = h }
-            if pose != guide.pose { pose = guide.pose }
-            if progress != guide.progress { progress = guide.progress }
-            if guide.pose == nil { learned() }
+            if needsFront != guide.needsFront { needsFront = guide.needsFront }
+            if covered != guide.covered { covered = guide.covered }
+            if guide.isDone { learned() }
         case .testing:
             guard verdict != .accepted else { return }
+            let now = CACurrentMediaTime()
+            if sawCamera == nil { sawCamera = now }
             guard let f = o.face, let profile else {
                 // A short gap (a fast head turn) is fine; a longer one starts over.
-                if o.time - lastFace > 0.5 { decision.reset(); score = nil; firstFace = nil; if verdict != .noFace { verdict = .noFace } }
+                if o.time - lastFace > 0.5 { decision.reset(); score = nil; matched = nil; if verdict != .noFace { verdict = .noFace } }
                 return
             }
             lastFace = o.time
-            if firstFace == nil { firstFace = o.time }
             let s = o.vector.map { profile.similarity(to: $0) }
-            if let s { score = s; bestScore = max(bestScore ?? -1, s) }
+            if let s { score = s }
             let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s)
             if v != verdict { verdict = v }
-            if v == .accepted, let t = firstFace { secondsToAccept = o.time - t }
+            if v == .blink || v == .accepted, matched == nil { matched = now }
+            if v == .accepted, let camera = sawCamera, let matched {
+                timing = Timing(camera: camera - started, recognised: matched - camera, total: now - started)
+            }
         }
     }
 
@@ -207,6 +234,6 @@ final class FaceSetup: ObservableObject {
     func debugStart(_ m: Mode, profile p: FaceProfile? = nil) {
         mode = m
         if let p { profile = p }
-        guide = PoseGuide(); pose = guide.pose; clearTest()
+        clearScan(); clearTest()
     }
 }

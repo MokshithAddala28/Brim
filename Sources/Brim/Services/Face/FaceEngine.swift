@@ -18,6 +18,16 @@ struct SeenFace {
 final class FaceFinder {
     private let sequence = VNSequenceRequestHandler()
 
+    /// The first use of each Vision request loads its own model; do that ahead of time.
+    func warmUp(_ buffer: CVPixelBuffer) throws {
+        _ = try find(in: buffer)
+        let landmarks = VNDetectFaceLandmarksRequest()
+        landmarks.inputFaceObservations = [VNFaceObservation(boundingBox: CGRect(x: 0.3, y: 0.3, width: 0.3, height: 0.5))]
+        landmarks.revision = VNDetectFaceLandmarksRequestRevision3
+        landmarks.constellation = .constellation76Points
+        try sequence.perform([landmarks], on: buffer)
+    }
+
     func find(in buffer: CVPixelBuffer) throws -> SeenFace? {
         // Only the rectangles request reports the head's angle smoothly.
         let rectangles = VNDetectFaceRectanglesRequest()

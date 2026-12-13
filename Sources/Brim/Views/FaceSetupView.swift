@@ -26,6 +26,7 @@ struct FaceSetupView: View {
             }
             .frame(minHeight: 58, alignment: .top)
             buttons
+            if face.hasFace && face.mode != .learning || face.mode == .testing { blinkToggle }
             Divider()
             Text("Everything runs on this Mac. Pictures are never saved: Brim keeps only numbers that describe your face, encrypted with a key in your keychain.")
                 .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
@@ -51,19 +52,32 @@ struct FaceSetupView: View {
                 CameraPreviewView(layer: face.camera.previewLayer).clipShape(Circle())
             }
             Circle().stroke(Color.primary.opacity(0.1), lineWidth: 6).padding(-8)
+            if face.mode == .learning { segments } else {
             Circle().trim(from: 0, to: ring).stroke(ringColor, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90)).padding(-8)
-                .animation(.easeOut(duration: 0.25), value: ring)
+                .animation(.easeOut(duration: 0.15), value: ring)
+            }
         }
         .frame(width: 200, height: 200)
         .padding(10)
         .accessibilityHidden(true)
     }
 
+    /// One arc per direction, lit once your head has pointed that way.
+    private var segments: some View {
+        ForEach(Array(face.covered.enumerated()), id: \.offset) { i, done in
+            let width = 1 / Double(face.covered.count)
+            Circle().trim(from: 0.008, to: width - 0.008)
+                .stroke(done ? Color.green : Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: 6, lineCap: .butt))
+                .rotationEffect(.degrees(-90 + (Double(i) - 0.5) * width * 360)).padding(-8)
+                .animation(.easeOut(duration: 0.2), value: done)
+        }
+    }
+
     private var ring: Double {
         switch face.mode {
         case .idle: if case .downloading(let f) = face.model.state { return f } else { return 0 }
-        case .learning: return face.progress
+        case .learning: return 0
         case .testing: return face.verdict == .accepted || face.verdict == .notYou ? 1 : Double(max(0, min(1, (face.score ?? 0))))
         }
     }
@@ -83,14 +97,7 @@ struct FaceSetupView: View {
         switch face.mode {
         case .learning:
             guard face.faceVisible else { return "Look at the camera" }
-            switch face.pose {
-            case .front: return "Look straight at the camera"
-            case .side: return "Slowly turn your head to one side"
-            case .otherSide: return "Now to the other side"
-            case .upDown: return "Tilt your head up a little"
-            case .otherUpDown: return "Now tilt it down a little"
-            case nil: return "Saving…"
-            }
+            return face.needsFront ? "Look at the camera" : "Move your head slowly in a circle"
         case .testing:
             switch face.verdict {
             case .noFace: return "Looking for a face…"
@@ -115,14 +122,17 @@ struct FaceSetupView: View {
         case .learning:
             guard face.faceVisible else { return "Come a bit closer, with light on your face." }
             switch face.hint {
-            case .hold: return "Hold it there…"
-            case .further: return face.pose == .front ? "Face the camera." : "A little further."
-            case .tooFar: return "A bit less."
+            case .none: return face.needsFront ? "Just for a moment…" : "Small movements are enough, in any order. You'll hear a sound when it's done."
+            case .tooFar: return "Not quite so far."
             case .unclear: return "Make sure only you are in view, with light on your face."
             }
         case .testing:
             let s = face.score.map { "Match \(percent($0)), needs \(percent(FaceDecision.threshold))" } ?? " "
-            if face.verdict == .accepted, let t = face.secondsToAccept { return "Recognised in \(String(format: "%.1f", t)) seconds. " + s }
+            if face.verdict == .accepted, let t = face.timing {
+                func f(_ x: Double) -> String { String(format: "%.1f", x) }
+                let blink = face.requiresBlink ? ", blink \(f(max(0, t.total - t.camera - t.recognised)))" : ""
+                return "\(f(t.total)) seconds: camera \(f(t.camera)), your face \(f(t.recognised))\(blink).\n" + s
+            }
             return s
         case .idle:
             if let m = face.message { return m }
@@ -133,7 +143,7 @@ struct FaceSetupView: View {
             case .failed(let m): return m
             case .downloading, .checking: return "\(FaceModelStore.megabytes) MB, only needed once."
             case .ready: return face.hasFace ? "Try it: with glasses, in dim light, with a photo of you, and with someone else."
-                                            : "It takes about half a minute. You'll confirm with Touch ID or your Mac's password first."
+                                            : "One slow circle with your head, about ten seconds. You'll confirm with Touch ID or your Mac's password first."
             }
         }
     }
@@ -171,6 +181,14 @@ struct FaceSetupView: View {
         .controlSize(.large)
     }
 
+    private var blinkToggle: some View {
+        VStack(spacing: 2) {
+            Toggle("Ask for a blink", isOn: $face.requiresBlink).toggleStyle(.checkbox)
+            Text(face.requiresBlink ? "Safer: a photo of you can't blink." : "Fastest, but a photo of you may be accepted.")
+                .font(.caption).foregroundColor(face.requiresBlink ? .secondary : .orange)
+        }
+    }
+
     private var cleanup: some View {
         HStack(spacing: 16) {
             if face.hasFace { Button("Delete My Face Data") { face.deleteFace() } }
@@ -200,6 +218,7 @@ final class FaceSetupWindowController: NSObject, NSWindowDelegate {
         FaceSetup.shared.refresh()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        FaceSetup.shared.prepare()
     }
 
     func windowWillClose(_ notification: Notification) { FaceSetup.shared.stop() }

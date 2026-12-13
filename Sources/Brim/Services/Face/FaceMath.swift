@@ -17,6 +17,16 @@ struct FacePoints: Equatable {
         let apart = hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y)
         return apart > 0 ? Double(hypot(eyes.x - mouth.x, eyes.y - mouth.y) / apart) : 0
     }
+
+    /// Where the nose is across and down the face, relative to the eyes and mouth.
+    var noseSide: Double { nosePosition.0 }
+    var noseDrop: Double { nosePosition.1 }
+    private var nosePosition: (Double, Double) {
+        let dx = rightEye.x - leftEye.x, dy = rightEye.y - leftEye.y, d2 = dx * dx + dy * dy
+        guard d2 > 0 else { return (0, 0) }
+        let nx = nose.x - (leftEye.x + rightEye.x) / 2, ny = nose.y - (leftEye.y + rightEye.y) / 2
+        return (Double((nx * dx + ny * dy) / d2), Double((nx * dy - ny * dx) / d2))
+    }
 }
 
 enum FaceAlignment {
@@ -82,6 +92,8 @@ struct BlinkDetector {
     private var closedAt: TimeInterval?
     private var proportionBefore = 0.0
 
+    var eyesClosed: Bool { closedAt != nil }
+
     /// Returns true on the frame in which the eyes have opened again.
     mutating func feed(time: TimeInterval, openness: Double, proportion: Double) -> Bool {
         guard baseline.count >= 5 else {
@@ -106,74 +118,92 @@ struct BlinkDetector {
     }
 }
 
-/// Walks through the head positions while a face is being learned. Only looking straight
-/// ahead is required; a position that can't be reached is skipped after a while.
-struct PoseGuide {
-    enum Pose: CaseIterable { case front, side, otherSide, upDown, otherUpDown }
-    enum Hint: Equatable { case hold, further, tooFar, unclear }
+/// Learns a face from one slow circle of the head, like on an iPhone: first a moment looking
+/// straight ahead, then any order of directions until enough of the circle is covered.
+struct ScanGuide {
+    enum Hint: Equatable { case none, tooFar, unclear }
 
-    struct Sample { let time, yaw, pitch: Double; let vector: [Float] }
+    struct Sample { let yaw, pitch: Double; let vector: [Float] }
 
-    static let perPose = 4
+    static let sectors = 8
     static let maxYaw = 0.65
-    private static let timeout: TimeInterval = 12
+    private static let front = 4, perSector = 2
+    /// How far to turn (radians) before a direction counts. Small on purpose.
+    private static let yawReach = 0.15, pitchReach = 0.075
 
     private(set) var vectors: [[Float]] = []
-    private var index = 0, inPose = 0
-    private var poseStart: TimeInterval?
+    private(set) var isDone = false
+    private var counts = [Int](repeating: 0, count: sectors)
+    private var frontYaws: [Double] = [], frontPitches: [Double] = [], frontSides: [Double] = [], frontDrops: [Double] = []
+    private var circleStart: TimeInterval?
     private var lastTaken = -Double.infinity
-    private var frontYaws: [Double] = [], frontPitches: [Double] = []
-    private var yawSide = 0.0, pitchSide = 0.0
+    // Which way Vision's angles point on screen, worked out from where the nose moves.
+    private var yawSign = 0.0, pitchSign = 0.0
 
-    var pose: Pose? { index < Pose.allCases.count ? Pose.allCases[index] : nil }
-    var progress: Double { (Double(index) + Double(inPose) / Double(Self.perPose)) / Double(Pose.allCases.count) }
+    var needsFront: Bool { frontYaws.count < Self.front }
+    /// Directions done so far, clockwise from the top, as seen in the mirrored preview.
+    var covered: [Bool] {
+        if isDone { return [Bool](repeating: true, count: Self.sectors) }
+        var out = [Bool](repeating: false, count: Self.sectors)
+        for (i, n) in counts.enumerated() where n >= Self.perSector {
+            let angle = Double(i) / Double(Self.sectors) * 2 * .pi
+            out[Self.sector(sin(angle) * (yawSign < 0 ? -1 : 1), cos(angle) * (pitchSign < 0 ? -1 : 1))] = true
+        }
+        return out
+    }
 
-    /// `yaw`/`pitch` are live; `sample` may come from a slightly older frame.
-    mutating func feed(time: TimeInterval, yaw: Double, pitch: Double, sample: Sample?) -> Hint {
-        guard let pose else { return .hold }
-        let start = poseStart ?? time
-        poseStart = start
-        if pose != .front, time - start > Self.timeout { next(); return .hold }
-        let live: Hint = abs(yaw) >= Self.maxYaw ? .tooFar : fits(pose, yaw, pitch) ? .hold : .further
-        guard let s = sample, s.time >= start, s.time - lastTaken >= 0.2,
-              abs(s.yaw) < Self.maxYaw, fits(pose, s.yaw, s.pitch) else { return live }
-        var hint = Hint.hold
+    private static func sector(_ x: Double, _ y: Double) -> Int {
+        let turn = atan2(x, y) / (2 * .pi) * Double(sectors)
+        return (Int(turn.rounded()) % sectors + sectors) % sectors
+    }
+
+    /// Call for every frame with a face in it.
+    mutating func feed(time: TimeInterval, points: FacePoints, sample: Sample?) -> Hint {
+        guard !isDone else { return .none }
+        if let start = circleStart, finished(after: time - start) { isDone = true; return .none }
+        guard let s = sample else { return .none }
+        if abs(s.yaw) >= Self.maxYaw { return .tooFar }
+        guard time - lastTaken >= 0.08 else { return .none }
+
         // Every new picture must look like the same person as the ones before.
-        if !vectors.isEmpty, (vectors.map { FaceVector.similarity($0, s.vector) }.max() ?? -1) < 0.4 {
-            guard pose == .front else { return .unclear }
-            // A bad first picture must not block everything after it: start over.
-            vectors = []; inPose = 0; frontYaws = []; frontPitches = []
-            hint = .unclear
+        let sameFace = vectors.isEmpty || (vectors.map { FaceVector.similarity($0, s.vector) }.max() ?? -1) >= 0.4
+        if needsFront {
+            guard abs(s.yaw) < 0.25 else { return .none }
+            if !sameFace { // a bad first picture must not block everything after it
+                vectors = []; frontYaws = []; frontPitches = []; frontSides = []; frontDrops = []
+            }
+            frontYaws.append(s.yaw); frontPitches.append(s.pitch)
+            frontSides.append(points.noseSide); frontDrops.append(points.noseDrop)
+            take(s, time)
+            if !needsFront { circleStart = time }
+            return sameFace ? .none : .unclear
         }
-        vectors.append(s.vector)
-        lastTaken = s.time
-        inPose += 1
-        switch pose {
-        case .front: frontYaws.append(s.yaw); frontPitches.append(s.pitch)
-        case .side, .otherSide: if yawSide == 0 { yawSide = s.yaw - median(frontYaws) }
-        case .upDown, .otherUpDown: if pitchSide == 0 { pitchSide = s.pitch - median(frontPitches) }
-        }
-        if inPose == Self.perPose { next() }
-        return hint
+        let dy = s.yaw - median(frontYaws), dp = s.pitch - median(frontPitches)
+        // The preview is mirrored, so a nose moving right in the picture moves left on screen.
+        yawSign -= dy * (points.noseSide - median(frontSides))
+        pitchSign -= dp * (points.noseDrop - median(frontDrops))
+        let x = dy / Self.yawReach, y = dp / Self.pitchReach
+        guard x * x + y * y >= 1 else { return .none }
+        let i = Self.sector(x, y)
+        guard counts[i] < Self.perSector else { return .none }
+        guard sameFace else { return .unclear }
+        counts[i] += 1
+        take(s, time)
+        return .none
     }
 
-    private mutating func next() { index += 1; inPose = 0; poseStart = nil }
+    /// Most of the circle is enough, and less after a while, so a scan never gets stuck.
+    private func finished(after t: TimeInterval) -> Bool {
+        let n = counts.filter { $0 >= Self.perSector }.count
+        return n >= 6 || (t > 10 && n >= 4) || (t > 25 && n >= 1)
+    }
+
+    private mutating func take(_ s: Sample, _ time: TimeInterval) { vectors.append(s.vector); lastTaken = time }
     private func median(_ a: [Double]) -> Double { a.isEmpty ? 0 : a.sorted()[a.count / 2] }
-
-    private func fits(_ pose: Pose, _ yaw: Double, _ pitch: Double) -> Bool {
-        let y = yaw - median(frontYaws), p = pitch - median(frontPitches)
-        switch pose {
-        case .front: return abs(yaw) < 0.2
-        case .side: return abs(y) > 0.18
-        case .otherSide: return abs(y) > 0.18 && y * yawSide <= 0
-        case .upDown: return abs(p) > 0.09 && abs(y) < 0.3
-        case .otherUpDown: return abs(p) > 0.09 && abs(y) < 0.3 && p * pitchSide <= 0
-        }
-    }
 }
 
 /// Decides whether the person at the camera is the enrolled one: several matching pictures
-/// in a row of one uninterrupted face, a blink, then another match.
+/// in a row of one uninterrupted face and, unless switched off, a blink in between.
 struct FaceDecision {
     /// Minimum similarity. On the LFW photo set no two different people reached 0.37 (measured by FakeID).
     static let threshold: Float = 0.45
@@ -181,17 +211,21 @@ struct FaceDecision {
 
     enum Verdict: Equatable { case noFace, checking, notYou, blink, accepted }
 
+    /// Without it, a good photo of the owner is accepted too.
+    var requiresBlink = true
     private var streak = 0, misses = 0, afterBlink = 0
-    private(set) var blinked = false
+    private var blinked = false
     private var detector = BlinkDetector()
-    private(set) var lastScore: Float?
 
-    mutating func reset() { self = FaceDecision() }
+    init(requiresBlink: Bool = true) { self.requiresBlink = requiresBlink }
+
+    mutating func reset() { self = FaceDecision(requiresBlink: requiresBlink) }
 
     mutating func feed(time: TimeInterval, openness: Double, proportion: Double, score: Float?) -> Verdict {
-        if detector.feed(time: time, openness: openness, proportion: proportion), streak >= Self.needed { blinked = true }
-        if let score {
-            lastScore = score
+        // A blink counts as soon as this face has matched once; any mismatch cancels it again.
+        if detector.feed(time: time, openness: openness, proportion: proportion), streak >= 1 { blinked = true; afterBlink = 0 }
+        // Half-shut eyes change the score, so pictures taken mid-blink count neither way.
+        if let score, !detector.eyesClosed {
             if score >= Self.threshold {
                 misses = 0; streak += 1
                 if blinked { afterBlink += 1 }
@@ -199,8 +233,8 @@ struct FaceDecision {
                 misses += 1; streak = 0; afterBlink = 0; blinked = false
             }
         }
-        if blinked && afterBlink >= 2 { return .accepted }
         if misses >= Self.needed { return .notYou }
-        return streak >= Self.needed ? .blink : .checking
+        guard streak >= Self.needed else { return .checking }
+        return !requiresBlink || (blinked && afterBlink >= 2) ? .accepted : .blink
     }
 }
