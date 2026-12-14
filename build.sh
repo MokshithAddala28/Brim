@@ -24,6 +24,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$BIN/Brim-arm64" "$BIN/Brim-x86_64" -output "$APP/Contents/MacOS/Brim"
 rm -rf "$BIN"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Tells photos and screens from real faces (made with Tools/convert-liveness.py).
+if [ -d Resources/Liveness.mlmodelc ]; then cp -R Resources/Liveness.mlmodelc "$APP/Contents/Resources/"; fi
 cp THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

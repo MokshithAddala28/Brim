@@ -202,39 +202,61 @@ struct ScanGuide {
     private func median(_ a: [Double]) -> Double { a.isEmpty ? 0 : a.sorted()[a.count / 2] }
 }
 
-/// Decides whether the person at the camera is the enrolled one: several matching pictures
-/// in a row of one uninterrupted face and, unless switched off, a blink in between.
+/// Decides whether the person at the camera is the enrolled one, and really there. Needs
+/// several matching pictures in a row of one uninterrupted face, plus either a confident
+/// "real face" from the photo checks or a blink. Without the photo checks it always needs a blink.
 struct FaceDecision {
     /// Minimum similarity. On the LFW photo set no two different people reached 0.37 (measured by FakeID).
     static let threshold: Float = 0.45
     static let needed = 3
+    /// How sure the photo check must be, as the middle value of several frames.
+    static let surelyReal: Float = 0.9, surelyFake: Float = 0.1
+    private static let realFrames = 5, fakeFrames = 8
 
-    enum Verdict: Equatable { case noFace, checking, notYou, blink, accepted }
+    enum Verdict: Equatable { case noFace, checking, notYou, blink, fake, accepted }
 
-    /// Without it, a good photo of the owner is accepted too.
-    var requiresBlink = true
+    var alwaysBlink = true
     private var streak = 0, misses = 0, afterBlink = 0
-    private var blinked = false
+    private var blinked = false, framed = false
+    private var reals: [Float] = []
     private var detector = BlinkDetector()
 
-    init(requiresBlink: Bool = true) { self.requiresBlink = requiresBlink }
+    init(alwaysBlink: Bool = true) { self.alwaysBlink = alwaysBlink }
 
-    mutating func reset() { self = FaceDecision(requiresBlink: requiresBlink) }
+    mutating func reset() { self = FaceDecision(alwaysBlink: alwaysBlink) }
 
-    mutating func feed(time: TimeInterval, openness: Double, proportion: Double, score: Float?) -> Verdict {
+    /// 0 = a photo or screen, 1 = a real face; nil until a few frames were checked.
+    var realness: Float? { reals.count >= Self.realFrames ? reals.sorted()[reals.count / 2] : nil }
+
+    /// `real`: the photo check's answer for this frame. `framed`: the face is inside a rectangle, like a phone.
+    mutating func feed(time: TimeInterval, openness: Double, proportion: Double, score: Float?,
+                       real: Float? = nil, framed: Bool = false) -> Verdict {
         // A blink counts as soon as this face has matched once; any mismatch cancels it again.
         if detector.feed(time: time, openness: openness, proportion: proportion), streak >= 1 { blinked = true; afterBlink = 0 }
+        if framed { self.framed = true }
+        if let real, real.isFinite {
+            reals.append(real)
+            if reals.count > 12 { reals.removeFirst() }
+        }
         // Half-shut eyes change the score, so pictures taken mid-blink count neither way.
         if let score, !detector.eyesClosed {
             if score >= Self.threshold {
                 misses = 0; streak += 1
                 if blinked { afterBlink += 1 }
             } else {
-                misses += 1; streak = 0; afterBlink = 0; blinked = false
+                // Maybe someone else now: nothing seen so far may count for them.
+                misses += 1; streak = 0; afterBlink = 0; blinked = false; reals = []
             }
         }
         if misses >= Self.needed { return .notYou }
         guard streak >= Self.needed else { return .checking }
-        return !requiresBlink || (blinked && afterBlink >= 2) ? .accepted : .blink
+        // A clear photo or screen is refused even if it blinks (it may be a video).
+        if reals.count >= Self.fakeFrames, let r = realness, r <= Self.surelyFake { return .fake }
+        if blinked && afterBlink >= 2 { return .accepted }
+        if !alwaysBlink, !self.framed {
+            if let r = realness { if r >= Self.surelyReal { return .accepted } }
+            else if !reals.isEmpty { return .checking } // a few more frames will tell
+        }
+        return .blink
     }
 }

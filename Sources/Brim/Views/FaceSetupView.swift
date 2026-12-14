@@ -78,7 +78,7 @@ struct FaceSetupView: View {
         switch face.mode {
         case .idle: if case .downloading(let f) = face.model.state { return f } else { return 0 }
         case .learning: return 0
-        case .testing: return face.verdict == .accepted || face.verdict == .notYou ? 1 : Double(max(0, min(1, (face.score ?? 0))))
+        case .testing: return [.accepted, .notYou, .fake].contains(face.verdict) ? 1 : Double(max(0, min(1, (face.score ?? 0))))
         }
     }
 
@@ -86,7 +86,7 @@ struct FaceSetupView: View {
         guard face.mode == .testing else { return .accentColor }
         switch face.verdict {
         case .accepted, .blink: return .green
-        case .notYou: return .red
+        case .notYou, .fake: return .red
         default: return .orange
         }
     }
@@ -104,6 +104,7 @@ struct FaceSetupView: View {
             case .checking: return "Checking…"
             case .notYou: return "Not recognised"
             case .blink: return "That looks like you. Now blink."
+            case .fake: return "That looks like a photo or a screen"
             case .accepted: return "It's you"
             }
         case .idle:
@@ -127,10 +128,12 @@ struct FaceSetupView: View {
             case .unclear: return "Make sure only you are in view, with light on your face."
             }
         case .testing:
-            let s = face.score.map { "Match \(percent($0)), needs \(percent(FaceDecision.threshold))" } ?? " "
+            let s = (face.score.map { "Match \(percent($0)), needs \(percent(FaceDecision.threshold))" } ?? " ")
+                + (face.realness.map { ". Real face \(percent($0))" } ?? "")
             if face.verdict == .accepted, let t = face.timing {
                 func f(_ x: Double) -> String { String(format: "%.1f", x) }
-                let blink = face.requiresBlink ? ", blink \(f(max(0, t.total - t.camera - t.recognised)))" : ""
+                let wait = t.total - t.camera - t.recognised
+                let blink = wait >= 0.05 ? ", blink \(f(wait))" : ""
                 return "\(f(t.total)) seconds: camera \(f(t.camera)), your face \(f(t.recognised))\(blink).\n" + s
             }
             return s
@@ -159,7 +162,7 @@ struct FaceSetupView: View {
             case .testing:
                 Button("Done") { face.stop() }.keyboardShortcut(.cancelAction)
                 Button("Try Again") { face.testAgain() }.keyboardShortcut(.defaultAction)
-                    .disabled(face.verdict != .accepted && face.verdict != .notYou)
+                    .disabled(![.accepted, .notYou, .fake].contains(face.verdict))
             case .idle:
                 switch face.model.state {
                 case .missing, .failed:
@@ -183,9 +186,9 @@ struct FaceSetupView: View {
 
     private var blinkToggle: some View {
         VStack(spacing: 2) {
-            Toggle("Ask for a blink", isOn: $face.requiresBlink).toggleStyle(.checkbox)
-            Text(face.requiresBlink ? "Safer: a photo of you can't blink." : "Fastest, but a photo of you may be accepted.")
-                .font(.caption).foregroundColor(face.requiresBlink ? .secondary : .orange)
+            Toggle("Always ask for a blink", isOn: $face.alwaysBlink).toggleStyle(.checkbox)
+            Text(face.alwaysBlink ? "Safest, but slower." : "Brim asks only when it isn't sure you're really there.")
+                .font(.caption).foregroundColor(.secondary)
         }
     }
 

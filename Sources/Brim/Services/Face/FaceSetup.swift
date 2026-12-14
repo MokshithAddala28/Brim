@@ -27,14 +27,16 @@ final class FaceSetup: ObservableObject {
     /// Where the time went, from pressing Test (or Try Again) to "It's you".
     struct Timing: Equatable { var camera = 0.0, recognised = 0.0, total = 0.0 }
     @Published private(set) var timing: Timing?
-    /// Safer, but the blink is what takes longest.
-    @Published var requiresBlink = FaceSetup.savedBlink {
+    /// 0 = looks like a photo or screen, 1 = looks real.
+    @Published private(set) var realness: Float?
+    /// Otherwise a blink is needed only when the photo checks aren't sure.
+    @Published var alwaysBlink = FaceSetup.savedBlink {
         didSet {
-            if !SelfTest.isActive { UserDefaults.standard.set(requiresBlink, forKey: "faceRequiresBlink") }
+            if !SelfTest.isActive { UserDefaults.standard.set(alwaysBlink, forKey: "faceAlwaysBlink") }
             testAgain()
         }
     }
-    private static var savedBlink: Bool { UserDefaults.standard.object(forKey: "faceRequiresBlink") as? Bool ?? true }
+    private static var savedBlink: Bool { UserDefaults.standard.bool(forKey: "faceAlwaysBlink") }
 
     /// The camera only ever runs while the window is open.
     var isWindowOpen: () -> Bool = { false }
@@ -135,8 +137,8 @@ final class FaceSetup: ObservableObject {
     func testAgain() { if mode == .testing { clearTest(); restartTimeout(90) } }
 
     private func clearTest() {
-        decision = FaceDecision(requiresBlink: requiresBlink); verdict = .noFace
-        score = nil; timing = nil
+        decision = FaceDecision(alwaysBlink: alwaysBlink); verdict = .noFace
+        score = nil; timing = nil; realness = nil
         started = CACurrentMediaTime(); sawCamera = nil; matched = nil
     }
 
@@ -160,7 +162,7 @@ final class FaceSetup: ObservableObject {
         guard mode == .idle, isWindowOpen() else { return }
         mode = m
         restartTimeout(limit)
-        camera.start(every: m == .learning ? 0.08 : 0, onOutput: { [weak self] in self?.feed($0) },
+        camera.start(every: m == .learning ? 0.08 : 0, liveness: m == .testing, onOutput: { [weak self] in self?.feed($0) },
                      onError: { [weak self] in self?.stop(); self?.message = $0 })
     }
 
@@ -199,15 +201,16 @@ final class FaceSetup: ObservableObject {
             if sawCamera == nil { sawCamera = now }
             guard let f = o.face, let profile else {
                 // A short gap (a fast head turn) is fine; a longer one starts over.
-                if o.time - lastFace > 0.5 { decision.reset(); score = nil; matched = nil; if verdict != .noFace { verdict = .noFace } }
+                if o.time - lastFace > 0.5 { decision.reset(); score = nil; realness = nil; matched = nil; if verdict != .noFace { verdict = .noFace } }
                 return
             }
             lastFace = o.time
             let s = o.vector.map { profile.similarity(to: $0) }
             if let s { score = s }
-            let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s)
+            let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s, real: o.real, framed: o.framed)
+            realness = decision.realness
             if v != verdict { verdict = v }
-            if v == .blink || v == .accepted, matched == nil { matched = now }
+            if v == .blink || v == .fake || v == .accepted, matched == nil { matched = now }
             if v == .accepted, let camera = sawCamera, let matched {
                 timing = Timing(camera: camera - started, recognised: matched - camera, total: now - started)
             }

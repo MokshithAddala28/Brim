@@ -12,6 +12,8 @@ struct SeenFace {
     let eyeOpenness: Double
     let yaw, pitch: Double
     let count: Int
+    /// In pixels, origin bottom left.
+    let box: CGRect
 }
 
 /// Finds the largest face in a picture with Apple's Vision framework. One thread at a time.
@@ -64,7 +66,80 @@ final class FaceFinder {
         return SeenFace(points: FacePoints(leftEye: l, rightEye: r, nose: nose, mouthLeft: left, mouthRight: right),
                         widthInPixels: face.boundingBox.width * size.width,
                         eyeOpenness: max(FaceAlignment.eyeOpenness(eyeA, axis: axis), FaceAlignment.eyeOpenness(eyeB, axis: axis)),
-                        yaw: largest.yaw?.doubleValue ?? 0, pitch: largest.pitch?.doubleValue ?? 0, count: faces.count)
+                        yaw: largest.yaw?.doubleValue ?? 0, pitch: largest.pitch?.doubleValue ?? 0, count: faces.count,
+                        box: CGRect(x: face.boundingBox.minX * size.width, y: face.boundingBox.minY * size.height,
+                                    width: face.boundingBox.width * size.width, height: face.boundingBox.height * size.height))
+    }
+
+    /// True if the face sits inside a rectangle, like a phone, tablet or printed photo. A door or
+    /// a picture behind someone can look the same, so this only means "ask for a blink".
+    func isFramed(_ face: SeenFace, in buffer: CVPixelBuffer) throws -> Bool {
+        let r = VNDetectRectanglesRequest()
+        r.maximumObservations = 6
+        r.minimumConfidence = 0.6
+        r.minimumAspectRatio = 0.4
+        r.minimumSize = 0.2
+        r.quadratureTolerance = 20
+        try sequence.perform([r], on: buffer)
+        let w = CGFloat(CVPixelBufferGetWidth(buffer)), h = CGFloat(CVPixelBufferGetHeight(buffer))
+        return (r.results ?? []).contains { Self.frames($0.boundingBox.applying(CGAffineTransform(scaleX: w, y: h)), face.box) }
+    }
+
+    static func frames(_ rect: CGRect, _ face: CGRect) -> Bool {
+        let shared = rect.intersection(face)
+        guard !shared.isNull, face.width > 0, face.height > 0 else { return false }
+        return shared.width * shared.height >= 0.9 * face.width * face.height && rect.width < face.width * 6
+    }
+}
+
+/// Tells a real face from a photo or a screen by its texture and surroundings (MiniFASNet, see
+/// THIRD_PARTY.md). It's built into Brim and runs on this Mac only. One thread at a time.
+final class LivenessReader {
+    private static let side = 80
+    private let model: MLModel
+    private let near: CVPixelBuffer, wide: CVPixelBuffer
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    private let colours = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    /// nil if this build has no detector; then a blink is always needed.
+    init?() {
+        func buffer() -> CVPixelBuffer? {
+            var b: CVPixelBuffer?
+            CVPixelBufferCreate(nil, Self.side, Self.side, kCVPixelFormatType_32BGRA,
+                                [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
+            return b
+        }
+        let c = MLModelConfiguration()
+        c.computeUnits = .cpuOnly // tiny, so this is fast enough and always exact
+        guard let url = Bundle.main.url(forResource: "Liveness", withExtension: "mlmodelc"),
+              let m = try? MLModel(contentsOf: url, configuration: c), let a = buffer(), let b = buffer() else { return nil }
+        model = m; near = a; wide = b
+    }
+
+    /// 0 = photo or screen, 1 = real face.
+    func real(_ buffer: CVPixelBuffer, _ box: CGRect) -> Float? {
+        let picture = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+        let image = CIImage(cvPixelBuffer: buffer)
+        for (target, scale) in [(near, 2.7), (wide, 4.0)] {
+            let r = Self.crop(box, scale: scale, in: picture)
+            guard r.width > 1, r.height > 1 else { return nil }
+            // Plain sampling like in training: smoothing would hide a screen's pixel pattern.
+            let t = CGAffineTransform(translationX: -r.minX, y: -r.minY)
+                .concatenating(CGAffineTransform(scaleX: CGFloat(Self.side) / r.width, y: CGFloat(Self.side) / r.height))
+            context.render(image.transformed(by: t), to: target, bounds: CGRect(x: 0, y: 0, width: Self.side, height: Self.side), colorSpace: colours)
+        }
+        guard let input = try? MLDictionaryFeatureProvider(dictionary: ["near": MLFeatureValue(pixelBuffer: near), "wide": MLFeatureValue(pixelBuffer: wide)]),
+              let out = try? model.prediction(from: input).featureValue(for: "real")?.multiArrayValue, out.count == 1 else { return nil }
+        let v = out[0].floatValue
+        return v.isFinite ? v : nil
+    }
+
+    /// The box enlarged around its centre, then shrunk and shifted to fit inside the picture.
+    static func crop(_ box: CGRect, scale: Double, in size: CGSize) -> CGRect {
+        guard box.width > 0, box.height > 0 else { return .zero }
+        let s = min(CGFloat(scale), size.width / box.width, size.height / box.height)
+        let w = box.width * s, h = box.height * s
+        return CGRect(x: min(max(0, box.midX - w / 2), size.width - w), y: min(max(0, box.midY - h / 2), size.height - h), width: w, height: h)
     }
 }
 

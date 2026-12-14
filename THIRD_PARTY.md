@@ -6,6 +6,12 @@ Face recognition network `glintr100.onnx` by fal, <https://huggingface.co/fal/Au
 Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).
 Brim uses the Core ML conversion made by FakeID for Mac (8-bit weights, otherwise unchanged).
 
+## MiniFASNet (Silent-Face-Anti-Spoofing)
+
+Two small networks by Minivision AI that tell photos and screens from real faces,
+<https://github.com/minivision-ai/Silent-Face-Anti-Spoofing>, Apache License 2.0
+(<https://www.apache.org/licenses/LICENSE-2.0>). **Changed:** combined and converted to Core ML.
+
 ## FakeID for Mac
 
 Parts of Brim's face recognition, update signing and signing setup are adapted from

@@ -39,11 +39,32 @@ enum SelfTestFace {
 
             log += check("a blink right at the start counts", decide(open(5, 0.8) + blink(0.8) + open(3, 0.8)).last == .accepted)
             log += check("a low score mid-blink doesn't start over", decide(open(6, 0.8) + blink(0.2) + open(3, 0.8)).last == .accepted)
-            var quick = FaceDecision(requiresBlink: false)
-            let q = (1...3).map { quick.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.8) }
-            log += check("without the blink: accepted on the third frame (0.1 s)", q == [.checking, .checking, .accepted])
-            var quick2 = FaceDecision(requiresBlink: false)
-            log += check("without the blink: strangers still refused", !(1...200).map { quick2.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.44) }.contains(.accepted))
+            // Photo checks: n frames of the owner's face, 30 a second.
+            func live(_ n: Int, real: Float?, framed: Bool = false, always: Bool = false, blinkAt: Int? = nil, score: Float = 0.8) -> [FaceDecision.Verdict] {
+                var d = FaceDecision(alwaysBlink: always)
+                return (1...n).map { i in
+                    let shut = blinkAt.map { i >= $0 && i < $0 + 4 } ?? false
+                    return d.feed(time: Double(i) / 30, openness: shut ? 0.1 : 0.3, proportion: 1.1, score: score, real: real, framed: framed)
+                }
+            }
+            log += check("clearly real: accepted without a blink on frame \((live(20, real: 0.97).firstIndex(of: .accepted) ?? -1) + 1)", live(5, real: 0.97).last == .accepted)
+            log += check("photo: never accepted", !live(300, real: 0.02).contains(.accepted) && live(20, real: 0.02).last == .fake)
+            log += check("video that blinks but looks like a screen: never accepted", !live(300, real: 0.02, blinkAt: 12).contains(.accepted))
+            log += check("not sure: asks for a blink, then accepts", live(30, real: 0.6).last == .blink && live(30, real: 0.6, blinkAt: 12).last == .accepted)
+            log += check("face in a frame: asks for a blink", !live(300, real: 0.97, framed: true).contains(.accepted) && live(30, real: 0.97, framed: true, blinkAt: 12).last == .accepted)
+            log += check("no detector: always needs a blink", !live(300, real: nil).contains(.accepted) && live(30, real: nil, blinkAt: 12).last == .accepted)
+            log += check("always blink: needs it even if clearly real", !live(300, real: 0.97, always: true).contains(.accepted))
+            log += check("real stranger: refused", !live(300, real: 0.99, score: 0.3).contains(.accepted))
+            var swap = FaceDecision(alwaysBlink: false)
+            for i in 1...8 { _ = swap.feed(time: Double(i) / 30, openness: 0.3, proportion: 1.1, score: 0.1, real: 0.99) }
+            log += check("a real stranger can't vouch for the owner's photo", !(9...200).map { swap.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.9, real: 0.05) }.contains(.accepted))
+            let size = CGSize(width: 1280, height: 720)
+            let crops = [CGRect(x: 10, y: 500, width: 200, height: 210), CGRect(x: 400, y: 100, width: 500, height: 520), CGRect(x: 1000, y: 0, width: 279, height: 300)]
+                .flatMap { b in [2.7, 4.0].map { LivenessReader.crop(b, scale: $0, in: size) } }
+            log += check("crops stay inside the picture", crops.allSatisfy { CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01).contains($0) })
+            let f = CGRect(x: 500, y: 200, width: 200, height: 200)
+            log += check("a phone around the face counts as a frame, a box beside it doesn't", FaceFinder.frames(CGRect(x: 450, y: 100, width: 300, height: 500), f)
+                         && !FaceFinder.frames(CGRect(x: 650, y: 100, width: 300, height: 500), f) && !FaceFinder.frames(CGRect(x: 550, y: 250, width: 80, height: 80), f))
 
             // Scan: a head moving in a circle, 12 readings a second. `flip` = Vision's angles point the other way.
             func pts(_ yaw: Double, _ pitch: Double, _ flip: Double) -> FacePoints {
@@ -154,7 +175,7 @@ enum SelfTestFace {
                     if let f = o.face {
                         let s = o.vector.flatMap { v in first.map { FaceVector.similarity($0, v) } }
                         if first == nil { first = o.vector }
-                        log += "\((path as NSString).lastPathComponent): face width=\(Int(f.widthInPixels)) yaw=\(String(format: "%.2f", f.yaw)) pitch=\(String(format: "%.2f", f.pitch)) eyes=\(String(format: "%.2f", f.eyeOpenness)) count=\(f.count) vs first=\(s.map { String(format: "%.3f", $0) } ?? "-")\n"
+                        log += "\((path as NSString).lastPathComponent): face width=\(Int(f.widthInPixels)) yaw=\(String(format: "%.2f", f.yaw)) pitch=\(String(format: "%.2f", f.pitch)) eyes=\(String(format: "%.2f", f.eyeOpenness)) count=\(f.count) real=\(o.real.map { String(format: "%.2f", $0) } ?? "-") framed=\(o.framed) vs first=\(s.map { String(format: "%.3f", $0) } ?? "-")\n"
                     } else { log += "\((path as NSString).lastPathComponent): no face\n" }
                 } catch { log += "look error: \(error.localizedDescription)\n" }
             }
@@ -211,9 +232,9 @@ enum SelfTestFace {
             }
             w.orderOut(nil)
         }
-        func see(_ t: Double, yaw: Double = 0, pitch: Double = 0, open: Double = 0.3, vector: [Float]?) {
-            let f = SeenFace(points: FaceAlignment.template, widthInPixels: 300, eyeOpenness: open, yaw: yaw, pitch: pitch, count: 1)
-            face.feed(.init(time: t, face: f, vector: vector))
+        func see(_ t: Double, yaw: Double = 0, pitch: Double = 0, open: Double = 0.3, real: Float? = nil, vector: [Float]?) {
+            let f = SeenFace(points: FaceAlignment.template, widthInPixels: 300, eyeOpenness: open, yaw: yaw, pitch: pitch, count: 1, box: CGRect(x: 400, y: 200, width: 300, height: 300))
+            face.feed(.init(time: t, face: f, vector: vector, real: real))
         }
         var mine = [Float](repeating: 0, count: 512); mine[0] = 1
         var other = [Float](repeating: 0, count: 512); other[1] = 1
@@ -235,6 +256,9 @@ enum SelfTestFace {
         see(10.5, open: 0.1, vector: mine); see(10.55, open: 0.1, vector: mine)
         for i in 0..<4 { see(Double(i) * 0.05 + 10.6, vector: mine) }
         snap("accepted")
+        face.debugStart(.testing, profile: p)
+        for i in 0..<12 { see(Double(i) * 0.05 + 20, real: 0.03, vector: mine) }
+        snap("photo")
         face.stop()
     }
 }

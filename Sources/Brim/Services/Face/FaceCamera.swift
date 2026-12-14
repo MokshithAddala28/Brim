@@ -4,7 +4,7 @@ import AVFoundation
 /// Frames are looked at in memory and dropped; a frame that arrives while the previous one
 /// is still being worked on is skipped, so nothing ever queues up.
 final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    struct Output { let time: TimeInterval; let face: SeenFace?; let vector: [Float]? }
+    struct Output { let time: TimeInterval; let face: SeenFace?; let vector: [Float]?; var real: Float? = nil; var framed = false }
     struct Failure: LocalizedError { let message: String; var errorDescription: String? { message } }
 
     let session = AVCaptureSession()
@@ -19,6 +19,9 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // Only touched on `frames`.
     private let finder = FaceFinder()
     private var reader: FaceReader?
+    private var liveness: LivenessReader?
+    private var checksLiveness = false
+    private var frame = 0
     private var lastRead = 0.0
     private var readInterval = 0.0
 
@@ -44,6 +47,7 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         frames.async { [self] in
             _ = try? loadReader()
+            if liveness == nil { liveness = LivenessReader() }
             var blank: CVPixelBuffer?
             CVPixelBufferCreate(nil, 1280, 720, kCVPixelFormatType_32BGRA,
                                 [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &blank)
@@ -52,9 +56,13 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     /// Callbacks arrive on the main thread. `every`: seconds between face readings (0: each frame).
-    func start(every: TimeInterval, onOutput: @escaping (Output) -> Void, onError: @escaping (String) -> Void) {
+    func start(every: TimeInterval, liveness check: Bool, onOutput: @escaping (Output) -> Void, onError: @escaping (String) -> Void) {
         lock.lock(); run += 1; let mine = run; handler = onOutput; self.onError = onError; lock.unlock()
-        frames.async { self.readInterval = every; self.lastRead = 0 }
+        frames.async {
+            self.readInterval = every; self.lastRead = 0
+            self.checksLiveness = check; self.frame = 0
+            if check, self.liveness == nil { self.liveness = LivenessReader() }
+        }
         control.async { [self] in
             guard isCurrent(mine) else { return }
             do {
@@ -134,7 +142,11 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             lastRead = time
             vector = try loadReader().read(buffer, face.points)
         }
-        return Output(time: time, face: face, vector: vector)
+        guard checksLiveness else { return Output(time: time, face: face, vector: vector) }
+        frame += 1
+        // The rectangle search is slower, so it runs on the first frames and then now and then.
+        let framed = frame <= 2 || frame % 4 == 0 ? try finder.isFramed(face, in: buffer) : false
+        return Output(time: time, face: face, vector: vector, real: liveness?.real(buffer, face.box), framed: framed)
     }
 
     private func loadReader() throws -> FaceReader {
@@ -149,5 +161,5 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func unloadModel() { frames.async { self.reader = nil } }
 
     /// Self-test only: what the engine makes of a picture.
-    func debugLook(at buffer: CVPixelBuffer) throws -> Output { try frames.sync { lastRead = 0; return try look(at: buffer, time: 1000) } }
+    func debugLook(at buffer: CVPixelBuffer) throws -> Output { try frames.sync { lastRead = 0; checksLiveness = true; frame = 0; if liveness == nil { liveness = LivenessReader() }; return try look(at: buffer, time: 1000) } }
 }
