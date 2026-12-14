@@ -145,7 +145,7 @@ struct FaceSetupView: View {
         case .idle:
             if let m = face.message { return m }
             if !FaceSetup.isSupported { return "The face model doesn't run on this version of macOS." }
-            if face.needsPermission { return "Brim was updated, so macOS needs your OK before it can open your saved face." }
+            if face.needsPermission { return "Brim was updated, so macOS needs your OK once before it can use what it saved. It may ask twice." }
             switch face.model.state {
             case .missing: return "A one-time download of \(FaceModelStore.megabytes) MB from GitHub. After that, it works offline."
             case .failed(let m): return m
@@ -296,6 +296,7 @@ struct FaceSetupView: View {
             if unlocked { return "Unlocked" }
             switch e.stopped {
             case "passwordRefused": return "Password refused"
+            case "needsPermission": return "Password not allowed"
             case "notProtected": return "No password field"
             case "notLocked": return "Already unlocked"
             default: return "Couldn't unlock"

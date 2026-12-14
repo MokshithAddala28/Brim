@@ -75,7 +75,7 @@ final class FaceSetup: ObservableObject {
 
     /// Everything looking at the lock screen needs is there without asking anyone anything.
     var isReadyForLock: Bool {
-        profile != nil && model.state == .ready && FaceSetup.isSupported && mode == .idle
+        profile != nil && !needsPermission && model.state == .ready && FaceSetup.isSupported && mode == .idle
             && AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     }
 
@@ -89,7 +89,9 @@ final class FaceSetup: ObservableObject {
         hasFace = FaceStore.exists
         needsPermission = false
         guard hasFace else { return }
-        if FaceUnlock.shared.mode == .unlock, case .failure = Result(catching: { try Secret.password.read(interactive: false) }) { needsPermission = true }
+        // Asked each time, even with the face already loaded: both are needed again after a restart.
+        needsPermission = (Secret.faceKey.exists && !Secret.faceKey.isReadable)
+            || (FaceUnlock.shared.mode == .unlock && Secret.password.exists && !Secret.password.isReadable)
         guard profile == nil else { return }
         do { profile = try FaceStore.load(interactive: false) }
         catch Secret.Failure.needsPermission { needsPermission = true }
@@ -99,10 +101,14 @@ final class FaceSetup: ObservableObject {
     /// Lets macOS ask whether Brim may open the saved face.
     func allowAccess() {
         do {
-            profile = try FaceStore.load(interactive: true)
-            if FaceUnlock.shared.mode == .unlock { _ = try Secret.password.read(interactive: true) }
+            try Secret.faceKey.claim()
+            if FaceUnlock.shared.mode == .unlock { try Secret.password.claim() }
+            profile = try FaceStore.load(interactive: false)
             needsPermission = false; message = nil
-        } catch { message = "Your saved face couldn't be opened." }
+        } catch {
+            refresh()
+            message = "macOS didn't let Brim open what it saved. Click Allow… and accept both requests."
+        }
     }
 
     // MARK: Learning

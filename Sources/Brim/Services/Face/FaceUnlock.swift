@@ -240,6 +240,9 @@ final class FaceUnlock: ObservableObject {
         timer?.invalidate(); timer = nil
         gate.unlocked()
         LockNotch.shared.hide()
+        // Can't be asked for at the lock screen, so ask as soon as you're back.
+        face.refresh()
+        if face.needsPermission { FaceSetupWindowController.shared.show() }
         if awaitingUnlock {
             awaitingUnlock = false
             changePolicy { $0.unlockedByFace() }
@@ -349,6 +352,7 @@ final class FaceUnlock: ObservableObject {
             let end = Date().addingTimeInterval(4)
             while LockState.secondsSinceKey < 0.8, Date() < end { usleep(50_000) }
             var outcome = PasswordTyper.Outcome.failed
+            let refused = !Secret.password.isReadable
             // The password is read only now, and only for as long as it takes to type it.
             if LockState.secondsSinceKey >= 0.8, LockState.isLocked, !LockState.isDisplayAsleep,
                let d = try? Secret.password.read(interactive: false), let password = String(data: d, encoding: .utf8) {
@@ -358,7 +362,8 @@ final class FaceUnlock: ObservableObject {
                 self.isTyping = false
                 guard self.lockCount == mine else { return } // already unlocked
                 guard outcome == .typed else {
-                    self.markLatest(stopped: "\(outcome)")
+                    self.markLatest(stopped: refused ? "needsPermission" : "\(outcome)")
+                    if refused { self.face.refresh() }
                     self.gate.allowRetry(at: self.now)
                     LockNotch.shared.show(.typeIt, for: 4)
                     return

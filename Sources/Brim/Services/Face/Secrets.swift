@@ -51,6 +51,18 @@ enum Secret: String, CaseIterable {
         guard status == errSecSuccess else { throw Failure.other(status) }
     }
 
+    /// Lets macOS ask, then saves the item again as this build's own. Without that, clicking
+    /// "Allow" counts only once, and the next read (at the lock screen) would be refused.
+    func claim() throws {
+        guard let data = try read(interactive: true) else { return }
+        if isReadable { return }
+        try store(data)
+        guard isReadable else { throw Failure.needsPermission }
+    }
+
+    /// Whether this build can read it without asking. False if there is none.
+    var isReadable: Bool { (try? read(interactive: false)) != nil }
+
     /// Doesn't open it, so macOS never asks.
     var exists: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess }
 

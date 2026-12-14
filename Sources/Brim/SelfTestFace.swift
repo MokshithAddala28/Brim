@@ -282,6 +282,20 @@ enum SelfTestFace {
         case "keyload":
             do { log += check("another build can open the saved face silently", try FaceStore.load(interactive: false) != nil && Secret.password.read(interactive: false) == Data("pretend".utf8)) }
             catch { log += "NOTE another build can't open it silently: \(error)\n" }
+        case "takeover":
+            // Run by another build than the one that saved: first refused, then made its own.
+            log += check("not readable for another build", Secret.faceKey.exists && !Secret.faceKey.isReadable && Secret.password.exists && !Secret.password.isReadable)
+            FaceSetup.shared.refresh()
+            log += check("Brim notices that, and isn't ready", FaceSetup.shared.needsPermission && !FaceSetup.shared.isReadyForLock)
+            do {
+                // What claim() does once macOS has handed the data over.
+                try Secret.password.store(Data("pretend".utf8))
+                log += check("saved again, it reads silently", Secret.password.isReadable)
+                try Secret.password.claim()
+                log += check("claiming what's already its own changes nothing", try Secret.password.read(interactive: false) == Data("pretend".utf8))
+            } catch { log += "FAIL \(error)\n" }
+        case "silent":
+            log += check("still readable after a restart", (1...5).allSatisfy { _ in Secret.password.isReadable })
         case "handover":
             // handover <app>: give the key to another copy of Brim.
             log += "handover worked: \(FaceHandover.give(FaceHandover.collect(), to: URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))))\n"
