@@ -115,6 +115,8 @@ final class FaceUnlock: ObservableObject {
     private var observing = false
     private var isLooking: Bool { look != nil }
     private var isTyping = false
+    /// When this look brought up the password field, and when Brim itself last pressed a key.
+    private var field: (shownAt: TimeInterval, lastKeyAt: TimeInterval)?
     private var hint: (message: LockNotch.Message, since: TimeInterval)?
     /// Set from just before typing until we know whether the Mac opened.
     private var awaitingUnlock = false
@@ -292,6 +294,7 @@ final class FaceUnlock: ObservableObject {
     private func startLooking() {
         judge.reset(alwaysBlink: gate.needsBlink(always: face.alwaysBlink))
         hint = nil
+        field = nil
         look = LookResult(start: now)
         LockNotch.shared.show(.looking)
         face.camera.start(every: 0, liveness: true, onOutput: { [weak self] in self?.feed($0) },
@@ -302,6 +305,7 @@ final class FaceUnlock: ObservableObject {
         // Never act on a frame once the Mac is unlocked again.
         guard isLooking, LockState.isLocked, let profile = face.profile else { return }
         let v = judge.feed(o, profile: profile)
+        if let s = judge.score, s >= FaceDecision.threshold { prepareField() }
         if let outcome = look?.feed(v, at: now) { finish(outcome); return }
         switch v {
         case .blink: suggest(.blink)
@@ -339,6 +343,31 @@ final class FaceUnlock: ObservableObject {
 
     // MARK: Unlocking
 
+    /// Someone typed in the last moment; Brim's own key doesn't count.
+    private static func isSomeoneTyping(since own: TimeInterval?) -> Bool {
+        isSomeoneTyping(lastKey: LockState.secondsSinceKey, ownKey: own.map { ProcessInfo.processInfo.systemUptime - $0 })
+    }
+
+    /// Both in seconds ago.
+    static func isSomeoneTyping(lastKey: TimeInterval, ownKey: TimeInterval?) -> Bool {
+        lastKey < 0.8 && (ownKey.map { lastKey < $0 - 0.05 } ?? true)
+    }
+
+    /// Brings up the password field as soon as the face first matches, so there's no wait once
+    /// Brim is sure. The password itself isn't touched until then.
+    private func prepareField() {
+        guard mode == .unlock, field == nil, policy.wrongPasswords == 0, policy.mayUnlock(at: Date()),
+              !Self.isSomeoneTyping(since: nil), let typer = PasswordTyper.real(), typer.showField() else { return }
+        let shown = now
+        field = (shown, shown)
+        // If Brim isn't sure after all, don't leave a space in front of what you type yourself.
+        DispatchQueue.main.asyncAfter(deadline: .now() + PasswordTyper.fieldDelay) {
+            guard self.isLooking, self.field?.lastKeyAt == shown, !Self.isSomeoneTyping(since: shown) else { return }
+            typer.clear()
+            self.field?.lastKeyAt = self.now
+        }
+    }
+
     private func unlock() {
         guard !isTyping, policy.mayUnlock(at: Date()), let typer = PasswordTyper.real() else {
             markLatest(stopped: "failed")
@@ -346,17 +375,18 @@ final class FaceUnlock: ObservableObject {
             return
         }
         isTyping = true
-        let mine = lockCount
+        let mine = lockCount, field = self.field, careful = policy.wrongPasswords > 0
         DispatchQueue.global(qos: .userInteractive).async {
             // Never mix with someone typing the password themselves.
             let end = Date().addingTimeInterval(4)
-            while LockState.secondsSinceKey < 0.8, Date() < end { usleep(50_000) }
+            while Self.isSomeoneTyping(since: field?.lastKeyAt), Date() < end { usleep(20_000) }
             var outcome = PasswordTyper.Outcome.failed
-            let refused = !Secret.password.isReadable
+            var refused = false
             // The password is read only now, and only for as long as it takes to type it.
-            if LockState.secondsSinceKey >= 0.8, LockState.isLocked, !LockState.isDisplayAsleep,
-               let d = try? Secret.password.read(interactive: false), let password = String(data: d, encoding: .utf8) {
-                outcome = typer.type(password)
+            if !Self.isSomeoneTyping(since: field?.lastKeyAt), LockState.isLocked, !LockState.isDisplayAsleep {
+                if let d = try? Secret.password.read(interactive: false), let password = String(data: d, encoding: .utf8) {
+                    outcome = typer.type(password, fieldAge: field.map { ProcessInfo.processInfo.systemUptime - $0.shownAt }, careful: careful)
+                } else { refused = true }
             }
             DispatchQueue.main.async {
                 self.isTyping = false

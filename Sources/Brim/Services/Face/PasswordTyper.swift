@@ -21,24 +21,46 @@ struct PasswordTyper {
 
     let mac: Mac
 
-    func type(_ password: String) -> Outcome {
-        // Space shows the password field; then clear it. These keys are the same on every layout.
-        for (key, flags, pause) in [(kVK_Space, [], 0.4), (kVK_RightArrow, .maskCommand, 0.01), (kVK_Delete, .maskCommand, 0.05)] as [(Int, CGEventFlags, TimeInterval)] {
+    /// How long the password field takes to come up.
+    static let fieldDelay: TimeInterval = 0.4
+
+    /// Space brings up the password field. Nothing secret, so this may happen while Brim is still
+    /// making sure it's you.
+    @discardableResult func showField() -> Bool { mac.isLocked() && mac.press(CGKeyCode(kVK_Space), [], nil) }
+
+    /// Empties the field. These keys are the same on every layout.
+    @discardableResult func clear() -> Outcome? {
+        for key in [kVK_RightArrow, kVK_Delete] {
             guard mac.isLocked() else { return .notLocked }
-            guard mac.press(CGKeyCode(key), flags, nil) else { return .failed }
-            mac.wait(pause)
+            guard mac.press(CGKeyCode(key), .maskCommand, nil) else { return .failed }
+            mac.wait(0.01)
         }
+        return nil
+    }
+
+    /// `fieldAge`: how long ago `showField` was called, if it was. `careful`: take more time,
+    /// after a password was refused, in case a key got lost.
+    func type(_ password: String, fieldAge: TimeInterval? = nil, careful: Bool = false) -> Outcome {
         guard !password.isEmpty else { return .failed }
-        // The field can take a moment to appear after the screen wakes.
+        guard mac.isLocked() else { return .notLocked }
+        if let fieldAge, !careful {
+            if fieldAge < Self.fieldDelay { mac.wait(Self.fieldDelay - max(0, fieldAge)) }
+        } else {
+            guard showField() else { return .failed }
+            mac.wait(Self.fieldDelay)
+        }
+        if let problem = clear() { return problem }
+        mac.wait(careful ? 0.05 : 0.015)
+        // The field can take a moment longer after the screen wakes.
         var waited = 0.0
-        while !mac.isProtected(), mac.isLocked(), waited < 1.5 { mac.wait(0.05); waited += 0.05 }
+        while !mac.isProtected(), mac.isLocked(), waited < 1.5 { mac.wait(0.01); waited += 0.01 }
         for character in password {
             guard mac.isLocked() else { return .notLocked }
             guard mac.isProtected() else { return .notProtected }
             guard mac.press(CGKeyCode(kVK_ANSI_A), [], String(character)) else { return .failed }
-            mac.wait(0.01)
+            mac.wait(careful ? 0.012 : 0.005)
         }
-        mac.wait(0.03)
+        mac.wait(careful ? 0.04 : 0.015)
         guard mac.isLocked() else { return .notLocked }
         return mac.press(CGKeyCode(kVK_Return), [], nil) ? .typed : .failed
     }

@@ -132,9 +132,9 @@ enum SelfTestFace {
         case "unlock":
             // A pretend Mac that records keys. Nothing real is ever pressed in self-tests.
             final class Fake { var typed = "", keys = 0, waited = 0.0, openAfter = Int.max, protectedAfter = 0.0, unprotectedAt = Int.max }
-            func run(_ f: Fake, _ password: String) -> PasswordTyper.Outcome {
+            func run(_ f: Fake, _ password: String, age: Double? = nil, careful: Bool = false) -> PasswordTyper.Outcome {
                 PasswordTyper(mac: .init(isLocked: { f.keys < f.openAfter }, isProtected: { f.waited >= f.protectedAfter && f.keys < f.unprotectedAt },
-                                         press: { _, _, t in f.keys += 1; f.typed += t ?? ""; return true }, wait: { f.waited += $0 })).type(password)
+                                         press: { _, _, t in f.keys += 1; f.typed += t ?? ""; return true }, wait: { f.waited += $0 })).type(password, fieldAge: age, careful: careful)
             }
             let ok = Fake()
             log += check("types the whole password, then Return", run(ok, "Té st🔑9") == .typed && ok.typed == "Té st🔑9" && ok.keys == 3 + 7 + 1)
@@ -150,6 +150,16 @@ enum SelfTestFace {
             let lost = Fake(); lost.unprotectedAt = 5
             log += check("stops if the protection goes away", run(lost, "secret") == .notProtected && lost.typed == "se")
             log += check("an empty password is never sent", run(Fake(), "") == .failed)
+            let cold = Fake(), warm = Fake(), half = Fake(), again = Fake()
+            _ = run(cold, "twelve chars"); _ = run(warm, "twelve chars", age: 0.6); _ = run(half, "twelve chars", age: 0.3)
+            log += "time to type 12 characters: field not up \(Int(cold.waited * 1000)) ms, up \(Int(warm.waited * 1000)) ms, nearly up \(Int(half.waited * 1000)) ms\n"
+            log += check("no pause once the field is up", warm.waited < 0.13 && warm.typed == "twelve chars" && warm.keys == cold.keys - 1)
+            log += check("waits only for the rest of it", abs(half.waited - warm.waited - 0.1) < 0.001)
+            log += check("slower again after a refused password", run(again, "twelve chars", age: 9, careful: true) == .typed && again.waited > 0.6)
+            let opened = Fake(); opened.openAfter = 0
+            log += check("nothing if it opened after the field came up", run(opened, "secret", age: 0.5) == .notLocked && opened.keys == 0)
+            log += check("notices you typing", FaceUnlock.isSomeoneTyping(lastKey: 0.2, ownKey: nil) && FaceUnlock.isSomeoneTyping(lastKey: 0.1, ownKey: 0.5))
+            log += check("but not its own key, or an old one", !FaceUnlock.isSomeoneTyping(lastKey: 0.3, ownKey: 0.3) && !FaceUnlock.isSomeoneTyping(lastKey: 0.31, ownKey: 0.3) && !FaceUnlock.isSomeoneTyping(lastKey: 2, ownKey: nil))
             log += check("the real keyboard is off in tests", PasswordTyper.real() == nil)
 
             var p = UnlockPolicy(); let t0 = Date()
