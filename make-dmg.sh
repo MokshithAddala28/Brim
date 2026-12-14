@@ -27,8 +27,14 @@ and Quit.
 
 Privacy: everything Brim shows (clipboard, calendar, reminders, camera, files)
 stays on your Mac. Brim doesn't collect or send any of your data. It only goes
-online to check for a newer version of itself and to load album covers for
-songs playing in Spotify.
+online to check for a newer version of itself, to load album covers for songs
+playing in Spotify and, if you set up face unlock, to download its face model
+once.
+
+Face unlock (beta) is off until you set it up. It needs macOS 14. No pictures
+are saved, and your password is kept in your keychain on this Mac. It's less
+secure than Touch ID: a good photo or video of you might get through. Switch it
+off before deleting Brim, so the saved password is removed too.
 
 No warranty: Brim is free software provided "as is", without warranty of any
 kind, express or implied. You use it at your own risk; the author isn't liable

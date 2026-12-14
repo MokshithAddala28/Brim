@@ -26,7 +26,7 @@ struct FaceSetupView: View {
             buttons
             if face.mode == .testing { blinkToggle }
             if isReady { lockGroup; if !lock.entries.isEmpty { resultsGroup } }
-            Text("Everything stays on this Mac. Pictures are never saved: Brim keeps only numbers that describe your face, encrypted with a key in your keychain. A photo doesn't pass, but a good video of you might, so this is less secure than Touch ID.")
+            Text("Everything stays on this Mac. Pictures are never saved: Brim keeps only numbers that describe your face, encrypted with a key in your keychain. A good photo or video of you might get through, so this is less secure than Touch ID.")
                 .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if face.mode == .idle { cleanup }
