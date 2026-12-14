@@ -241,7 +241,7 @@ final class FaceUnlock: ObservableObject {
         stopLooking(nil)
         timer?.invalidate(); timer = nil
         gate.unlocked()
-        LockNotch.shared.hide()
+        LockNotch.shared.hideWhenDone()
         // Can't be asked for at the lock screen, so ask as soon as you're back.
         face.refresh()
         if face.needsPermission { FaceSetupWindowController.shared.show() }

@@ -478,18 +478,18 @@ enum SelfTestFace {
         w.contentView = host
         w.orderBack(nil)
         RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        func film(_ name: String, _ frames: Int) {
+        func film(_ name: String, _ frames: Int, _ pause: Double = 0.05) {
             for i in 0..<frames {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                RunLoop.current.run(until: Date().addingTimeInterval(pause))
                 if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("move-\(name)-\(i).png"))
                 }
             }
         }
-        moving.debugStep(.looking); film("1open", 16)
-        moving.debugStep(.blink); film("2blink", 24)
-        moving.debugStep(.unlocking); film("3unlock", 8)
+        moving.debugStep(.looking); film("1open", 24)
+        moving.debugStep(.blink); film("2blink", 4); moving.debugStep(.looking); film("2look", 16)
+        moving.debugStep(.unlocking); film("3unlock", 110, 0.005)
         moving.debugStep(.outcome(.stranger, practice: false)); film("4shake", 8)
         moving.debugStep(nil); film("5close", 8)
         w.orderOut(nil)

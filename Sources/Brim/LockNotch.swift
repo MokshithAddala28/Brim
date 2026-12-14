@@ -63,6 +63,8 @@ final class LockNotch: ObservableObject {
     @Published private(set) var message: Message?
     @Published private(set) var isOpen = false
     @Published private(set) var shakes = 0
+    /// When the face turned into a tick.
+    @Published private(set) var successAt: Date?
     @Published private(set) var notch = CGSize(width: 200, height: 32)
     private var window: NSWindow?
     private var space: UInt64 = 0
@@ -95,8 +97,18 @@ final class LockNotch: ObservableObject {
     }
 
     private func set(_ m: Message) {
+        if m.mood != .happy { successAt = nil } else if successAt == nil { successAt = Date() }
         message = m
         if m.isRefusal { shakes += 1 }
+    }
+
+    /// After an unlock: lets the tick finish over the desktop, which doesn't hold anything up.
+    func hideWhenDone() {
+        let left = successAt.map { FaceGlyph.successTime + 0.25 - Date().timeIntervalSince($0) } ?? 0
+        guard isOpen, left > 0 else { hide(); return }
+        run += 1
+        let mine = run
+        DispatchQueue.main.asyncAfter(deadline: .now() + left) { if self.run == mine { self.hide() } }
     }
 
     /// Shrinks back into the notch, then takes the window away.
@@ -111,6 +123,7 @@ final class LockNotch: ObservableObject {
     private func remove() {
         if isOpen { isOpen = false }
         if message != nil { message = nil }
+        successAt = nil
         window?.alphaValue = 0
         if space != 0 { sky?.hide(space) }
     }
@@ -160,7 +173,7 @@ final class LockNotch: ObservableObject {
     /// Like the real thing: opens, changes or closes, with the words kept while closing.
     func debugStep(_ m: Message?) { if let m { isOpen = true; set(m) } else { isOpen = false } }
 
-    func debugSet(_ m: Message?) { message = m; isOpen = m != nil }
+    func debugSet(_ m: Message?) { successAt = .distantPast; message = m; isOpen = m != nil }
 }
 
 struct LockNotchView: View {
@@ -169,7 +182,7 @@ struct LockNotchView: View {
 
     static let closing: TimeInterval = 0.4
     private static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
-    private static let glyph: CGFloat = 27
+    private static let glyph: CGFloat = 30
 
     /// The width of the words, known up front so the notch can grow smoothly to fit them.
     private var wide: CGFloat {
@@ -179,7 +192,7 @@ struct LockNotchView: View {
 
     private var tall: CGFloat {
         guard lock.isOpen else { return lock.notch.height }
-        return lock.notch.height + (lock.message?.text == nil ? 44 : 62)
+        return lock.notch.height + (lock.message?.text == nil ? 47 : 65)
     }
 
     var body: some View {
@@ -221,7 +234,7 @@ struct LockNotchView: View {
                     Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundColor(.white).transition(change)
                 } else {
                     // One face throughout: it smiles, blinks and turns green instead of being swapped.
-                    FaceGlyph(mood: m.mood, still: reduceMotion).frame(width: Self.glyph, height: Self.glyph).transition(change)
+                    FaceGlyph(mood: m.mood, successAt: lock.successAt, still: reduceMotion).frame(width: Self.glyph, height: Self.glyph).transition(change)
                 }
             }
             .frame(height: Self.glyph + 2)
@@ -251,24 +264,78 @@ struct LockNotchView: View {
 }
 
 /// A face in a viewfinder, drawn here because Apple's own Face ID symbol is reserved for Face ID.
+///
+/// Recognised: the corners close into a ring, the face fades, two rings tumble over each other
+/// like a gyroscope, and as they land a tick is drawn inside.
 struct FaceGlyph: View {
     enum Mood { case looking, blinking, happy, sad }
     var mood: Mood
+    var successAt: Date?
     var still = false
+
+    static let successTime: TimeInterval = 0.95
+    private static let green = Color(red: 0.40, green: 0.83, blue: 0.43)
+    private static let line = StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
 
     var body: some View {
         // A plain timer: macOS may pause display-driven ones for a window it thinks is covered by the lock screen.
-        TimelineView(.periodic(from: .now, by: !still && (mood == .looking || mood == .blinking) ? 1 / 60 : 3600)) { c in
-            let t = c.date.timeIntervalSinceReferenceDate
-            let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+        TimelineView(.periodic(from: .now, by: !still && mood != .sad ? 1 / 60 : 3600)) { c in
             ZStack {
-                Corners().stroke(style: line).scaleEffect(breath(t))
-                Features(smile: mood == .happy ? 1 : mood == .sad ? -0.5 : 0.55, eyes: eyes(t)).stroke(style: line)
+                if mood == .happy {
+                    success(still ? .infinity : c.date.timeIntervalSince(successAt ?? c.date))
+                } else {
+                    face(c.date.timeIntervalSinceReferenceDate)
+                }
             }
-            .foregroundColor(mood == .happy ? Color(red: 0.40, green: 0.83, blue: 0.43) : .white)
-            .scaleEffect(mood == .happy ? 1.06 : 1)
         }
-        .animation(still ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.6), value: mood)
+        .animation(.easeInOut(duration: 0.2), value: mood == .sad)
+    }
+
+    private func face(_ t: Double) -> some View {
+        ZStack {
+            Corners().stroke(style: Self.line).scaleEffect(breath(t))
+            Features(smile: mood == .sad ? -0.5 : 0.55, eyes: eyes(t)).stroke(style: Self.line)
+        }
+        .foregroundColor(.white)
+        .transition(.identity)
+    }
+
+    /// `t`: seconds since it was recognised.
+    private func success(_ t: Double) -> some View {
+        let close = Self.ease(t, 0, 0.2)
+        let first = Self.ease(t, 0.16, 0.68), second = Self.ease(t, 0.2, 0.74)
+        let tick = Self.ease(t, 0.58, 0.82)
+        // A small push as the tick lands.
+        let push = 1 + 0.1 * sin(.pi * Self.ease(t, 0.6, 0.95))
+        return ZStack {
+            Features(smile: 0.55 + 0.45 * close, eyes: 1).stroke(style: Self.line)
+                .scaleEffect(1 - 0.25 * close).opacity(1 - Self.ease(t, 0.03, 0.2)).foregroundColor(.white)
+            if close < 1 {
+                Corners(close: close).stroke(style: Self.line).foregroundColor(.white)
+            } else {
+                Ring(turn: second, axis: 0.42 - 0.9 * second).stroke(style: Self.line).opacity(0.55 + 0.45 * Self.ease(t, 0.6, 0.74))
+                Ring(turn: first, axis: -0.8 + 1.1 * first).stroke(style: Self.line)
+            }
+            Tick().trim(from: 0, to: tick).stroke(style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                .opacity(tick > 0 ? 1 : 0)
+        }
+        .foregroundColor(Self.green)
+        // White turns into green while the rings tumble.
+        .overlay(Group { if close >= 1, first < 0.5 {
+            ZStack {
+                Ring(turn: second, axis: 0.42 - 0.9 * second).stroke(style: Self.line).opacity(0.55)
+                Ring(turn: first, axis: -0.8 + 1.1 * first).stroke(style: Self.line)
+            }
+            .foregroundColor(.white).opacity(1 - first * 2)
+        } })
+        .scaleEffect(push)
+        .transition(.identity)
+    }
+
+    /// 0 before `from`, 1 after `to`, smooth in between.
+    static func ease(_ t: Double, _ from: Double, _ to: Double) -> CGFloat {
+        let x = min(max((t - from) / (to - from), 0), 1)
+        return x * x * (3 - 2 * x)
     }
 
     /// The corners close in on the face and open again while looking.
@@ -277,23 +344,49 @@ struct FaceGlyph: View {
         return 1 - 0.05 * (1 - cos(t * 2 * .pi / 1.4))
     }
 
-    /// 1 = open. Blinks twice a second or so, to show what to do.
+    /// 1 = open. Blinks about once a second, to show what to do.
     private func eyes(_ t: Double) -> CGFloat {
         guard !still, mood == .blinking else { return 1 }
         let part = t.truncatingRemainder(dividingBy: 1.1)
         return part < 0.26 ? abs(cos(part / 0.26 * .pi)) : 1
     }
 
+    /// `close`: 0 = four corners, 1 = a full circle.
     private struct Corners: Shape {
+        var close: CGFloat = 0
         func path(in r: CGRect) -> Path {
+            let w = r.width, radius = w * (0.22 + 0.28 * close)
+            let straight = w / 2 - radius
+            let arm = min(straight, w * 0.05 + close * 1.6 * straight)
             var p = Path()
-            let radius = r.width * 0.2, arm = r.width * 0.07
-            for (x, y, dx, dy) in [(r.minX, r.minY, 1, 1), (r.maxX, r.minY, -1, 1), (r.maxX, r.maxY, -1, -1), (r.minX, r.maxY, 1, -1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-                p.move(to: CGPoint(x: x, y: y + dy * (radius + arm)))
-                p.addLine(to: CGPoint(x: x, y: y + dy * radius))
-                p.addQuadCurve(to: CGPoint(x: x + dx * radius, y: y), control: CGPoint(x: x, y: y))
-                p.addLine(to: CGPoint(x: x + dx * (radius + arm), y: y))
+            for i in 0..<4 {
+                var q = Path()
+                q.move(to: CGPoint(x: 0, y: radius + arm))
+                q.addLine(to: CGPoint(x: 0, y: radius))
+                q.addArc(center: CGPoint(x: radius, y: radius), radius: radius, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+                q.addLine(to: CGPoint(x: radius + arm, y: 0))
+                p.addPath(q, transform: CGAffineTransform(translationX: r.midX, y: r.midY).rotated(by: CGFloat(i) * .pi / 2).translatedBy(x: -w / 2, y: -w / 2))
             }
+            return p
+        }
+    }
+
+    /// A ring turning in space around a line through its middle; `turn` 0 and 1 lie flat.
+    private struct Ring: Shape {
+        var turn: CGFloat, axis: CGFloat
+        func path(in r: CGRect) -> Path {
+            let w = r.width
+            return Path(ellipseIn: CGRect(x: -w / 2, y: -w / 2, width: w, height: w))
+                .applying(CGAffineTransform(scaleX: 1, y: cos(turn * .pi)))
+                .applying(CGAffineTransform(translationX: r.midX, y: r.midY).rotated(by: axis * .pi))
+        }
+    }
+
+    private struct Tick: Shape {
+        func path(in r: CGRect) -> Path {
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
+            var p = Path()
+            p.move(to: at(0.29, 0.52)); p.addLine(to: at(0.445, 0.675)); p.addLine(to: at(0.72, 0.345))
             return p
         }
     }
