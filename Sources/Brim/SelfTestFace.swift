@@ -129,6 +129,59 @@ enum SelfTestFace {
             log += check("not moving at all never finishes", !still.0.isDone)
             let little = scan(60, at: { t in t < 1 ? (0, 0) : (0.2 * sin(t), 0) }) { _ in vector(1) }
             log += check("side to side only still finishes (\(String(format: "%.0f", little.1)) s)", little.0.isDone)
+        case "unlock":
+            // A pretend Mac that records keys. Nothing real is ever pressed in self-tests.
+            final class Fake { var typed = "", keys = 0, waited = 0.0, openAfter = Int.max, protectedAfter = 0.0, unprotectedAt = Int.max }
+            func run(_ f: Fake, _ password: String) -> PasswordTyper.Outcome {
+                PasswordTyper(mac: .init(isLocked: { f.keys < f.openAfter }, isProtected: { f.waited >= f.protectedAfter && f.keys < f.unprotectedAt },
+                                         press: { _, _, t in f.keys += 1; f.typed += t ?? ""; return true }, wait: { f.waited += $0 })).type(password)
+            }
+            let ok = Fake()
+            log += check("types the whole password, then Return", run(ok, "Té st🔑9") == .typed && ok.typed == "Té st🔑9" && ok.keys == 3 + 7 + 1)
+            let early = Fake(); early.openAfter = 0
+            log += check("nothing at all if unlocked", run(early, "secret") == .notLocked && early.keys == 0)
+            var leaked = false
+            for n in 1..<9 { let f = Fake(); f.openAfter = n; if run(f, "secret") == .typed || f.keys > n { leaked = true } }
+            log += check("stops at the very key the Mac opens", !leaked)
+            let slow = Fake(); slow.protectedAfter = 1.2
+            log += check("waits for the password field", run(slow, "secret") == .typed)
+            let never = Fake(); never.protectedAfter = 99
+            log += check("types nothing without a protected field", run(never, "secret") == .notProtected && never.typed.isEmpty)
+            let lost = Fake(); lost.unprotectedAt = 5
+            log += check("stops if the protection goes away", run(lost, "secret") == .notProtected && lost.typed == "se")
+            log += check("an empty password is never sent", run(Fake(), "") == .failed)
+            log += check("the real keyboard is off in tests", PasswordTyper.real() == nil)
+
+            var p = UnlockPolicy(); let t0 = Date()
+            log += check("not before you've unlocked yourself", !p.mayUnlock(at: t0))
+            p.passwordSaved(at: t0)
+            log += check("for 48 hours", p.mayUnlock(at: t0 + 47.9 * 3600) && !p.mayUnlock(at: t0 + 48.1 * 3600))
+            p.unlockedByFace()
+            log += check("unlocking by face doesn't extend that", !p.mayUnlock(at: t0 + 48.1 * 3600))
+            log += check("turning the clock back doesn't either", !p.mayUnlock(at: t0 - 3600))
+            p.unlockedByHand(at: t0 + 40 * 3600)
+            log += check("unlocking yourself does", p.mayUnlock(at: t0 + 80 * 3600))
+            p.passwordRefused()
+            log += check("one wrong password is allowed", p.mayUnlock(at: t0 + 41 * 3600))
+            p.passwordRefused(); p.unlockedByHand(at: t0 + 41 * 3600)
+            log += check("two stop it, even after unlocking yourself", !p.mayUnlock(at: t0 + 41 * 3600))
+            p.passwordSaved(at: t0 + 42 * 3600)
+            log += check("until a new password is saved", p.mayUnlock(at: t0 + 42 * 3600))
+
+            do {
+                try Secret.password.store(Data("not a real password".utf8))
+                log += check("password is kept in the keychain", try Secret.password.read(interactive: false) == Data("not a real password".utf8))
+                FaceUnlock.shared.debugShow(.unlock)
+                FaceUnlock.shared.setMode(.practice)
+                log += check("switching to practice deletes it", !Secret.password.exists)
+                try Secret.password.store(Data("x".utf8))
+                FaceUnlock.shared.debugShow(.unlock)
+                FaceUnlock.shared.setMode(.off)
+                log += check("switching off deletes it", !Secret.password.exists)
+                FaceUnlock.shared.setMode(.unlock)
+                log += check("can't be switched on without a password", FaceUnlock.shared.mode == .off)
+            } catch { log += "FAIL keychain: \(error)\n" }
+
         case "practice":
             // When it looks.
             var g = LookGate()
@@ -157,7 +210,7 @@ enum SelfTestFace {
             log += check("never while unlocked", !none.shouldLook(now: 50, lastInput: 49))
 
             // What it concludes.
-            func result(_ v: (Double) -> FaceDecision.Verdict) -> (FacePractice.Outcome?, Double) {
+            func result(_ v: (Double) -> FaceDecision.Verdict) -> (FaceUnlock.Outcome?, Double) {
                 var r = LookResult(start: 0), t = 0.0
                 while t < 60 { t += 1.0 / 30; if let o = r.feed(v(t), at: t) { return (o, t) } }
                 return (nil, t)
@@ -183,7 +236,7 @@ enum SelfTestFace {
             log += check("this Mac can draw on the lock screen", LockNotch.shared.canShow && LockNotch.shared.debugCheck())
             LockNotch.shared.show(.looking)
             log += check("nothing is shown while unlocked", LockNotch.shared.message == nil)
-            log += check("practice is off by default", !FacePractice.shared.isOn)
+            log += check("off by default", FaceUnlock.shared.mode == .off)
         case "store":
             FaceStore.delete()
             let p = FaceProfile(modelID: FaceModelStore.id, created: Date(timeIntervalSince1970: 1000), vectors: [vector(1), vector(2)])
@@ -207,15 +260,15 @@ enum SelfTestFace {
                 log += check("delete removes the file and the key", try FaceKey.read(interactive: false) == nil && !FaceStore.exists)
             } catch { log += "FAIL store threw \(error)\n" }
         case "keysave":
-            do { try FaceStore.save(FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [vector(1)])); log += "saved\n" } catch { log += "FAIL \(error)\n" }
+            do { try FaceStore.save(FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [vector(1)])); try Secret.password.store(Data("pretend".utf8)); log += "saved\n" } catch { log += "FAIL \(error)\n" }
         case "keyload":
-            do { log += check("another build can open the saved face silently", try FaceStore.load(interactive: false) != nil) }
+            do { log += check("another build can open the saved face silently", try FaceStore.load(interactive: false) != nil && Secret.password.read(interactive: false) == Data("pretend".utf8)) }
             catch { log += "NOTE another build can't open it silently: \(error)\n" }
         case "handover":
             // handover <app>: give the key to another copy of Brim.
-            log += "handover worked: \(FaceHandover.give(to: URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))))\n"
+            log += "handover worked: \(FaceHandover.give(FaceHandover.collect(), to: URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))))\n"
         case "cleanup":
-            FaceStore.delete(); try? FileManager.default.removeItem(at: FaceModelStore.folder)
+            FaceStore.delete(); Secret.password.delete(); try? FileManager.default.removeItem(at: FaceModelStore.folder)
         case "model":
             // model <zip> : install from a local copy, then damage it.
             try? FileManager.default.removeItem(at: FaceModelStore.modelURL) // start clean
@@ -358,18 +411,44 @@ enum SelfTestFace {
         snap("photo")
         face.stop()
         // The lock screen notch, one picture per message, and the window with results.
-        let messages: [LockNotch.Message] = [.looking, .blink, .closer, .outcome(.recognised), .outcome(.photo), .outcome(.stranger), .gaveUp, .notReady]
+        let messages: [LockNotch.Message] = [.looking, .blink, .closer, .unlocking, .outcome(.photo, practice: false), .outcome(.stranger, practice: false), .typeIt, .newPassword, .notReady, .outcome(.recognised, practice: true), .outcome(.photo, practice: true), .gaveUp(practice: true)]
         let all = VStack(spacing: 0) {
             ForEach(Array(messages.enumerated()), id: \.offset) { _, m in
                 LockNotchView(lock: { let l = LockNotch(); l.debugSet(m); return l }()).frame(width: 520, height: 90)
             }
         }.background(Color(red: 0.35, green: 0.45, blue: 0.6))
         render(all, "locknotch", out)
-        for (o, s, m, r) in [(FacePractice.Outcome.nobody, 20.0, nil, nil), (.photo, 2.3, 81, 4), (.stranger, 1.9, 12, 97), (.recognised, 1.4, 78, 99)] as [(FacePractice.Outcome, Double, Int?, Int?)] {
-            FacePractice.shared.add(.init(date: Date(), outcome: o, seconds: s, match: m, real: r))
+        for (o, s, m, r) in [(FaceUnlock.Outcome.nobody, 20.0, nil, nil), (.photo, 2.3, 81, 4), (.stranger, 1.9, 12, 97), (.recognised, 1.4, 78, 99)] as [(FaceUnlock.Outcome, Double, Int?, Int?)] {
+            FaceUnlock.shared.add(.init(date: Date(), outcome: o, seconds: s, match: m, real: r))
         }
         face.debugReady()
         snap("practice")
+        FaceUnlock.shared.debugShow(.unlock)
+        snap("unlock")
+        FaceUnlock.shared.debugShow(.off)
+        let e = PasswordEntry(); e.debugFail()
+        render(PasswordSheet(entry: e).background(Color(nsColor: .windowBackgroundColor)), "passwordsheet", out)
+        // The notch while it moves, to see that it grows, changes and shrinks smoothly.
+        let moving = LockNotch()
+        let host = NSHostingView(rootView: LockNotchView(lock: moving).frame(width: 520, height: 90).background(Color(red: 0.35, green: 0.45, blue: 0.6)))
+        host.frame.size = host.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.contentView = host
+        w.orderBack(nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        func film(_ name: String, _ frames: Int) {
+            for i in 0..<frames {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("move-\(name)-\(i).png"))
+                }
+            }
+        }
+        moving.debugStep(.looking); film("1open", 8)
+        moving.debugStep(.outcome(.stranger, practice: false)); film("2shake", 8)
+        moving.debugStep(nil); film("3close", 8)
+        w.orderOut(nil)
     }
 
     private static func render<V: View>(_ view: V, _ name: String, _ out: URL) {

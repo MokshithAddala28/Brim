@@ -286,14 +286,14 @@ final class UpdateChecker: ObservableObject {
         guard Self.run("/usr/bin/ditto", [newApp.path, staged.path]) == 0 else {
             return .failure("Couldn't write to \(target.deletingLastPathComponent().path).")
         }
-        // Give the new version the face key while both are still on disk to be checked. If it
-        // doesn't work, macOS just asks once after the update.
-        let faceKey = FaceStore.exists ? try? FaceKey.read(interactive: false) : nil
-        _ = FaceHandover.give(to: staged)
+        // Give the new version Brim's keychain items while both are still on disk to be checked.
+        // If it doesn't work, macOS just asks once after the update.
+        let secrets = FaceHandover.collect()
+        _ = FaceHandover.give(secrets, to: staged)
         do {
             _ = try FileManager.default.replaceItemAt(target, withItemAt: staged)
         } catch {
-            if let faceKey { FaceHandover.takeBack(faceKey) }
+            FaceHandover.takeBack(secrets)
             try? FileManager.default.removeItem(at: staged)
             return .failure("Couldn't replace Brim: \(error.localizedDescription)")
         }

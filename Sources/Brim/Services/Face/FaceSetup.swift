@@ -2,8 +2,7 @@ import AVFoundation
 import AppKit
 import Combine
 
-/// Runs the "Face Recognition" window: learn a face, then try it out.
-/// Early test: nothing here unlocks the Mac, and no password is asked for or stored.
+/// Runs the "Face Unlock" window: learn a face, then try it out. Unlocking is in `FaceUnlock`.
 final class FaceSetup: ObservableObject {
     static let shared = FaceSetup()
 
@@ -74,25 +73,26 @@ final class FaceSetup: ObservableObject {
     /// Called when the window opens, so nothing has to load once you press a button.
     func prepare() { if model.state == .ready, FaceSetup.isSupported, !SelfTest.isActive { camera.prepare() } }
 
-    /// Everything the lock-screen practice needs is there without asking anyone anything.
+    /// Everything looking at the lock screen needs is there without asking anyone anything.
     var isReadyForLock: Bool {
         profile != nil && model.state == .ready && FaceSetup.isSupported && mode == .idle
             && AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     }
 
-    /// Switches practice on, asking for the camera first if needed.
-    func setPractice(_ on: Bool) {
-        guard on else { FacePractice.shared.isOn = false; return }
+    /// Asks for the camera first if needed.
+    func setPractice() {
         guard profile != nil else { return }
-        withCamera { FacePractice.shared.isOn = true }
+        withCamera { FaceUnlock.shared.setMode(.practice) }
     }
 
     func refresh() {
         hasFace = FaceStore.exists
         needsPermission = false
-        guard hasFace, profile == nil else { return }
+        guard hasFace else { return }
+        if FaceUnlock.shared.mode == .unlock, case .failure = Result(catching: { try Secret.password.read(interactive: false) }) { needsPermission = true }
+        guard profile == nil else { return }
         do { profile = try FaceStore.load(interactive: false) }
-        catch FaceKey.Failure.needsPermission { needsPermission = true }
+        catch Secret.Failure.needsPermission { needsPermission = true }
         catch { message = "Your saved face couldn't be opened. Delete it and scan again." }
     }
 
@@ -100,6 +100,7 @@ final class FaceSetup: ObservableObject {
     func allowAccess() {
         do {
             profile = try FaceStore.load(interactive: true)
+            if FaceUnlock.shared.mode == .unlock { _ = try Secret.password.read(interactive: true) }
             needsPermission = false; message = nil
         } catch { message = "Your saved face couldn't be opened." }
     }
@@ -230,8 +231,8 @@ final class FaceSetup: ObservableObject {
 
     func deleteFace() {
         stop()
-        FacePractice.shared.isOn = false
-        FacePractice.shared.clear()
+        FaceUnlock.shared.setMode(.off)
+        FaceUnlock.shared.clear()
         FaceStore.delete()
         profile = nil; hasFace = false; needsPermission = false
         message = "Your face data was deleted."
@@ -239,7 +240,7 @@ final class FaceSetup: ObservableObject {
 
     func removeModel() {
         stop()
-        FacePractice.shared.isOn = false
+        FaceUnlock.shared.setMode(.off)
         model.remove()
         camera.unloadModel()
     }

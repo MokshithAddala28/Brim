@@ -4,20 +4,33 @@ import Security
 
 // Adapted from FakeID for Mac (MIT, see THIRD_PARTY.md).
 
-/// Passes the key of the face file to a new version during an update. macOS ties keychain
+/// Passes Brim's keychain items (the face key, and the password if face unlock is on) to a new
+/// version during an update. macOS ties keychain
 /// items to the exact build, so otherwise it would ask for permission after each update, and
 /// nobody can answer that on the lock screen.
 ///
 /// The old version starts the new one (`--adopt-face`), checks that running process against its
-/// own signature and sends the key through a private pipe. The new one checks in turn that it
-/// was started by a Brim signed the same way, then stores the key as its own.
+/// own signature and sends them through a private pipe. The new one checks in turn that it
+/// was started by a Brim signed the same way, then stores them as its own.
 enum FaceHandover {
     static var isAdopting: Bool { CommandLine.arguments.contains("--adopt-face") }
 
-    /// Runs in the old version, before it's replaced. True if there was nothing to do or it worked.
-    static func give(to app: URL) -> Bool {
-        guard FaceStore.exists, let key = try? FaceKey.read(interactive: false) else { return !FaceStore.exists }
-        guard let requirement = ownRequirement() else { return false }
+    typealias Items = [String: Data]
+
+    /// What this version can pass on without asking anyone. Empty if there's nothing, or not all of it.
+    static func collect() -> Items {
+        guard FaceStore.exists else { return [:] }
+        var items = Items()
+        for s in Secret.allCases where s.exists {
+            guard let d = try? s.read(interactive: false) else { return [:] }
+            items[s.rawValue] = d
+        }
+        return items
+    }
+
+    /// Runs in the old version, before it's replaced.
+    static func give(_ items: Items, to app: URL) -> Bool {
+        guard !items.isEmpty, let requirement = ownRequirement(), let payload = try? JSONEncoder().encode(items) else { return false }
         let child = Process(), pipe = Pipe()
         child.executableURL = app.appendingPathComponent("Contents/MacOS/Brim")
         child.arguments = ["--adopt-face"] + (SelfTest.isActive ? ["--selftest"] : [])
@@ -28,33 +41,38 @@ enum FaceHandover {
         _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         guard (try? child.run()) != nil else { return false }
         guard isSigned(pid: child.processIdentifier, requirement) else { child.terminate(); return false }
-        // Only the version that made a keychain item can replace it, so make room first. The key
-        // is still in memory here and goes back if anything fails.
-        FaceKey.delete()
-        try? pipe.fileHandleForWriting.write(contentsOf: key.withUnsafeBytes { Data($0) })
+        // Only the version that made a keychain item can replace it, so make room first. They're
+        // still in memory here and go back if anything fails.
+        Secret.allCases.forEach { $0.delete() }
+        try? pipe.fileHandleForWriting.write(contentsOf: payload)
         try? pipe.fileHandleForWriting.close()
         // Never hang the update on it.
         let end = Date().addingTimeInterval(10)
         while child.isRunning, Date() < end { usleep(50_000) }
         if child.isRunning { child.terminate(); child.waitUntilExit() }
         if child.terminationStatus == 0 { return true }
-        takeBack(key)
+        takeBack(items)
         return false
     }
 
-    /// Makes the key this version's own again, if the update failed after the handover.
-    static func takeBack(_ key: SymmetricKey) {
-        if (try? FaceKey.read(interactive: false)) == nil { try? FaceKey.store(key) }
+    /// Makes them this version's own again, if the update failed.
+    static func takeBack(_ items: Items) {
+        for s in Secret.allCases {
+            if let d = items[s.rawValue], (try? s.read(interactive: false)) != d { try? s.store(d) }
+        }
     }
 
     /// Runs in the new version. Returns the exit code.
     static func adopt() -> Int32 {
         guard let requirement = ownRequirement(), isSigned(pid: getppid(), requirement) else { return 2 }
-        guard let data = try? FileHandle.standardInput.readToEnd(), data.count == 32, FaceStore.exists else { return 3 }
-        let key = SymmetricKey(data: data)
+        guard let data = try? FileHandle.standardInput.readToEnd(), data.count < 10_000,
+              let items = try? JSONDecoder().decode(Items.self, from: data), let key = items[Secret.faceKey.rawValue] else { return 3 }
         // It must really be the key of the saved face, so this can't be used to plant another one.
-        guard (try? FaceStore.open(with: key)) != nil else { return 4 }
-        return (try? FaceKey.store(key)) != nil ? 0 : 5
+        guard key.count == 32, (try? FaceStore.open(with: SymmetricKey(data: key))) != nil else { return 4 }
+        for s in Secret.allCases {
+            if let d = items[s.rawValue], (try? s.store(d)) == nil { return 5 }
+        }
+        return 0
     }
 
     /// "Brim, signed with this certificate". nil for ad hoc builds, which have no certificate to trust.

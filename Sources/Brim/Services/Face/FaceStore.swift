@@ -14,62 +14,19 @@ struct FaceProfile: Codable, Equatable {
     func similarity(to v: [Float]) -> Float { vectors.map { FaceVector.similarity($0, v) }.max() ?? -1 }
 }
 
-/// The key that encrypts the face file. It's in the login keychain, readable only by Brim.
+/// The key that encrypts the face file.
 enum FaceKey {
-    enum Failure: Error { case needsPermission, other(OSStatus) }
-
-    private static var query: [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword,
-         kSecAttrService: SelfTest.isActive ? "Brim face key (selftest)" : "Brim face key", kSecAttrAccount: "face-key"]
-    }
-    private static let lock = NSLock()
-
-    /// nil if there is no key. Unless `interactive`, macOS is never allowed to show a dialog;
-    /// if it would need one (after some updates), this throws `.needsPermission`.
     static func read(interactive: Bool) throws -> SymmetricKey? {
-        lock.lock(); defer { lock.unlock() }
-        var before: DarwinBoolean = true
-        SecKeychainGetUserInteractionAllowed(&before)
-        SecKeychainSetUserInteractionAllowed(interactive)
-        defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
-        var out: CFTypeRef?
-        var q = query
-        q[kSecReturnData] = true
-        let status = SecItemCopyMatching(q as CFDictionary, &out)
-        switch status {
-        case errSecSuccess:
-            guard let d = out as? Data, d.count == 32 else { throw Failure.other(errSecDecode) }
-            return SymmetricKey(data: d)
-        case errSecItemNotFound: return nil
-        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled: throw Failure.needsPermission
-        default: throw Failure.other(status)
-        }
+        guard let d = try Secret.faceKey.read(interactive: interactive) else { return nil }
+        guard d.count == 32 else { throw Secret.Failure.other(errSecDecode) }
+        return SymmetricKey(data: d)
     }
 
     /// Always a new key, so an old copy of the face file can't be put back.
     static func create() throws -> SymmetricKey {
         let key = SymmetricKey(size: .bits256)
-        try store(key)
+        try Secret.faceKey.store(key.withUnsafeBytes { Data($0) })
         return key
-    }
-
-    /// Replaces the stored key and makes it readable by this build.
-    static func store(_ key: SymmetricKey) throws {
-        delete()
-        var q = query
-        q[kSecValueData] = key.withUnsafeBytes { Data($0) }
-        q[kSecAttrLabel] = "Brim face data"
-        q[kSecAttrSynchronizable] = false
-        let status = SecItemAdd(q as CFDictionary, nil)
-        guard status == errSecSuccess else { throw Failure.other(status) }
-    }
-
-    static func delete() {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status != errSecSuccess, status != errSecItemNotFound else { return }
-        // macOS may not let one build remove what another one saved; its own tool can.
-        UpdateChecker.run("/usr/bin/security", ["delete-generic-password", "-s", query[kSecAttrService] as! String,
-                                                "-a", query[kSecAttrAccount] as! String])
     }
 }
 
@@ -108,7 +65,7 @@ enum FaceStore {
 
     static func delete() {
         try? FileManager.default.removeItem(at: url)
-        FaceKey.delete()
+        Secret.faceKey.delete()
     }
 }
 

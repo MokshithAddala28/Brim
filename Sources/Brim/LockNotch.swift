@@ -10,20 +10,24 @@ final class LockNotch: ObservableObject {
     static let shared = LockNotch()
 
     enum Message: Equatable {
-        case looking, blink, closer, notReady, gaveUp, outcome(FacePractice.Outcome)
+        case looking, blink, closer, unlocking, notReady, newPassword, byHand, typeIt
+        case gaveUp(practice: Bool), outcome(FaceUnlock.Outcome, practice: Bool)
 
         var text: String {
             switch self {
             case .looking: return "Looking for you…"
             case .blink: return "Now blink"
-            case .closer: return "Come a bit closer"
-            case .notReady: return "Face practice isn't ready. Open Brim's settings."
-            case .gaveUp: return "Too many tries. Practice is off until you unlock."
-            case .outcome(.recognised): return "Practice: would have unlocked"
-            case .outcome(.stranger): return "Practice: not recognised"
-            case .outcome(.photo): return "Practice: looks like a photo"
-            case .outcome(.unsure): return "Practice: not sure, stays locked"
-            case .outcome(.nobody): return "Nobody there"
+            case .closer: return "Come a little closer"
+            case .unlocking: return "Unlocking…"
+            case .notReady: return "Finish setting up in Brim"
+            case .newPassword: return "Enter your password, then update it in Brim"
+            case .byHand, .typeIt: return "Enter your password"
+            case .gaveUp(let practice): return practice ? "Practice paused until you unlock" : "Enter your password"
+            case .outcome(.recognised, _): return "Practice: would have unlocked"
+            case .outcome(.stranger, let p): return p ? "Practice: not recognised" : "Face not recognised"
+            case .outcome(.photo, let p): return p ? "Practice: looks like a photo" : "Looks like a photo"
+            case .outcome(.unsure, let p): return p ? "Practice: not sure" : "Enter your password"
+            case .outcome(.nobody, _): return "Nobody there"
             }
         }
 
@@ -32,25 +36,30 @@ final class LockNotch: ObservableObject {
             case .looking: return "face.dashed"
             case .blink: return "eye"
             case .closer: return "arrow.up.left.and.arrow.down.right"
-            case .outcome(.recognised): return "checkmark.circle.fill"
-            case .outcome(.nobody): return "moon.zzz"
-            case .notReady, .gaveUp: return "exclamationmark.triangle.fill"
-            case .outcome: return "lock.fill"
+            case .unlocking, .outcome(.recognised, _): return "checkmark.circle.fill"
+            case .notReady: return "gearshape.fill"
+            default: return "lock.fill"
             }
         }
 
-        var colour: Color {
+        var colour: Color { symbol == "checkmark.circle.fill" ? .green : .white }
+
+        /// macOS shakes its head at a wrong password, so this does too.
+        var isRefusal: Bool {
             switch self {
-            case .outcome(.recognised): return .green
-            case .outcome(.stranger), .outcome(.photo), .gaveUp: return .red
-            case .notReady, .outcome(.unsure): return .orange
-            default: return .white
+            case .outcome(.stranger, _), .outcome(.photo, _), .gaveUp, .typeIt: return true
+            default: return false
             }
         }
+
+        var isBusy: Bool { self == .looking }
     }
 
     private static let size = NSSize(width: 520, height: 110)
+    /// Stays set while closing, so the words fade out instead of disappearing.
     @Published private(set) var message: Message?
+    @Published private(set) var isOpen = false
+    @Published private(set) var shakes = 0
     @Published private(set) var notch = CGSize(width: 200, height: 32)
     private var window: NSWindow?
     private var space: UInt64 = 0
@@ -62,20 +71,42 @@ final class LockNotch: ObservableObject {
     /// Hides itself after `seconds`, if given.
     func show(_ m: Message, for seconds: TimeInterval? = nil) {
         guard LockState.isLocked else { hide(); return }
-        if message == m, seconds == nil { return }
+        if isOpen, message == m, seconds == nil { return }
         guard let w = prepare() else { return }
         run += 1
         let mine = run
-        message = m
         place(w)
         w.alphaValue = 1
+        if isOpen { set(m) } else {
+            // Start as the bare notch and grow out of it.
+            message = m
+            DispatchQueue.main.async {
+                guard self.run == mine else { return }
+                self.isOpen = true
+                self.set(m)
+            }
+        }
         if let seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { if self.run == mine { self.hide() } }
         }
     }
 
-    func hide() {
+    private func set(_ m: Message) {
+        message = m
+        if m.isRefusal { shakes += 1 }
+    }
+
+    /// Shrinks back into the notch, then takes the window away.
+    func hide(animated: Bool = true) {
         run += 1
+        let mine = run
+        guard isOpen, animated else { remove(); return }
+        isOpen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + LockNotchView.closing) { if self.run == mine { self.remove() } }
+    }
+
+    private func remove() {
+        if isOpen { isOpen = false }
         if message != nil { message = nil }
         window?.alphaValue = 0
         if space != 0 { sky?.hide(space) }
@@ -119,35 +150,90 @@ final class LockNotch: ObservableObject {
         guard let w = prepare() else { return false }
         place(w)
         let ok = space != 0 && w.alphaValue == 0
-        hide()
+        hide(animated: false)
         return ok
     }
 
-    func debugSet(_ m: Message?) { message = m }
+    /// Like the real thing: opens, changes or closes, with the words kept while closing.
+    func debugStep(_ m: Message?) { if let m { isOpen = true; set(m) } else { isOpen = false } }
+
+    func debugSet(_ m: Message?) { message = m; isOpen = m != nil }
 }
 
 struct LockNotchView: View {
     @ObservedObject var lock: LockNotch
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let closing: TimeInterval = 0.4
+    private static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+    private static let row: CGFloat = 32
+
+    /// The width of the words, known up front so the notch can grow smoothly to fit them.
+    private var wide: CGFloat {
+        guard lock.isOpen, let m = lock.message else { return lock.notch.width }
+        let text = ceil((m.text as NSString).size(withAttributes: [.font: Self.font]).width)
+        return max(lock.notch.width + 16, text + 22 + 7 + 44)
+    }
 
     var body: some View {
+        let open = lock.isOpen
+        let shape = NotchShape(topRadius: open ? 8 : 0, bottomRadius: open ? 18 : 10)
         VStack(spacing: 0) {
-            if let m = lock.message {
-                VStack(spacing: 0) {
-                    Color.clear.frame(width: lock.notch.width, height: lock.notch.height)
-                    HStack(spacing: 7) {
-                        Image(systemName: m.symbol).foregroundColor(m.colour)
-                        Text(m.text).foregroundColor(.white).lineLimit(1).fixedSize()
+            shape.fill(Color.black)
+                .overlay(alignment: .top) {
+                    // Stays in place while the notch uncovers and covers it.
+                    if let m = lock.message {
+                        ZStack {
+                            HStack(spacing: 7) {
+                                glyph(m).frame(width: 22)
+                                Text(m.text).font(Font(Self.font)).foregroundColor(.white).lineLimit(1)
+                            }
+                            .fixedSize()
+                            .id(m.text)
+                            .transition(change)
+                        }
+                        .frame(height: Self.row).padding(.top, lock.notch.height - 2)
+                        .opacity(open ? 1 : 0)
+                        .blur(radius: open || reduceMotion ? 0 : 6)
                     }
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 22).padding(.top, 2).padding(.bottom, 10)
                 }
-                .background(NotchShape(topRadius: 6, bottomRadius: 16).fill(Color.black))
-                .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
-            }
+                .clipShape(shape)
+                .frame(width: wide, height: lock.notch.height + (open ? Self.row + 2 : 0))
+                .animation(motion(open), value: open)
+                .animation(motion(true), value: lock.message)
+                .modifier(HeadShake(count: reduceMotion ? 0 : CGFloat(lock.shakes)))
+                .animation(.linear(duration: 0.42), value: lock.shakes)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: lock.message)
+        .accessibilityHidden(true)
+    }
+
+    /// Opening has the notch's usual little bounce; closing has none, so it lands exactly on the notch.
+    private func motion(_ opening: Bool) -> Animation {
+        if reduceMotion { return .easeInOut(duration: 0.2) }
+        return opening ? brimSpring : .spring(response: 0.32, dampingFraction: 1)
+    }
+
+    /// The old words are gone before the new ones come in, so they never overlap.
+    private var change: AnyTransition {
+        let move: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94))
+        return .asymmetric(insertion: move.animation(.easeOut(duration: 0.2).delay(0.1)), removal: move.animation(.easeIn(duration: 0.1)))
+    }
+
+    @ViewBuilder private func glyph(_ m: LockNotch.Message) -> some View {
+        let image = Image(systemName: m.symbol).font(.system(size: 15, weight: .medium)).foregroundColor(m.colour)
+        if #available(macOS 14.0, *), m.isBusy, !reduceMotion { image.symbolEffect(.pulse) } else { image }
+    }
+}
+
+/// The side-to-side shake of a wrong password.
+struct HeadShake: GeometryEffect {
+    var count: CGFloat
+    var animatableData: CGFloat { get { count } set { count = newValue } }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let part = count - count.rounded(.down)
+        return ProjectionTransform(CGAffineTransform(translationX: 9 * (1 - part) * sin(part * .pi * 6), y: 0))
     }
 }
 

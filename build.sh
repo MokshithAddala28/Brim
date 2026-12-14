@@ -49,7 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSCalendarsUsageDescription</key><string>Brim shows your upcoming events in the notch.</string>
   <key>NSRemindersFullAccessUsageDescription</key><string>Brim shows your reminders and lets you add new ones from the notch.</string>
   <key>NSRemindersUsageDescription</key><string>Brim shows your reminders and lets you add new ones from the notch.</string>
-  <key>NSCameraUsageDescription</key><string>Brim shows a live camera mirror in the notch when you turn it on, and can learn to recognise your face if you set that up. No pictures are saved or sent anywhere.</string>
+  <key>NSCameraUsageDescription</key><string>Brim shows a live camera mirror in the notch when you turn it on, and can recognise your face to unlock your Mac if you set that up. No pictures are saved or sent anywhere.</string>
   <key>NSAppleEventsUsageDescription</key><string>Brim asks Music and Spotify what's playing so it can show it in the notch.</string>
 </dict>
 </plist>

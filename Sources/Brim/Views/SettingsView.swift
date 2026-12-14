@@ -73,12 +73,12 @@ struct SettingsView: View {
 
             Section {
                 HStack {
-                    Text("See how well Brim recognises your face. It doesn't unlock your Mac yet.")
+                    Text("Unlock your Mac by looking at it. Off until you set it up.")
                         .font(.caption).foregroundColor(.secondary)
                     Spacer()
                     Button("Open…") { FaceSetupWindowController.shared.show() }
                 }
-            } header: { Text("Face recognition (early test)") }
+            } header: { Text("Face unlock (beta)") }
 
             if updates.isConfigured {
                 Section {
