@@ -211,6 +211,8 @@ struct FaceDecision {
     static let needed = 3
     /// How sure the photo check must be, as the middle value of several frames.
     static let surelyReal: Float = 0.9, surelyFake: Float = 0.1
+    /// One recent frame below this is enough to want a blink.
+    private static let suspicious: Float = 0.5
     private static let realFrames = 5, fakeFrames = 8
 
     enum Verdict: Equatable { case noFace, checking, notYou, blink, fake, accepted }
@@ -254,7 +256,7 @@ struct FaceDecision {
         if reals.count >= Self.fakeFrames, let r = realness, r <= Self.surelyFake { return .fake }
         if blinked && afterBlink >= 2 { return .accepted }
         if !alwaysBlink, !self.framed {
-            if let r = realness { if r >= Self.surelyReal { return .accepted } }
+            if let r = realness { if r >= Self.surelyReal, reals.min()! >= Self.suspicious { return .accepted } }
             else if !reals.isEmpty { return .checking } // a few more frames will tell
         }
         return .blink

@@ -71,7 +71,8 @@ final class FaceFinder {
                                     width: face.boundingBox.width * size.width, height: face.boundingBox.height * size.height))
     }
 
-    /// True if the face sits inside a rectangle, like a phone, tablet or printed photo. A door or
+    /// True if the face sits inside a rectangle, like a phone, tablet or printed photo. Only a
+    /// backup for LivenessReader: it misses tilted or half-visible ones. A door or
     /// a picture behind someone can look the same, so this only means "ask for a blink".
     func isFramed(_ face: SeenFace, in buffer: CVPixelBuffer) throws -> Bool {
         let r = VNDetectRectanglesRequest()
@@ -96,6 +97,8 @@ final class FaceFinder {
 /// THIRD_PARTY.md). It's built into Brim and runs on this Mac only. One thread at a time.
 final class LivenessReader {
     private static let side = 80
+    /// Vision's face boxes are a little smaller than the ones these networks were trained with.
+    static let boxScale = 1.12
     private let model: MLModel
     private let near: CVPixelBuffer, wide: CVPixelBuffer
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -117,7 +120,8 @@ final class LivenessReader {
     }
 
     /// 0 = photo or screen, 1 = real face.
-    func real(_ buffer: CVPixelBuffer, _ box: CGRect) -> Float? {
+    func real(_ buffer: CVPixelBuffer, _ face: CGRect, boxScale: Double = LivenessReader.boxScale) -> Float? {
+        let box = face.insetBy(dx: face.width * (1 - boxScale) / 2, dy: face.height * (1 - boxScale) / 2)
         let picture = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
         let image = CIImage(cvPixelBuffer: buffer)
         for (target, scale) in [(near, 2.7), (wide, 4.0)] {

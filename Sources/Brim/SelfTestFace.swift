@@ -51,6 +51,8 @@ enum SelfTestFace {
             log += check("photo: never accepted", !live(300, real: 0.02).contains(.accepted) && live(20, real: 0.02).last == .fake)
             log += check("video that blinks but looks like a screen: never accepted", !live(300, real: 0.02, blinkAt: 12).contains(.accepted))
             log += check("not sure: asks for a blink, then accepts", live(30, real: 0.6).last == .blink && live(30, real: 0.6, blinkAt: 12).last == .accepted)
+            var dip = FaceDecision(alwaysBlink: false)
+            log += check("a photo that looks real in most frames: asks for a blink", !(1...300).map { dip.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.8, real: $0 % 5 == 2 ? 0.3 : 0.98) }.contains(.accepted))
             log += check("face in a frame: asks for a blink", !live(300, real: 0.97, framed: true).contains(.accepted) && live(30, real: 0.97, framed: true, blinkAt: 12).last == .accepted)
             log += check("no detector: always needs a blink", !live(300, real: nil).contains(.accepted) && live(30, real: nil, blinkAt: 12).last == .accepted)
             log += check("always blink: needs it even if clearly real", !live(300, real: 0.97, always: true).contains(.accepted))
@@ -175,6 +177,13 @@ enum SelfTestFace {
                     if let f = o.face {
                         let s = o.vector.flatMap { v in first.map { FaceVector.similarity($0, v) } }
                         if first == nil { first = o.vector }
+                        if let l = LivenessReader() {
+                            log += "  real at box scale: " + [0.9, 1.0, 1.06, 1.12, 1.18, 1.25, 1.4].map { k in "\(k)=\(String(format: "%.2f", l.real(buffer, f.box, boxScale: k) ?? -1))" }.joined(separator: " ") + "\n"
+                            let t = Date(); for _ in 0..<50 { _ = l.real(buffer, f.box) }
+                            log += String(format: "  one check %.1f ms", Date().timeIntervalSince(t) * 20)
+                            let u = Date(); for _ in 0..<50 { _ = try FaceSetup.shared.camera.debugLook(at: buffer) }
+                            log += String(format: ", whole frame %.1f ms\n", Date().timeIntervalSince(u) * 20)
+                        }
                         log += "\((path as NSString).lastPathComponent): face width=\(Int(f.widthInPixels)) yaw=\(String(format: "%.2f", f.yaw)) pitch=\(String(format: "%.2f", f.pitch)) eyes=\(String(format: "%.2f", f.eyeOpenness)) count=\(f.count) real=\(o.real.map { String(format: "%.2f", $0) } ?? "-") framed=\(o.framed) vs first=\(s.map { String(format: "%.3f", $0) } ?? "-")\n"
                     } else { log += "\((path as NSString).lastPathComponent): no face\n" }
                 } catch { log += "look error: \(error.localizedDescription)\n" }
