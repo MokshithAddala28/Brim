@@ -47,9 +47,8 @@ final class FaceSetup: ObservableObject {
     let model = FaceModelStore()
     let camera = FaceCamera()
     private var guide = ScanGuide()
-    private var decision = FaceDecision()
-    private var profile: FaceProfile?
-    private var lastFace = 0.0
+    private var judge = FaceJudge(alwaysBlink: true)
+    private(set) var profile: FaceProfile?
     private var started = 0.0, sawCamera: Double?, matched: Double?
     private var timeout: Timer?
     private var bag = Set<AnyCancellable>()
@@ -74,6 +73,19 @@ final class FaceSetup: ObservableObject {
 
     /// Called when the window opens, so nothing has to load once you press a button.
     func prepare() { if model.state == .ready, FaceSetup.isSupported, !SelfTest.isActive { camera.prepare() } }
+
+    /// Everything the lock-screen practice needs is there without asking anyone anything.
+    var isReadyForLock: Bool {
+        profile != nil && model.state == .ready && FaceSetup.isSupported && mode == .idle
+            && AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    }
+
+    /// Switches practice on, asking for the camera first if needed.
+    func setPractice(_ on: Bool) {
+        guard on else { FacePractice.shared.isOn = false; return }
+        guard profile != nil else { return }
+        withCamera { FacePractice.shared.isOn = true }
+    }
 
     func refresh() {
         hasFace = FaceStore.exists
@@ -140,7 +152,7 @@ final class FaceSetup: ObservableObject {
     func testAgain() { if mode == .testing { clearTest(); restartTimeout(90) } }
 
     private func clearTest() {
-        decision.reset(alwaysBlink: alwaysBlink); verdict = .noFace
+        judge.reset(alwaysBlink: alwaysBlink); verdict = .noFace
         score = nil; timing = nil; realness = nil; faceWidth = nil; usedBlink = false
         started = CACurrentMediaTime(); sawCamera = nil; matched = nil
     }
@@ -202,20 +214,10 @@ final class FaceSetup: ObservableObject {
             guard verdict != .accepted else { return }
             let now = CACurrentMediaTime()
             if sawCamera == nil { sawCamera = now }
-            guard let f = o.face, let profile else {
-                // A short gap (a fast head turn) is fine; a longer one starts over.
-                if o.time - lastFace > 0.5 { decision.reset(); score = nil; realness = nil; matched = nil; if verdict != .noFace { verdict = .noFace } }
-                return
-            }
-            lastFace = o.time
-            let s = o.vector.map { profile.similarity(to: $0) }
-            if let s { score = s }
-            let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s,
-                                  place: FacePlace(x: Double(f.box.midX), y: Double(f.box.midY), width: Double(f.box.width), yaw: f.yaw, pitch: f.pitch),
-                                  real: o.real, framed: o.framed)
-            faceWidth = Int(f.box.width)
-            usedBlink = decision.usedBlink
-            realness = decision.realness
+            guard let profile else { return }
+            let v = judge.feed(o, profile: profile)
+            score = judge.score; realness = judge.realness; faceWidth = judge.width; usedBlink = judge.usedBlink
+            if v == .noFace { matched = nil }
             if v != verdict { verdict = v }
             if v == .blink || v == .fake || v == .accepted, matched == nil { matched = now }
             if v == .accepted, let camera = sawCamera, let matched {
@@ -228,6 +230,8 @@ final class FaceSetup: ObservableObject {
 
     func deleteFace() {
         stop()
+        FacePractice.shared.isOn = false
+        FacePractice.shared.clear()
         FaceStore.delete()
         profile = nil; hasFace = false; needsPermission = false
         message = "Your face data was deleted."
@@ -235,11 +239,14 @@ final class FaceSetup: ObservableObject {
 
     func removeModel() {
         stop()
+        FacePractice.shared.isOn = false
         model.remove()
         camera.unloadModel()
     }
 
     // MARK: Self-test
+
+    func debugReady() { mode = .idle; hasFace = true; needsPermission = false; message = nil }
 
     func debugStart(_ m: Mode, profile p: FaceProfile? = nil) {
         mode = m

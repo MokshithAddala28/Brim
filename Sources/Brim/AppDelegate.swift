@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = NotchWindowController(vm: vm)
         if SelfTest.isActive, let panel = controller?.panel { SelfTest.run(vm: vm, panel: panel); return }
         setupStatusItem()
+        FacePractice.shared.startIfOn()
         if Settings.shared.autoCheckUpdates { UpdateChecker.shared.startAutomaticChecks() }
     }
 

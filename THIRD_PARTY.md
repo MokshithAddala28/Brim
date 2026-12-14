@@ -14,7 +14,7 @@ Two small networks by Minivision AI that tell photos and screens from real faces
 
 ## FakeID for Mac
 
-Parts of Brim's face recognition, update signing and signing setup are adapted from
+Parts of Brim's face recognition, lock-screen practice, update signing and signing setup are adapted from
 <https://github.com/dr-apple/fakeid-for-mac>:
 
 MIT License

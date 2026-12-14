@@ -4,6 +4,7 @@ import SwiftUI
 /// The "Face Recognition" window, opened from Settings.
 struct FaceSetupView: View {
     @ObservedObject var face = FaceSetup.shared
+    @ObservedObject var practice = FacePractice.shared
 
     var body: some View {
         VStack(spacing: 16) {
@@ -27,6 +28,7 @@ struct FaceSetupView: View {
             .frame(minHeight: 58, alignment: .top)
             buttons
             if face.hasFace && face.mode != .learning || face.mode == .testing { blinkToggle }
+            if face.mode == .idle, face.hasFace, !face.needsPermission, face.model.state == .ready { practiceBox }
             Divider()
             Text("Everything runs on this Mac. Pictures are never saved: Brim keeps only numbers that describe your face, encrypted with a key in your keychain.")
                 .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
@@ -192,6 +194,51 @@ struct FaceSetupView: View {
             Text(face.alwaysBlink ? "Safest, but slower." : "Brim asks only when it isn't sure you're really there.")
                 .font(.caption).foregroundColor(.secondary)
         }
+    }
+
+    private var practiceBox: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Practise at the lock screen", isOn: Binding(get: { practice.isOn }, set: { face.setPractice($0) }))
+                .toggleStyle(.switch)
+            Text("While your Mac is locked, Brim looks for you when the screen wakes or you touch something, and shows what it would have done. It can't unlock your Mac: you still do that yourself.")
+                .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !practice.entries.isEmpty {
+                Divider()
+                HStack {
+                    Text("Latest results").font(.caption.weight(.semibold))
+                    Spacer()
+                    Button("Clear") { practice.clear() }.buttonStyle(.link).font(.caption)
+                }
+                ForEach(practice.entries.prefix(6)) { e in
+                    HStack(spacing: 6) {
+                        Image(systemName: e.outcome == .recognised ? "checkmark.circle.fill" : "lock.fill")
+                            .foregroundColor(e.outcome == .recognised ? .green : .secondary)
+                        Text(label(e.outcome))
+                        Spacer()
+                        Text(numbers(e)).foregroundColor(.secondary)
+                        Text(e.date, format: .dateTime.hour().minute()).foregroundColor(.secondary)
+                    }
+                    .font(.caption)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func label(_ o: FacePractice.Outcome) -> String {
+        switch o {
+        case .recognised: return "Would have unlocked"
+        case .stranger: return "Not recognised"
+        case .photo: return "Looked like a photo"
+        case .unsure: return "Not sure"
+        case .nobody: return "Nobody there"
+        }
+    }
+
+    private func numbers(_ e: FacePractice.Entry) -> String {
+        [String(format: "%.1f s", e.seconds), e.match.map { "match \($0)" }, e.real.map { "real \($0)" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var cleanup: some View {

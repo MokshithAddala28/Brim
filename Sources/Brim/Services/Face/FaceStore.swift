@@ -48,18 +48,29 @@ enum FaceKey {
 
     /// Always a new key, so an old copy of the face file can't be put back.
     static func create() throws -> SymmetricKey {
-        delete()
         let key = SymmetricKey(size: .bits256)
+        try store(key)
+        return key
+    }
+
+    /// Replaces the stored key and makes it readable by this build.
+    static func store(_ key: SymmetricKey) throws {
+        delete()
         var q = query
         q[kSecValueData] = key.withUnsafeBytes { Data($0) }
         q[kSecAttrLabel] = "Brim face data"
         q[kSecAttrSynchronizable] = false
         let status = SecItemAdd(q as CFDictionary, nil)
         guard status == errSecSuccess else { throw Failure.other(status) }
-        return key
     }
 
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    static func delete() {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status != errSecSuccess, status != errSecItemNotFound else { return }
+        // macOS may not let one build remove what another one saved; its own tool can.
+        UpdateChecker.run("/usr/bin/security", ["delete-generic-password", "-s", query[kSecAttrService] as! String,
+                                                "-a", query[kSecAttrAccount] as! String])
+    }
 }
 
 /// The encrypted face file (AES-GCM), readable only by this user.
@@ -84,6 +95,10 @@ enum FaceStore {
     static func load(interactive: Bool) throws -> FaceProfile? {
         guard exists else { return nil }
         guard let key = try FaceKey.read(interactive: interactive) else { throw CocoaError(.fileReadCorruptFile) }
+        return try open(with: key)
+    }
+
+    static func open(with key: SymmetricKey) throws -> FaceProfile {
         let box = try AES.GCM.SealedBox(combined: Data(contentsOf: url))
         let p = try JSONDecoder().decode(FaceProfile.self, from: AES.GCM.open(box, using: key))
         guard p.modelID == FaceModelStore.id, !p.vectors.isEmpty, p.vectors.allSatisfy({ $0.count == FaceVector.length })

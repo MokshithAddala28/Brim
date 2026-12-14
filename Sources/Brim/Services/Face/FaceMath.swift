@@ -310,3 +310,38 @@ struct FaceDecision {
         return .blink
     }
 }
+
+/// Feeds camera results to a decision; shared by the test page and the lock-screen practice.
+struct FaceJudge {
+    private var decision: FaceDecision
+    private var lastFace = 0.0
+    private(set) var score: Float?
+    private(set) var width: Int?
+    var realness: Float? { decision.realness }
+    var usedBlink: Bool { decision.usedBlink }
+    private var verdict = FaceDecision.Verdict.noFace
+
+    init(alwaysBlink: Bool) { decision = FaceDecision(alwaysBlink: alwaysBlink) }
+
+    /// Starts over, but doesn't forget a recent photo.
+    mutating func reset(alwaysBlink: Bool? = nil) {
+        decision.reset(alwaysBlink: alwaysBlink)
+        score = nil; width = nil; verdict = .noFace
+    }
+
+    mutating func feed(_ o: FaceCamera.Output, profile: FaceProfile) -> FaceDecision.Verdict {
+        guard let f = o.face else {
+            // A short gap (a fast head turn) is fine; a longer one starts over.
+            if o.time - lastFace > 0.5 { reset() }
+            return verdict
+        }
+        lastFace = o.time
+        let s = o.vector.map { profile.similarity(to: $0) }
+        if let s { score = s }
+        width = Int(f.box.width)
+        verdict = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s,
+                                place: FacePlace(x: Double(f.box.midX), y: Double(f.box.midY), width: Double(f.box.width), yaw: f.yaw, pitch: f.pitch),
+                                real: o.real, framed: o.framed)
+        return verdict
+    }
+}

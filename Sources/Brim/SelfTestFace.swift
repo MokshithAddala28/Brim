@@ -129,6 +129,61 @@ enum SelfTestFace {
             log += check("not moving at all never finishes", !still.0.isDone)
             let little = scan(60, at: { t in t < 1 ? (0, 0) : (0.2 * sin(t), 0) }) { _ in vector(1) }
             log += check("side to side only still finishes (\(String(format: "%.0f", little.1)) s)", little.0.isDone)
+        case "practice":
+            // When it looks.
+            var g = LookGate()
+            g.locked(at: 100, displayOn: true)
+            log += check("not right after locking by hand", !g.shouldLook(now: 103, lastInput: 102.9))
+            log += check("not without a touch", !g.shouldLook(now: 130, lastInput: 102.9))
+            log += check("after a touch, once", g.shouldLook(now: 140, lastInput: 139.9) && !g.shouldLook(now: 141, lastInput: 139.9))
+            g.ended(at: 145, .nobody)
+            log += check("not again at once", !g.shouldLook(now: 146, lastInput: 145.9) && g.shouldLook(now: 148, lastInput: 147.9))
+            g.displaySlept()
+            log += check("never while the display is off", !g.shouldLook(now: 200, lastInput: 199.9))
+            g.displayWoke()
+            log += check("when the display wakes", g.shouldLook(now: 201, lastInput: 100))
+            var asleep = LookGate()
+            asleep.locked(at: 100, displayOn: false); asleep.displayWoke()
+            log += check("when the display slept before locking", asleep.shouldLook(now: 101, lastInput: 50))
+            for i in 0..<5 { g.ended(at: 210 + Double(i) * 10, i % 2 == 0 ? .stranger : .photo) }
+            log += check("stops after 5 refusals", g.hasGivenUp && !g.shouldLook(now: 400, lastInput: 399))
+            g.displaySlept(); g.displayWoke()
+            log += check("waking the display doesn't reset that", !g.shouldLook(now: 500, lastInput: 499))
+            g.unlocked(); g.locked(at: 600, displayOn: true)
+            log += check("unlocking does", g.shouldLook(now: 610, lastInput: 609))
+            g.ended(at: 612, .recognised)
+            log += check("stops once recognised", !g.shouldLook(now: 700, lastInput: 699))
+            var none = LookGate()
+            log += check("never while unlocked", !none.shouldLook(now: 50, lastInput: 49))
+
+            // What it concludes.
+            func result(_ v: (Double) -> FaceDecision.Verdict) -> (FacePractice.Outcome?, Double) {
+                var r = LookResult(start: 0), t = 0.0
+                while t < 60 { t += 1.0 / 30; if let o = r.feed(v(t), at: t) { return (o, t) } }
+                return (nil, t)
+            }
+            log += check("recognised at once", result { $0 < 1 ? .blink : .accepted }.0 == .recognised)
+            log += check("stranger after 1.5 s", result { _ in .notYou }.0 == .stranger && result { _ in .notYou }.1 < 1.7)
+            log += check("photo after 1.5 s", result { _ in .fake }.0 == .photo)
+            log += check("one bad moment isn't a refusal", result { $0.truncatingRemainder(dividingBy: 2) < 1 ? .notYou : .checking }.0 == .unsure)
+            log += check("camera goes off after 20 s", result { _ in .noFace }.0 == .nobody && result { _ in .noFace }.1 < 20.1 && result { _ in .blink }.0 == .unsure)
+
+            // Whole chain: camera results in, verdict out. A blink is always needed here.
+            var mine = [Float](repeating: 0, count: 512); mine[0] = 1
+            let p = FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [mine])
+            func out(_ t: Double, open: Double = 0.3, face: Bool = true) -> FaceCamera.Output {
+                let f = SeenFace(points: FaceAlignment.template, widthInPixels: 300, eyeOpenness: open, yaw: 0, pitch: 0, count: 1, box: CGRect(x: 400, y: 200, width: 300, height: 300))
+                return .init(time: t, face: face ? f : nil, vector: face ? mine : nil, real: face ? 0.99 : nil)
+            }
+            var j = FaceJudge(alwaysBlink: true)
+            log += check("no blink, no unlock", !(1...300).map { j.feed(out(Double($0) / 30), profile: p) }.contains(.accepted))
+            j.reset()
+            log += check("with a blink", (1...40).map { j.feed(out(20 + Double($0) / 30, open: (12..<16).contains($0) ? 0.1 : 0.3), profile: p) }.contains(.accepted))
+            log += check("an empty picture starts over", j.feed(out(30, face: false), profile: p) == .noFace)
+            log += check("this Mac can draw on the lock screen", LockNotch.shared.canShow && LockNotch.shared.debugCheck())
+            LockNotch.shared.show(.looking)
+            log += check("nothing is shown while unlocked", LockNotch.shared.message == nil)
+            log += check("practice is off by default", !FacePractice.shared.isOn)
         case "store":
             FaceStore.delete()
             let p = FaceProfile(modelID: FaceModelStore.id, created: Date(timeIntervalSince1970: 1000), vectors: [vector(1), vector(2)])
@@ -156,6 +211,9 @@ enum SelfTestFace {
         case "keyload":
             do { log += check("another build can open the saved face silently", try FaceStore.load(interactive: false) != nil) }
             catch { log += "NOTE another build can't open it silently: \(error)\n" }
+        case "handover":
+            // handover <app>: give the key to another copy of Brim.
+            log += "handover worked: \(FaceHandover.give(to: URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " "))))\n"
         case "cleanup":
             FaceStore.delete(); try? FileManager.default.removeItem(at: FaceModelStore.folder)
         case "model":
@@ -299,5 +357,32 @@ enum SelfTestFace {
         for i in 0..<12 { see(Double(i) * 0.05 + 20, real: 0.03, vector: mine) }
         snap("photo")
         face.stop()
+        // The lock screen notch, one picture per message, and the window with results.
+        let messages: [LockNotch.Message] = [.looking, .blink, .closer, .outcome(.recognised), .outcome(.photo), .outcome(.stranger), .gaveUp, .notReady]
+        let all = VStack(spacing: 0) {
+            ForEach(Array(messages.enumerated()), id: \.offset) { _, m in
+                LockNotchView(lock: { let l = LockNotch(); l.debugSet(m); return l }()).frame(width: 520, height: 90)
+            }
+        }.background(Color(red: 0.35, green: 0.45, blue: 0.6))
+        render(all, "locknotch", out)
+        for (o, s, m, r) in [(FacePractice.Outcome.nobody, 20.0, nil, nil), (.photo, 2.3, 81, 4), (.stranger, 1.9, 12, 97), (.recognised, 1.4, 78, 99)] as [(FacePractice.Outcome, Double, Int?, Int?)] {
+            FacePractice.shared.add(.init(date: Date(), outcome: o, seconds: s, match: m, real: r))
+        }
+        face.debugReady()
+        snap("practice")
+    }
+
+    private static func render<V: View>(_ view: V, _ name: String, _ out: URL) {
+        let host = NSHostingView(rootView: view)
+        host.frame.size = host.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.contentView = host
+        w.orderBack(nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name).png"))
+        }
+        w.orderOut(nil)
     }
 }
