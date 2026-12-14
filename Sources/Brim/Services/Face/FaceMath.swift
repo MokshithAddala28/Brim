@@ -86,33 +86,51 @@ enum FaceVector {
     }
 }
 
-/// Notices eyes going open, closed, open within the time a real blink takes.
+/// Where a face is in the picture and how it's turned. Used to tell a blink from a moving photo.
+struct FacePlace {
+    var x, y, width, yaw, pitch: Double
+
+    /// True if the face hardly moved, turned or changed size since `o`.
+    func isSteady(since o: FacePlace) -> Bool {
+        o.width > 0 && abs(width - o.width) <= 0.08 * o.width && hypot(x - o.x, y - o.y) <= 0.12 * o.width
+            && abs(yaw - o.yaw) <= 0.2 && abs(pitch - o.pitch) <= 0.2 // the angles are noisy
+    }
+}
+
+/// Notices eyes going open, closed, open within the time a real blink takes, in a face that
+/// holds still meanwhile: a photo being moved or tilted blurs and can look like it blinks.
 struct BlinkDetector {
     private var baseline: [Double] = []
     private var closedAt: TimeInterval?
     private var proportionBefore = 0.0
+    private var before: FacePlace?
+    private var moved = false
 
     var eyesClosed: Bool { closedAt != nil }
 
     /// Returns true on the frame in which the eyes have opened again.
-    mutating func feed(time: TimeInterval, openness: Double, proportion: Double) -> Bool {
+    mutating func feed(time: TimeInterval, openness: Double, proportion: Double, place: FacePlace) -> Bool {
         guard baseline.count >= 5 else {
-            if openness >= 0.15 { baseline.append(openness); proportionBefore = proportion }
+            if openness >= 0.15 { baseline.append(openness); proportionBefore = proportion; before = place }
             return false
         }
         let open = baseline.sorted()[baseline.count / 2]
         if let start = closedAt {
             if time - start > 0.7 { self = BlinkDetector(); return false }
+            if let before, !place.isSteady(since: before) { moved = true }
             guard openness >= open * 0.8 else { return false }
             closedAt = nil
-            return time - start >= 0.03 && abs(proportion - proportionBefore) <= 0.12 * proportionBefore
+            let still = !moved
+            moved = false; before = place
+            return still && time - start >= 0.03 && abs(proportion - proportionBefore) <= 0.12 * proportionBefore
         }
-        if openness < open * 0.6 {
+        if openness < open * 0.55 {
             closedAt = time
+            moved = before.map { !place.isSteady(since: $0) } ?? true
         } else if openness >= open * 0.8 {
             baseline.append(openness)
             if baseline.count > 15 { baseline.removeFirst() }
-            proportionBefore = proportion
+            proportionBefore = proportion; before = place
         }
         return false
     }
@@ -210,35 +228,56 @@ struct FaceDecision {
     static let threshold: Float = 0.45
     static let needed = 3
     /// How sure the photo check must be, as the middle value of several frames.
-    static let surelyReal: Float = 0.9, surelyFake: Float = 0.1
+    static let surelyReal: Float = 0.9, surelyFake: Float = 0.3
     /// One recent frame below this is enough to want a blink.
     private static let suspicious: Float = 0.5
     private static let realFrames = 5, fakeFrames = 8
 
-    enum Verdict: Equatable { case noFace, checking, notYou, blink, fake, accepted }
+    /// A smaller (more distant) face shows too little detail to tell a screen from skin, so it
+    /// needs a blink. The face on a phone is small, so it only gets this big held close to the camera.
+    static let closeWidth = 180.0
+    /// Below this even a blink can't be judged.
+    static let minBlinkWidth = 120.0
+    /// After anything that looked like a photo, a blink is needed for this long, even if the
+    /// face left the picture in between.
+    static let suspicionSeconds = 15.0
+
+    enum Verdict: Equatable { case noFace, checking, notYou, blink, comeCloser, fake, accepted }
 
     var alwaysBlink = true
     private var streak = 0, misses = 0, afterBlink = 0
     private var blinked = false, framed = false
     private var reals: [Float] = []
     private var detector = BlinkDetector()
+    private var closeFrames = 0
+    private var suspectUntil = -Double.infinity
+    /// Whether the person was let in because of a blink.
+    private(set) var usedBlink = false
 
     init(alwaysBlink: Bool = true) { self.alwaysBlink = alwaysBlink }
 
-    mutating func reset() { self = FaceDecision(alwaysBlink: alwaysBlink) }
+    /// Starts over for a new face or a new try, but doesn't forget a recent photo.
+    mutating func reset(alwaysBlink: Bool? = nil) {
+        let until = suspectUntil
+        self = FaceDecision(alwaysBlink: alwaysBlink ?? self.alwaysBlink)
+        suspectUntil = until
+    }
 
     /// 0 = a photo or screen, 1 = a real face; nil until a few frames were checked.
     var realness: Float? { reals.count >= Self.realFrames ? reals.sorted()[reals.count / 2] : nil }
 
     /// `real`: the photo check's answer for this frame. `framed`: the face is inside a rectangle, like a phone.
     mutating func feed(time: TimeInterval, openness: Double, proportion: Double, score: Float?,
-                       real: Float? = nil, framed: Bool = false) -> Verdict {
+                       place: FacePlace, real: Float? = nil, framed: Bool = false) -> Verdict {
         // A blink counts as soon as this face has matched once; any mismatch cancels it again.
-        if detector.feed(time: time, openness: openness, proportion: proportion), streak >= 1 { blinked = true; afterBlink = 0 }
-        if framed { self.framed = true }
+        if detector.feed(time: time, openness: openness, proportion: proportion, place: place),
+           streak >= 1, place.width >= Self.minBlinkWidth { blinked = true; afterBlink = 0 }
+        if framed { self.framed = true; suspectUntil = time + Self.suspicionSeconds }
+        closeFrames = place.width >= Self.closeWidth ? closeFrames + 1 : 0
         if let real, real.isFinite {
             reals.append(real)
             if reals.count > 12 { reals.removeFirst() }
+            if let r = realness, r < Self.suspicious { suspectUntil = time + Self.suspicionSeconds }
         }
         // Half-shut eyes change the score, so pictures taken mid-blink count neither way.
         if let score, !detector.eyesClosed {
@@ -254,9 +293,18 @@ struct FaceDecision {
         guard streak >= Self.needed else { return .checking }
         // A clear photo or screen is refused even if it blinks (it may be a video).
         if reals.count >= Self.fakeFrames, let r = realness, r <= Self.surelyFake { return .fake }
-        if blinked && afterBlink >= 2 { return .accepted }
-        if !alwaysBlink, !self.framed {
-            if let r = realness { if r >= Self.surelyReal, reals.min()! >= Self.suspicious { return .accepted } }
+        if blinked && afterBlink >= 2 {
+            // Where there is a photo check, it has to have had its say first.
+            guard reals.isEmpty || reals.count >= Self.fakeFrames else { return .checking }
+            usedBlink = true
+            return .accepted
+        }
+        if place.width < Self.minBlinkWidth { return .comeCloser }
+        if !alwaysBlink, !self.framed, time >= suspectUntil {
+            if let r = realness {
+                // Only frames from close by may vouch for a real face.
+                if r >= Self.surelyReal, reals.min()! >= Self.suspicious, closeFrames >= reals.count { return .accepted }
+            }
             else if !reals.isEmpty { return .checking } // a few more frames will tell
         }
         return .blink

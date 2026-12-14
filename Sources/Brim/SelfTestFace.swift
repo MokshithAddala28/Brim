@@ -16,13 +16,14 @@ enum SelfTestFace {
                 return Float(Int64(bitPattern: s) >> 40) / Float(1 << 23)
             })!
         }
+        let near = FacePlace(x: 600, y: 350, width: 260, yaw: 0, pitch: 0)
         var log = ""
         switch parts.dropFirst().first {
         case "logic":
             // Feeds a decision with 20 frames a second.
             func decide(_ frames: [(open: Double, score: Float?)]) -> [FaceDecision.Verdict] {
                 var d = FaceDecision(), t = 0.0
-                return frames.map { f in t += 0.05; return d.feed(time: t, openness: f.open, proportion: 1.1, score: f.score) }
+                return frames.map { f in t += 0.05; return d.feed(time: t, openness: f.open, proportion: 1.1, score: f.score, place: near) }
             }
             let open = { (n: Int, s: Float) in Array(repeating: (open: 0.3, score: Optional(s)), count: n) }
             let blink = { (s: Float) in [(open: 0.1, score: Optional(s)), (open: 0.1, score: Optional(s))] }
@@ -44,7 +45,7 @@ enum SelfTestFace {
                 var d = FaceDecision(alwaysBlink: always)
                 return (1...n).map { i in
                     let shut = blinkAt.map { i >= $0 && i < $0 + 4 } ?? false
-                    return d.feed(time: Double(i) / 30, openness: shut ? 0.1 : 0.3, proportion: 1.1, score: score, real: real, framed: framed)
+                    return d.feed(time: Double(i) / 30, openness: shut ? 0.1 : 0.3, proportion: 1.1, score: score, place: near, real: real, framed: framed)
                 }
             }
             log += check("clearly real: accepted without a blink on frame \((live(20, real: 0.97).firstIndex(of: .accepted) ?? -1) + 1)", live(5, real: 0.97).last == .accepted)
@@ -52,14 +53,43 @@ enum SelfTestFace {
             log += check("video that blinks but looks like a screen: never accepted", !live(300, real: 0.02, blinkAt: 12).contains(.accepted))
             log += check("not sure: asks for a blink, then accepts", live(30, real: 0.6).last == .blink && live(30, real: 0.6, blinkAt: 12).last == .accepted)
             var dip = FaceDecision(alwaysBlink: false)
-            log += check("a photo that looks real in most frames: asks for a blink", !(1...300).map { dip.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.8, real: $0 % 5 == 2 ? 0.3 : 0.98) }.contains(.accepted))
+            log += check("a photo that looks real in most frames: asks for a blink", !(1...300).map { dip.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.8, place: near, real: $0 % 5 == 2 ? 0.3 : 0.98) }.contains(.accepted))
             log += check("face in a frame: asks for a blink", !live(300, real: 0.97, framed: true).contains(.accepted) && live(30, real: 0.97, framed: true, blinkAt: 12).last == .accepted)
             log += check("no detector: always needs a blink", !live(300, real: nil).contains(.accepted) && live(30, real: nil, blinkAt: 12).last == .accepted)
             log += check("always blink: needs it even if clearly real", !live(300, real: 0.97, always: true).contains(.accepted))
             log += check("real stranger: refused", !live(300, real: 0.99, score: 0.3).contains(.accepted))
             var swap = FaceDecision(alwaysBlink: false)
-            for i in 1...8 { _ = swap.feed(time: Double(i) / 30, openness: 0.3, proportion: 1.1, score: 0.1, real: 0.99) }
-            log += check("a real stranger can't vouch for the owner's photo", !(9...200).map { swap.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.9, real: 0.05) }.contains(.accepted))
+            for i in 1...8 { _ = swap.feed(time: Double(i) / 30, openness: 0.3, proportion: 1.1, score: 0.1, place: near, real: 0.99) }
+            log += check("a real stranger can't vouch for the owner's photo", !(9...200).map { swap.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.9, place: near, real: 0.05) }.contains(.accepted))
+            // A photo on a phone, moved about. `real` is what the detector would say at each moment.
+            func photo(_ n: Int, _ f: (Int) -> (open: Double, place: FacePlace, real: Float)) -> [FaceDecision.Verdict] {
+                var d = FaceDecision(alwaysBlink: false)
+                return (1...n).map { let x = f($0); return d.feed(time: Double($0) / 30, openness: x.open, proportion: 1.1, score: 0.85, place: x.place, real: x.real) }
+            }
+            func at(_ w: Double, x: Double = 600, pitch: Double = 0) -> FacePlace { FacePlace(x: x, y: 350, width: w, yaw: 0, pitch: pitch) }
+            log += check("far away, even if the detector is fooled: not accepted without a blink", !photo(600) { _ in (0.3, at(150), 0.99) }.contains(.accepted))
+            log += check("refused close by, then moved away: not accepted", !photo(400) { $0 < 30 ? (0.3, at(260), 0.05) : (0.3, at(260 - Double(min($0 - 30, 140))), 0.99) }.contains(.accepted))
+            log += check("refused, then back close within 15 s: not accepted", !photo(400) { $0 < 30 ? (0.3, at(260), 0.05) : (0.3, at(260), 0.99) }.contains(.accepted))
+            log += check("far frames can't vouch once it comes closer", photo(64) { (0.3, at($0 <= 60 ? 150 : 260), 0.99) }.contains(.accepted) == false)
+            log += check("blur while moving away isn't a blink", !photo(300) { i in (i % 30 < 5 ? 0.12 : 0.3, at(260 - Double(i % 30) * 4), 0.6) }.contains(.accepted))
+            log += check("tilting isn't a blink", !photo(300) { i in (i % 30 < 5 ? 0.12 : 0.3, at(260, pitch: i % 30 < 5 ? 0.25 : 0), 0.6) }.contains(.accepted))
+            log += check("sliding sideways isn't a blink", !photo(300) { i in (i % 30 < 5 ? 0.12 : 0.3, at(260, x: 600 + Double(i % 30) * 12), 0.6) }.contains(.accepted))
+            log += check("blur of 38% without moving isn't a blink", !photo(300) { i in (i % 30 < 5 ? 0.186 : 0.3, at(260), 0.6) }.contains(.accepted))
+            log += check("you, further away: a blink is enough", photo(40) { i in ((12..<16).contains(i) ? 0.1 : 0.3, at(150), 0.95) }.last == .accepted)
+            // The detector says nothing for a while, then: photo.
+            var early = FaceDecision(alwaysBlink: false)
+            log += check("a blink can't get ahead of the photo check", !(1...60).map { i in
+                early.feed(time: Double(i) / 30, openness: (6..<10).contains(i) ? 0.1 : 0.3, proportion: 1.1, score: 0.85, place: near, real: i < 10 ? nil : 0.02)
+            }.contains(.accepted))
+            log += check("a real blink with a slightly shaky head counts", photo(60) { i in
+                ((20..<24).contains(i) ? 0.1 : 0.3, at(260 + (i % 2 == 0 ? 8 : -6), x: 600 + (i % 3 == 0 ? 10 : -8), pitch: i % 2 == 0 ? 0.07 : -0.05), 0.6)
+            }.last == .accepted)
+            log += check("tiny face: asked to come closer", photo(40) { _ in (0.3, at(100), 0.99) }.last == .comeCloser)
+            var again = FaceDecision(alwaysBlink: false)
+            for i in 1...20 { _ = again.feed(time: Double(i) / 30, openness: 0.3, proportion: 1.1, score: 0.85, place: near, real: 0.05) }
+            again.reset(alwaysBlink: false)
+            log += check("Try Again doesn't forget the photo", !(21...400).map { again.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.85, place: near, real: 0.99) }.contains(.accepted))
+            log += check("after 15 s you're trusted again", (500...530).map { again.feed(time: Double($0) / 30, openness: 0.3, proportion: 1.1, score: 0.85, place: near, real: 0.99) }.contains(.accepted))
             let size = CGSize(width: 1280, height: 720)
             let crops = [CGRect(x: 10, y: 500, width: 200, height: 210), CGRect(x: 400, y: 100, width: 500, height: 520), CGRect(x: 1000, y: 0, width: 279, height: 300)]
                 .flatMap { b in [2.7, 4.0].map { LivenessReader.crop(b, scale: $0, in: size) } }

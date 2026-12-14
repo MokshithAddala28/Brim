@@ -79,7 +79,7 @@ final class FaceFinder {
         r.maximumObservations = 6
         r.minimumConfidence = 0.6
         r.minimumAspectRatio = 0.4
-        r.minimumSize = 0.2
+        r.minimumSize = 0.12
         r.quadratureTolerance = 20
         try sequence.perform([r], on: buffer)
         let w = CGFloat(CVPixelBufferGetWidth(buffer)), h = CGFloat(CVPixelBufferGetHeight(buffer))

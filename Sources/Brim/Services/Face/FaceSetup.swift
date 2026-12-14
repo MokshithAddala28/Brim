@@ -29,6 +29,9 @@ final class FaceSetup: ObservableObject {
     @Published private(set) var timing: Timing?
     /// 0 = looks like a photo or screen, 1 = looks real.
     @Published private(set) var realness: Float?
+    /// How large the face is in the picture, in pixels: smaller means further away.
+    @Published private(set) var faceWidth: Int?
+    @Published private(set) var usedBlink = false
     /// Otherwise a blink is needed only when the photo checks aren't sure.
     @Published var alwaysBlink = FaceSetup.savedBlink {
         didSet {
@@ -137,8 +140,8 @@ final class FaceSetup: ObservableObject {
     func testAgain() { if mode == .testing { clearTest(); restartTimeout(90) } }
 
     private func clearTest() {
-        decision = FaceDecision(alwaysBlink: alwaysBlink); verdict = .noFace
-        score = nil; timing = nil; realness = nil
+        decision.reset(alwaysBlink: alwaysBlink); verdict = .noFace
+        score = nil; timing = nil; realness = nil; faceWidth = nil; usedBlink = false
         started = CACurrentMediaTime(); sawCamera = nil; matched = nil
     }
 
@@ -207,7 +210,11 @@ final class FaceSetup: ObservableObject {
             lastFace = o.time
             let s = o.vector.map { profile.similarity(to: $0) }
             if let s { score = s }
-            let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s, real: o.real, framed: o.framed)
+            let v = decision.feed(time: o.time, openness: f.eyeOpenness, proportion: f.points.proportion, score: s,
+                                  place: FacePlace(x: Double(f.box.midX), y: Double(f.box.midY), width: Double(f.box.width), yaw: f.yaw, pitch: f.pitch),
+                                  real: o.real, framed: o.framed)
+            faceWidth = Int(f.box.width)
+            usedBlink = decision.usedBlink
             realness = decision.realness
             if v != verdict { verdict = v }
             if v == .blink || v == .fake || v == .accepted, matched == nil { matched = now }

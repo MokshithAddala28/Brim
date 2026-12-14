@@ -104,6 +104,7 @@ struct FaceSetupView: View {
             case .checking: return "Checking…"
             case .notYou: return "Not recognised"
             case .blink: return "That looks like you. Now blink."
+            case .comeCloser: return "Come a bit closer"
             case .fake: return "That looks like a photo or a screen"
             case .accepted: return "It's you"
             }
@@ -130,11 +131,12 @@ struct FaceSetupView: View {
         case .testing:
             let s = (face.score.map { "Match \(percent($0)), needs \(percent(FaceDecision.threshold))" } ?? " ")
                 + (face.realness.map { ". Real face \(percent($0))" } ?? "")
+                + (face.faceWidth.map { ". Size \($0)" } ?? "")
             if face.verdict == .accepted, let t = face.timing {
                 func f(_ x: Double) -> String { String(format: "%.1f", x) }
                 let wait = t.total - t.camera - t.recognised
                 let blink = wait >= 0.05 ? ", blink \(f(wait))" : ""
-                return "\(f(t.total)) seconds: camera \(f(t.camera)), your face \(f(t.recognised))\(blink).\n" + s
+                return (face.usedBlink ? "After a blink. " : "No blink needed. ") + "\(f(t.total)) seconds: camera \(f(t.camera)), your face \(f(t.recognised))\(blink).\n" + s
             }
             return s
         case .idle:

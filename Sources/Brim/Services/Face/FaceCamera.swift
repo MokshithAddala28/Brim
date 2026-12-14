@@ -145,7 +145,7 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard checksLiveness else { return Output(time: time, face: face, vector: vector) }
         frame += 1
         // The rectangle search is slower, so it runs on the first frames and then now and then.
-        let framed = frame <= 2 || frame % 4 == 0 ? try finder.isFramed(face, in: buffer) : false
+        let framed = frame <= 6 || frame % 3 == 0 ? try finder.isFramed(face, in: buffer) : false
         return Output(time: time, face: face, vector: vector, real: liveness?.real(buffer, face.box), framed: framed)
     }
 
