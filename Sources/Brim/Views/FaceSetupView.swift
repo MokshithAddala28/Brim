@@ -222,6 +222,15 @@ struct FaceSetupView: View {
                     problem("Allow Brim under Accessibility, so it can enter your password.", "Allow…") { FaceUnlock.askToType() }
                 }
             }
+            if lock.mode != .off {
+                Divider()
+                HStack {
+                    Text("Always ask for a blink")
+                    Spacer()
+                    Toggle("Always ask for a blink", isOn: $face.alwaysBlink).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                }
+                .settingsRow()
+            }
             Divider()
             Text(explanation).font(.caption).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true).settingsRow()
@@ -241,7 +250,7 @@ struct FaceSetupView: View {
         switch lock.mode {
         case .off: return "Brim doesn't look for you while your Mac is locked."
         case .practice: return "Brim shows whether it would have unlocked. Your Mac stays locked until you unlock it yourself."
-        case .unlock: return "Wake your Mac, look at it and blink. Brim asks for your password instead after 5 refusals, after 2 wrong passwords, and if you haven't unlocked your Mac yourself for 48 hours."
+        case .unlock: return "Wake your Mac and look at it. Brim asks for a blink only if it isn't sure you're really there. It asks for your password instead after 5 refusals, after 2 wrong passwords, and if you haven't unlocked your Mac yourself for 48 hours."
         }
     }
 
@@ -299,7 +308,7 @@ struct FaceSetupView: View {
     }
 
     private func numbers(_ e: FaceUnlock.Entry) -> String {
-        [String(format: "%.1f s", e.seconds), e.match.map { "match \($0)" }, e.real.map { "real \($0)" }].compactMap { $0 }.joined(separator: ", ")
+        [String(format: "%.1f s", e.seconds), e.match.map { "match \($0)" }, e.real.map { "real \($0)" }, e.blinked == true ? "blink" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var cleanup: some View {

@@ -13,36 +13,40 @@ final class LockNotch: ObservableObject {
         case looking, blink, closer, unlocking, notReady, newPassword, byHand, typeIt
         case gaveUp(practice: Bool), outcome(FaceUnlock.Outcome, practice: Bool)
 
-        var text: String {
+        /// Only where you need to know or do something; looking and unlocking speak for themselves.
+        var text: String? {
             switch self {
-            case .looking: return "Looking for you…"
-            case .blink: return "Now blink"
+            case .looking, .unlocking, .outcome(.nobody, _): return nil
+            case .blink: return "Blink"
             case .closer: return "Come a little closer"
-            case .unlocking: return "Unlocking…"
             case .notReady: return "Finish setting up in Brim"
             case .newPassword: return "Enter your password, then update it in Brim"
             case .byHand, .typeIt: return "Enter your password"
             case .gaveUp(let practice): return practice ? "Practice paused until you unlock" : "Enter your password"
-            case .outcome(.recognised, _): return "Practice: would have unlocked"
-            case .outcome(.stranger, let p): return p ? "Practice: not recognised" : "Face not recognised"
-            case .outcome(.photo, let p): return p ? "Practice: looks like a photo" : "Looks like a photo"
-            case .outcome(.unsure, let p): return p ? "Practice: not sure" : "Enter your password"
-            case .outcome(.nobody, _): return "Nobody there"
+            case .outcome(.recognised, _): return "Would have unlocked"
+            case .outcome(.stranger, _): return "Face not recognised"
+            case .outcome(.photo, _): return "Looks like a photo"
+            case .outcome(.unsure, let practice): return practice ? "Not sure it's you" : "Enter your password"
             }
         }
 
-        var symbol: String {
+        /// nil: the face is shown instead.
+        var symbol: String? {
             switch self {
-            case .looking: return "face.dashed"
-            case .blink: return "eye"
-            case .closer: return "arrow.up.left.and.arrow.down.right"
-            case .unlocking, .outcome(.recognised, _): return "checkmark.circle.fill"
             case .notReady: return "gearshape.fill"
-            default: return "lock.fill"
+            case .newPassword, .byHand, .typeIt, .gaveUp, .outcome(.unsure, _): return "lock.fill"
+            default: return nil
             }
         }
 
-        var colour: Color { symbol == "checkmark.circle.fill" ? .green : .white }
+        var mood: FaceGlyph.Mood {
+            switch self {
+            case .blink: return .blinking
+            case .unlocking, .outcome(.recognised, _): return .happy
+            case .outcome: return .sad
+            default: return .looking
+            }
+        }
 
         /// macOS shakes its head at a wrong password, so this does too.
         var isRefusal: Bool {
@@ -52,10 +56,9 @@ final class LockNotch: ObservableObject {
             }
         }
 
-        var isBusy: Bool { self == .looking }
     }
 
-    private static let size = NSSize(width: 520, height: 110)
+    private static let size = NSSize(width: 520, height: 120)
     /// Stays set while closing, so the words fade out instead of disappearing.
     @Published private(set) var message: Message?
     @Published private(set) var isOpen = false
@@ -165,48 +168,73 @@ struct LockNotchView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let closing: TimeInterval = 0.4
-    private static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-    private static let row: CGFloat = 32
+    private static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    private static let glyph: CGFloat = 27
 
     /// The width of the words, known up front so the notch can grow smoothly to fit them.
     private var wide: CGFloat {
-        guard lock.isOpen, let m = lock.message else { return lock.notch.width }
-        let text = ceil((m.text as NSString).size(withAttributes: [.font: Self.font]).width)
-        return max(lock.notch.width + 16, text + 22 + 7 + 44)
+        guard lock.isOpen, let text = lock.message?.text else { return lock.notch.width }
+        return max(lock.notch.width, ceil((text as NSString).size(withAttributes: [.font: Self.font]).width) + 48)
+    }
+
+    private var tall: CGFloat {
+        guard lock.isOpen else { return lock.notch.height }
+        return lock.notch.height + (lock.message?.text == nil ? 44 : 62)
     }
 
     var body: some View {
         let open = lock.isOpen
-        let shape = NotchShape(topRadius: open ? 8 : 0, bottomRadius: open ? 18 : 10)
+        let shape = NotchShape(topRadius: 0, bottomRadius: open ? 20 : 10)
         VStack(spacing: 0) {
-            shape.fill(Color.black)
-                .overlay(alignment: .top) {
-                    // Stays in place while the notch uncovers and covers it.
-                    if let m = lock.message {
-                        ZStack {
-                            HStack(spacing: 7) {
-                                glyph(m).frame(width: 22)
-                                Text(m.text).font(Font(Self.font)).foregroundColor(.white).lineLimit(1)
-                            }
-                            .fixedSize()
-                            .id(m.text)
-                            .transition(change)
-                        }
-                        .frame(height: Self.row).padding(.top, lock.notch.height - 2)
+            ZStack {
+                shape.fill(Color.black)
+                // Black like the notch at the top, turning into glass towards the edge.
+                shape.fill(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: Color(white: 0.16), location: 0.78)],
+                                          startPoint: .top, endPoint: .bottom))
+                    .opacity(open ? 1 : 0)
+                shape.stroke(Color.white.opacity(0.4), lineWidth: 2) // the outer half is clipped
+                    .mask(LinearGradient(colors: [.clear, .white], startPoint: .init(x: 0.5, y: 0.25), endPoint: .init(x: 0.5, y: 0.75)))
+                    .opacity(open ? 1 : 0)
+            }
+            .overlay(alignment: .top) {
+                // Stays in place while the notch uncovers and covers it.
+                if let m = lock.message {
+                    content(m).padding(.top, lock.notch.height + 5)
                         .opacity(open ? 1 : 0)
                         .blur(radius: open || reduceMotion ? 0 : 6)
-                    }
                 }
-                .clipShape(shape)
-                .frame(width: wide, height: lock.notch.height + (open ? Self.row + 2 : 0))
-                .animation(motion(open), value: open)
-                .animation(motion(true), value: lock.message)
-                .modifier(HeadShake(count: reduceMotion ? 0 : CGFloat(lock.shakes)))
-                .animation(.linear(duration: 0.42), value: lock.shakes)
+            }
+            .clipShape(shape)
+            .frame(width: wide, height: tall)
+            .animation(motion(open), value: open)
+            .animation(motion(true), value: lock.message)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityHidden(true)
+    }
+
+    private func content(_ m: LockNotch.Message) -> some View {
+        VStack(spacing: 3) {
+            ZStack {
+                if let symbol = m.symbol {
+                    Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundColor(.white).transition(change)
+                } else {
+                    // One face throughout: it smiles, blinks and turns green instead of being swapped.
+                    FaceGlyph(mood: m.mood, still: reduceMotion).frame(width: Self.glyph, height: Self.glyph).transition(change)
+                }
+            }
+            .frame(height: Self.glyph + 2)
+            // Only the face shakes: the notch itself can't move.
+            .modifier(HeadShake(count: reduceMotion ? 0 : CGFloat(lock.shakes)))
+            .animation(.linear(duration: 0.42), value: lock.shakes)
+            ZStack {
+                if let text = m.text {
+                    Text(text).font(Font(Self.font)).foregroundColor(.white.opacity(0.9)).lineLimit(1).fixedSize()
+                        .id(text).transition(change)
+                }
+            }
+        }
     }
 
     /// Opening has the notch's usual little bounce; closing has none, so it lands exactly on the notch.
@@ -220,10 +248,74 @@ struct LockNotchView: View {
         let move: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94))
         return .asymmetric(insertion: move.animation(.easeOut(duration: 0.2).delay(0.1)), removal: move.animation(.easeIn(duration: 0.1)))
     }
+}
 
-    @ViewBuilder private func glyph(_ m: LockNotch.Message) -> some View {
-        let image = Image(systemName: m.symbol).font(.system(size: 15, weight: .medium)).foregroundColor(m.colour)
-        if #available(macOS 14.0, *), m.isBusy, !reduceMotion { image.symbolEffect(.pulse) } else { image }
+/// A face in a viewfinder, drawn here because Apple's own Face ID symbol is reserved for Face ID.
+struct FaceGlyph: View {
+    enum Mood { case looking, blinking, happy, sad }
+    var mood: Mood
+    var still = false
+
+    var body: some View {
+        // A plain timer: macOS may pause display-driven ones for a window it thinks is covered by the lock screen.
+        TimelineView(.periodic(from: .now, by: !still && (mood == .looking || mood == .blinking) ? 1 / 60 : 3600)) { c in
+            let t = c.date.timeIntervalSinceReferenceDate
+            let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+            ZStack {
+                Corners().stroke(style: line).scaleEffect(breath(t))
+                Features(smile: mood == .happy ? 1 : mood == .sad ? -0.5 : 0.55, eyes: eyes(t)).stroke(style: line)
+            }
+            .foregroundColor(mood == .happy ? Color(red: 0.40, green: 0.83, blue: 0.43) : .white)
+            .scaleEffect(mood == .happy ? 1.06 : 1)
+        }
+        .animation(still ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.6), value: mood)
+    }
+
+    /// The corners close in on the face and open again while looking.
+    private func breath(_ t: Double) -> CGFloat {
+        guard !still, mood == .looking else { return 1 }
+        return 1 - 0.05 * (1 - cos(t * 2 * .pi / 1.4))
+    }
+
+    /// 1 = open. Blinks twice a second or so, to show what to do.
+    private func eyes(_ t: Double) -> CGFloat {
+        guard !still, mood == .blinking else { return 1 }
+        let part = t.truncatingRemainder(dividingBy: 1.1)
+        return part < 0.26 ? abs(cos(part / 0.26 * .pi)) : 1
+    }
+
+    private struct Corners: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            let radius = r.width * 0.2, arm = r.width * 0.07
+            for (x, y, dx, dy) in [(r.minX, r.minY, 1, 1), (r.maxX, r.minY, -1, 1), (r.maxX, r.maxY, -1, -1), (r.minX, r.maxY, 1, -1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                p.move(to: CGPoint(x: x, y: y + dy * (radius + arm)))
+                p.addLine(to: CGPoint(x: x, y: y + dy * radius))
+                p.addQuadCurve(to: CGPoint(x: x + dx * radius, y: y), control: CGPoint(x: x, y: y))
+                p.addLine(to: CGPoint(x: x + dx * (radius + arm), y: y))
+            }
+            return p
+        }
+    }
+
+    private struct Features: Shape {
+        var smile: CGFloat, eyes: CGFloat
+        var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(smile, eyes) }
+            set { smile = newValue.first; eyes = newValue.second }
+        }
+        func path(in r: CGRect) -> Path {
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
+            var p = Path()
+            for x in [0.29, 0.71] {
+                let half = 0.065 * max(eyes, 0.02)
+                p.move(to: at(x, 0.335 - half)); p.addLine(to: at(x, 0.335 + half))
+            }
+            p.move(to: at(0.515, 0.29)); p.addLine(to: at(0.455, 0.52)); p.addLine(to: at(0.53, 0.52))
+            let y = 0.715 - 0.05 * smile
+            p.move(to: at(0.27, y)); p.addQuadCurve(to: at(0.73, y), control: at(0.5, y + 0.25 * smile))
+            return p
+        }
     }
 }
 

@@ -42,6 +42,10 @@ struct LookGate {
         if outcome == .stranger || outcome == .photo { refusals += 1 }
     }
 
+    /// Normally only when the photo check has doubts, but always once a photo or a stranger was
+    /// refused during this lock: someone may be trying things.
+    func needsBlink(always: Bool) -> Bool { always || refusals > 0 }
+
     /// The face was right but the Mac is still locked: look again at the next touch.
     mutating func allowRetry(at t: TimeInterval) { isFinished = false; endedAt = t; usedInput = t }
 }
@@ -90,6 +94,8 @@ final class FaceUnlock: ObservableObject {
         var real: Int?
         /// Whether recognising led to an unlock; nil in practice.
         var unlocked: Bool?
+        /// Whether Brim had doubts and needed a blink.
+        var blinked: Bool?
         /// Why typing stopped, if it did.
         var stopped: String?
     }
@@ -103,7 +109,6 @@ final class FaceUnlock: ObservableObject {
     /// Looked up when needed: the two refer to each other, so neither may create the other at start.
     private var face: FaceSetup { .shared }
     private var gate = LookGate()
-    /// At the lock screen a blink is always needed.
     private var judge = FaceJudge(alwaysBlink: true)
     private var look: LookResult?
     private var timer: Timer?
@@ -282,7 +287,7 @@ final class FaceUnlock: ObservableObject {
     // MARK: Looking
 
     private func startLooking() {
-        judge.reset()
+        judge.reset(alwaysBlink: gate.needsBlink(always: face.alwaysBlink))
         hint = nil
         look = LookResult(start: now)
         LockNotch.shared.show(.looking)
@@ -302,10 +307,11 @@ final class FaceUnlock: ObservableObject {
         }
     }
 
-    /// Only changes the words once they've been right for a moment, so they never flicker.
+    /// Only changes the notch once something has been true for a moment, so it never flickers.
+    /// The photo check is often sure a moment later, so a blink is asked for only if it isn't.
     private func suggest(_ m: LockNotch.Message) {
         if hint?.message != m { hint = (m, now) }
-        if let hint, now - hint.since >= 0.25 { LockNotch.shared.show(m) }
+        if let hint, now - hint.since >= (m == .blink ? 0.8 : 0.25) { LockNotch.shared.show(m) }
     }
 
     private func finish(_ outcome: Outcome) {
@@ -313,7 +319,7 @@ final class FaceUnlock: ObservableObject {
         let unlocking = outcome == .recognised && mode == .unlock
         add(Entry(date: Date(), outcome: outcome, seconds: now - look.start,
                   match: judge.score.map { Int(max(0, $0) * 100) }, real: judge.realness.map { Int($0 * 100) },
-                  unlocked: unlocking ? false : nil))
+                  unlocked: unlocking ? false : nil, blinked: outcome == .recognised ? judge.usedBlink : nil))
         stopLooking(outcome)
         if unlocking { LockNotch.shared.show(.unlocking); unlock(); return }
         if outcome == .nobody { LockNotch.shared.hide(); return }

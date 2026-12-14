@@ -221,15 +221,33 @@ enum SelfTestFace {
             log += check("one bad moment isn't a refusal", result { $0.truncatingRemainder(dividingBy: 2) < 1 ? .notYou : .checking }.0 == .unsure)
             log += check("camera goes off after 20 s", result { _ in .noFace }.0 == .nobody && result { _ in .noFace }.1 < 20.1 && result { _ in .blink }.0 == .unsure)
 
-            // Whole chain: camera results in, verdict out. A blink is always needed here.
+            var calm = LookGate(); calm.locked(at: 0, displayOn: true)
+            log += check("no blink needed at first", !calm.needsBlink(always: false) && calm.needsBlink(always: true))
+            calm.ended(at: 1, .nobody); calm.ended(at: 2, .unsure)
+            log += check("nor after nobody was there", !calm.needsBlink(always: false))
+            calm.ended(at: 3, .photo)
+            log += check("but after a photo was refused", calm.needsBlink(always: false))
+            calm.unlocked(); calm.locked(at: 9, displayOn: true)
+            log += check("until the next lock", !calm.needsBlink(always: false))
+
+            // Whole chain: camera results in, verdict out.
             var mine = [Float](repeating: 0, count: 512); mine[0] = 1
             let p = FaceProfile(modelID: FaceModelStore.id, created: Date(), vectors: [mine])
-            func out(_ t: Double, open: Double = 0.3, face: Bool = true) -> FaceCamera.Output {
-                let f = SeenFace(points: FaceAlignment.template, widthInPixels: 300, eyeOpenness: open, yaw: 0, pitch: 0, count: 1, box: CGRect(x: 400, y: 200, width: 300, height: 300))
-                return .init(time: t, face: face ? f : nil, vector: face ? mine : nil, real: face ? 0.99 : nil)
+            func out(_ t: Double, open: Double = 0.3, face: Bool = true, real: Float? = 0.99, size: Double = 300) -> FaceCamera.Output {
+                let f = SeenFace(points: FaceAlignment.template, widthInPixels: size, eyeOpenness: open, yaw: 0, pitch: 0, count: 1, box: CGRect(x: 400, y: 200, width: size, height: size))
+                return .init(time: t, face: face ? f : nil, vector: face ? mine : nil, real: face ? real : nil)
             }
+            func verdicts(_ real: Float?, _ size: Double = 300) -> [FaceDecision.Verdict] {
+                var k = FaceJudge(alwaysBlink: false)
+                return (1...300).map { k.feed(out(Double($0) / 30, real: real, size: size), profile: p) }
+            }
+            log += check("clearly real: no blink", (verdicts(0.99).firstIndex(of: .accepted) ?? 99) < 10)
+            log += check("not sure: asks for a blink", !verdicts(0.7).contains(.accepted) && verdicts(0.7).last == .blink)
+            log += check("no photo check: asks for a blink", !verdicts(nil).contains(.accepted) && verdicts(nil).last == .blink)
+            log += check("far away: asks for a blink", !verdicts(0.99, 150).contains(.accepted) && verdicts(0.99, 150).last == .blink)
+            log += check("a photo: refused", !verdicts(0.1).contains(.accepted) && verdicts(0.1).last == .fake)
             var j = FaceJudge(alwaysBlink: true)
-            log += check("no blink, no unlock", !(1...300).map { j.feed(out(Double($0) / 30), profile: p) }.contains(.accepted))
+            log += check("always on: no blink, no unlock", !(1...300).map { j.feed(out(Double($0) / 30), profile: p) }.contains(.accepted))
             j.reset()
             log += check("with a blink", (1...40).map { j.feed(out(20 + Double($0) / 30, open: (12..<16).contains($0) ? 0.1 : 0.3), profile: p) }.contains(.accepted))
             log += check("an empty picture starts over", j.feed(out(30, face: false), profile: p) == .noFace)
@@ -414,7 +432,7 @@ enum SelfTestFace {
         let messages: [LockNotch.Message] = [.looking, .blink, .closer, .unlocking, .outcome(.photo, practice: false), .outcome(.stranger, practice: false), .typeIt, .newPassword, .notReady, .outcome(.recognised, practice: true), .outcome(.photo, practice: true), .gaveUp(practice: true)]
         let all = VStack(spacing: 0) {
             ForEach(Array(messages.enumerated()), id: \.offset) { _, m in
-                LockNotchView(lock: { let l = LockNotch(); l.debugSet(m); return l }()).frame(width: 520, height: 90)
+                LockNotchView(lock: { let l = LockNotch(); l.debugSet(m); return l }()).frame(width: 520, height: 108)
             }
         }.background(Color(red: 0.35, green: 0.45, blue: 0.6))
         render(all, "locknotch", out)
@@ -430,7 +448,7 @@ enum SelfTestFace {
         render(PasswordSheet(entry: e).background(Color(nsColor: .windowBackgroundColor)), "passwordsheet", out)
         // The notch while it moves, to see that it grows, changes and shrinks smoothly.
         let moving = LockNotch()
-        let host = NSHostingView(rootView: LockNotchView(lock: moving).frame(width: 520, height: 90).background(Color(red: 0.35, green: 0.45, blue: 0.6)))
+        let host = NSHostingView(rootView: LockNotchView(lock: moving).frame(width: 520, height: 108).background(Color(red: 0.35, green: 0.45, blue: 0.6)))
         host.frame.size = host.fittingSize
         let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
         w.contentView = host
@@ -445,9 +463,11 @@ enum SelfTestFace {
                 }
             }
         }
-        moving.debugStep(.looking); film("1open", 8)
-        moving.debugStep(.outcome(.stranger, practice: false)); film("2shake", 8)
-        moving.debugStep(nil); film("3close", 8)
+        moving.debugStep(.looking); film("1open", 16)
+        moving.debugStep(.blink); film("2blink", 24)
+        moving.debugStep(.unlocking); film("3unlock", 8)
+        moving.debugStep(.outcome(.stranger, practice: false)); film("4shake", 8)
+        moving.debugStep(nil); film("5close", 8)
         w.orderOut(nil)
     }
 
