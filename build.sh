@@ -54,10 +54,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-SIGNING="$HOME/Library/Keychains/brim-signing.keychain-db"
+SIGNING="$HOME/Library/Keychains/brim-signing-v2.keychain-db"
 if [ -f "$SIGNING" ]; then
   # The keychain's password goes through stdin, so it never shows up in the process list.
-  { printf 'unlock-keychain -p "%s" "%s"\n' "$(security find-generic-password -s brim-signing-keychain -w)" "$SIGNING"; } | security -i
+  { printf 'unlock-keychain -p "%s" "%s"\n' "$(security find-generic-password -s brim-signing-keychain -w)" "$SIGNING"; } | security -i || {
+    echo "Couldn't open Brim's signing keychain, so the app isn't signed. Restart the Mac and try again." >&2; exit 1; }
   IDENTITY=$(security find-certificate -c "Brim Local Signing" -Z "$SIGNING" | awk '/SHA-1 hash/{print $NF}')
   codesign --force --options runtime --timestamp=none --entitlements Resources/Brim.entitlements \
     --sign "$IDENTITY" --keychain "$SIGNING" "$APP" 2>/dev/null

@@ -9,7 +9,7 @@
 # Approach adapted from FakeID for Mac (MIT, see THIRD_PARTY.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-KEYCHAIN="$HOME/Library/Keychains/brim-signing.keychain-db"
+KEYCHAIN="$HOME/Library/Keychains/brim-signing-v2.keychain-db"
 if [[ -f "$KEYCHAIN" ]]; then echo "Already set up."; exit 0; fi
 TMP=$(mktemp -d); chmod 700 "$TMP"; trap 'rm -rf "$TMP"' EXIT
 
@@ -38,6 +38,9 @@ export P
   -out "$TMP/i.p12" -passout env:P
 print -r -- "import \"$TMP/i.p12\" -k \"$KEYCHAIN\" -P $P -T /usr/bin/codesign" | security -i >/dev/null
 print -r -- "set-key-partition-list -S apple-tool:,apple:,codesign: -s -k $P \"$KEYCHAIN\"" | security -i >/dev/null
+# Prove the saved password really opens it again once it's locked.
+security lock-keychain "$KEYCHAIN"
+print -r -- "unlock-keychain -p $(security find-generic-password -s brim-signing-keychain -w) \"$KEYCHAIN\"" | security -i
 swift Tools/sign-update.swift keygen > UPDATE_KEY.pub
 echo "Done. Public update key: $(<UPDATE_KEY.pub)"
 echo "Now back up both keys: Tools/backup-signing.sh <folder>"
