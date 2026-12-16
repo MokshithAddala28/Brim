@@ -59,6 +59,8 @@ final class NotchWindowController {
     private var openWork: DispatchWorkItem?
     private var bag = Set<AnyCancellable>()
     private var lastPoint = NSPoint.zero
+    /// The open size the window was last sized for.
+    private var laidOutSize = CGSize.zero
     private var wasPressed = false
     /// Whether the current mouse press began inside the open panel (a click or
     /// scroll there, not a drag coming in from outside).
@@ -72,6 +74,14 @@ final class NotchWindowController {
             .sink { [weak self] expanded in self?.panel?.ignoresMouseEvents = !expanded }
             .store(in: &bag)
         rebuild()
+        // Panel size changed in Settings, or a tab came or went: resize the window to fit.
+        vm.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self, self.vm.expandedSize != self.laidOutSize else { return }
+                self.rebuild()
+            }
+            .store(in: &bag)
         if !SelfTest.isActive { installMonitors() }
         SelfTest.hover = { [weak self] p, pressed in self?.handleMouse(at: p, pressed: pressed) }
         SelfTest.screenTop = { [weak self] in
@@ -87,6 +97,7 @@ final class NotchWindowController {
         vm.apply(geo)
         centerX = geo.centerX
 
+        laidOutSize = vm.expandedSize
         let canvas = CGSize(width: vm.expandedSize.width + 60, height: vm.expandedSize.height + 40)
         let frame = NSRect(x: centerX - canvas.width / 2, y: s.frame.maxY - canvas.height,
                            width: canvas.width, height: canvas.height)

@@ -5,10 +5,7 @@ struct ExpandedView: View {
     @ObservedObject var updates = UpdateChecker.shared
 
     /// Width of each side of the header, left and right of the camera.
-    private var wingWidth: CGFloat {
-        let inner = vm.expandedSize.width - 2 * vm.topRadius - 2 * NotchViewModel.margin
-        return max(0, (inner - vm.notchSize.width) / 2 - 8)
-    }
+    private var wingWidth: CGFloat { vm.headerWingWidth }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -19,9 +16,12 @@ struct ExpandedView: View {
                 } else if let c = vm.convert {
                     ConvertView(session: c) { withAnimation(.easeInOut(duration: 0.18)) { vm.convert = nil } }
                 } else {
-                    switch vm.settings.isVisible(vm.tab) ? vm.tab : .home {
+                    switch vm.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
                     case .calendar: CalendarView(cal: vm.calendar)
+                    case .system: SystemView(system: vm.system, size: vm.panelSize)
+                    case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
+                    case .drives: DrivesView(drives: vm.drives)
                     case .clipboard: ClipboardView(clipboard: vm.clipboard)
                     case .shelf: ShelfView(shelf: vm.shelf, targeted: false)
                     case .ai: AIUsageView(ai: vm.ai)
@@ -29,6 +29,8 @@ struct ExpandedView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Something taller than the page (a small panel size) is cut off, never pushed over the tabs.
+            .clipped()
         }
         .padding(.horizontal, NotchViewModel.margin)
         .padding(.bottom, NotchViewModel.margin)
@@ -262,19 +264,20 @@ struct TabStrip: View {
     @Namespace private var ns
 
     var body: some View {
-        let visible = NotchTab.allCases.filter { vm.settings.isVisible($0) }
+        let visible = vm.visibleTabs
+        let titles = vm.showsTabTitles
         HStack(spacing: 0) {
             ForEach(visible) { t in
                 let selected = vm.tab == t
                 Button { select(t) } label: {
                     HStack(spacing: 5) {
                         Sym(name: t.symbol, size: 10.5, color: selected ? .black : .white.opacity(0.6))
-                        if selected {
+                        if selected && titles {
                             Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundColor(.black)
                                 .lineLimit(1).fixedSize()
                         }
                     }
-                    .padding(.horizontal, selected ? 8 : 0)
+                    .padding(.horizontal, selected && titles ? 8 : 0)
                     .frame(minWidth: 23)
                     .frame(height: 21)
                     .background {

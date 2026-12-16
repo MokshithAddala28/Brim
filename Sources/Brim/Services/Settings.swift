@@ -24,6 +24,19 @@ final class Settings: ObservableObject {
         var seconds: Double { self == .instant ? 0 : (self == .short ? 0.15 : 0.4) }
     }
 
+    /// How big the panel is when the notch opens.
+    enum PanelSize: String, CaseIterable, Identifiable {
+        case small = "Compact", medium = "Standard", large = "Large"
+        var id: String { rawValue }
+        var detail: String {
+            switch self {
+            case .small: return "Just music and a timer"
+            case .medium: return "Music, timer and camera"
+            case .large: return "Adds system and sound"
+            }
+        }
+    }
+
     enum StartTab: String, CaseIterable, Identifiable {
         case home = "Home", last = "Last used"
         var id: String { rawValue }
@@ -40,6 +53,7 @@ final class Settings: ObservableObject {
     // Opening and closing
     @Published var openDelay: OpenDelay { didSet { save(openDelay.rawValue, "openDelay") } }
     @Published var startTab: StartTab { didSet { save(startTab.rawValue, "startTab") } }
+    @Published var panelSize: PanelSize { didSet { save(panelSize.rawValue, "panelSize") } }
 
     // Live activities in the closed notch
     @Published var activityMusic: Bool { didSet { save(activityMusic, "activityMusic") } }
@@ -52,6 +66,13 @@ final class Settings: ObservableObject {
     @Published var showShelf: Bool { didSet { save(showShelf, "showShelf") } }
     @Published var showAI: Bool { didSet { save(showAI, "showAI") } }
     @Published var showCamera: Bool { didSet { save(showCamera, "showCamera") } }
+    @Published var showSystem: Bool { didSet { save(showSystem, "showSystem") } }
+    @Published var showSound: Bool { didSet { save(showSound, "showSound") } }
+    @Published var showDrives: Bool { didSet { save(showDrives, "showDrives") } }
+
+    // Sound
+    /// Per-app volume (needs macOS 14.4 and the System Audio Recording permission). Off until turned on.
+    @Published var appVolumes: Bool { didSet { save(appVolumes, "appVolumes") } }
 
     // Pomodoro
     @Published var focusMinutes: Int { didSet { save(focusMinutes, "focusMinutes") } }
@@ -81,6 +102,7 @@ final class Settings: ObservableObject {
         hapticOnScroll = b("hapticOnScroll", true)
         openDelay = OpenDelay(rawValue: s("openDelay") ?? "") ?? .instant
         startTab = StartTab(rawValue: s("startTab") ?? "") ?? .last
+        panelSize = PanelSize(rawValue: s("panelSize") ?? "") ?? .medium
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
@@ -89,6 +111,10 @@ final class Settings: ObservableObject {
         showShelf = b("showShelf", true)
         showAI = b("showAI", true)
         showCamera = b("showCamera", true)
+        showSystem = b("showSystem", true)
+        showSound = b("showSound", true)
+        showDrives = b("showDrives", true)
+        appVolumes = b("appVolumes", false)
         focusMinutes = i("focusMinutes", 25)
         shortBreakMinutes = i("shortBreakMinutes", 5)
         longBreakMinutes = i("longBreakMinutes", 15)
@@ -104,6 +130,7 @@ final class Settings: ObservableObject {
         objectWillChange.send()
     }
 
+    /// Whether the user wants this tab (Drives also needs a drive plugged in: see the view model).
     func isVisible(_ tab: NotchTab) -> Bool {
         switch tab {
         case .home: return true
@@ -111,6 +138,9 @@ final class Settings: ObservableObject {
         case .clipboard: return showClipboard
         case .shelf: return showShelf
         case .ai: return showAI
+        case .system: return showSystem
+        case .sound: return showSound
+        case .drives: return showDrives
         }
     }
 
@@ -125,9 +155,10 @@ final class Settings: ObservableObject {
 
     func resetToDefaults() {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
-        openDelay = .instant; startTab = .last
+        openDelay = .instant; startTab = .last; panelSize = .medium
         activityMusic = true; activityPomodoro = true; activityCharging = true
         showCalendar = true; showClipboard = true; showShelf = true; showAI = true; showCamera = true
+        showSystem = true; showSound = true; showDrives = true; appVolumes = false
         focusMinutes = 25; shortBreakMinutes = 5; longBreakMinutes = 15; sessionsBeforeLongBreak = 4
         autoStartNext = false; pomodoroSound = true; clipboardLimit = 40
         autoCheckUpdates = true

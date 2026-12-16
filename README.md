@@ -17,6 +17,10 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.
 - **Face unlock (beta):** off until you set it up in Settings. At the lock screen, Brim recognises you and types your password for you. It asks for a blink only when it isn't sure you're really there. Everything stays on your Mac: no pictures are saved, and the password is kept in your keychain. It's less secure than Touch ID, because a good photo or video of you might get through. Needs macOS 14. Turn it off before deleting Brim, so the password is removed too.
 - **Tabs**: click an icon, or press and slide across the strip to flick through the pages.
+- **Three sizes**: Compact (music and a timer), Standard, or Large (adds CPU, GPU and sound controls to Home and gives every tab more room). Turning tabs off makes the notch narrower.
+- **System**: CPU, GPU and memory gauges with a graph of the last minute. Reads take about 0.04 ms, every 2 seconds in the background and every second while you look.
+- **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
+- **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.
 - **Clipboard history** (text, files and images, in memory only; skips password-manager items).
 - **File shelf**: drag files up to the notch, drag them out later, AirDrop them.
 - **AI usage**: Claude Code token usage for the last 5 hours and today, from local logs.
@@ -31,7 +35,7 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
   - Video to MP4 or MOV, or just its sound as M4A
   - Audio to M4A, WAV or AIFF
 - **Haptic** on the trackpad when the pointer reaches the notch and it opens (strength in Settings).
-- **Settings** (gear in the notch, or the menu-bar icon, ⌘,): haptic strength, open delay, start tab, which live activities, tabs and cards to show, Pomodoro lengths, clipboard size, launch at login.
+- **Settings** (gear in the notch, or the menu-bar icon, ⌘,): a System Settings-style window with pages for General, Notch (size, opening, live activities), Tabs, Sound, Haptics, Pomodoro, Clipboard, Face Unlock and Updates.
 - Menu-bar icon: clear clipboard/shelf, Settings, Launch at Login, Quit.
 
 ## Self-test

@@ -175,6 +175,13 @@ enum SelfTest {
                 case "sound": st.pomodoroSound = v == "on"
                 case "pomohaptic": st.hapticOnPomodoro = v == "on"
                 case "scrollhaptic": st.hapticOnScroll = v == "on"
+                case "size": st.panelSize = ["small": .small, "medium": .medium, "large": .large][v] ?? .medium
+                case "systemtab": st.showSystem = v == "on"
+                case "soundtab": st.showSound = v == "on"
+                case "drivestab": st.showDrives = v == "on"
+                case "clipboardtab": st.showClipboard = v == "on"
+                case "shelftab": st.showShelf = v == "on"
+                case "appvolumes": st.appVolumes = v == "on"
                 case "reset": st.resetToDefaults()
                 default: log += "unknown setting \(parts[1])\n"
                 }
@@ -243,22 +250,39 @@ enum SelfTest {
                 delay = 0.5
             case "events":
                 log += "events on \(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())): \(vm.calendar.eventsForSelectedDay.map { "\($0.title)@\($0.isAllDay ? "allday" : $0.start.formatted(.dateTime.hour().minute()))-\($0.end.formatted(.dateTime.hour().minute()))" }) adding=\(vm.calendar.isAddingEvent) start=\(vm.calendar.eventStart.formatted(.dateTime.hour().minute())) len=\(vm.calendar.eventLength.rawValue)\n"
-            case "tabs": log += "visible tabs: \(NotchTab.allCases.filter { vm.settings.isVisible($0) }.map(\.rawValue))\n"
+            case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+            case "size":
+                log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+            case "system":
+                vm.system.sample()
+                log += "system: cpu=\(String(format: "%.2f", vm.system.cpu)) gpu=\(vm.system.gpu.map { String(format: "%.2f", $0) } ?? "nil") mem=\(SystemMonitor.bytes(vm.system.memoryUsed))/\(SystemMonitor.bytes(vm.system.memoryTotal)) history=\(vm.system.cpuHistory.count) active=\(vm.system.isActive)\n"
+            case "audio":
+                let a = vm.audio
+                log += "audio: out=\(a.output.current?.name ?? "nil") vol=\(a.output.volume.map { String(format: "%.2f", $0) } ?? "nil") muted=\(a.output.muted) outs=\(a.output.devices.map(\.name)) in=\(a.input.current?.name ?? "nil") invol=\(a.input.volume.map { String(format: "%.2f", $0) } ?? "nil") canMuteIn=\(a.input.canMute) apps=\(vm.appVolumes.apps.map(\.name)) access=\(vm.appVolumes.access) appsVisible=\(vm.appVolumes.isVisible)\n"
+            case "drives":
+                log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+            case "eject":
+                if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
+                delay = 3
             case "settingswindow":
                 // Render the Settings window off-screen so it never takes focus.
-                let host = NSHostingView(rootView: SettingsView())
-                let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 480, height: 1180), styleMask: [.borderless], backing: .buffered, defer: false)
+                let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
+                let host = NSHostingView(rootView: SettingsView(startPage: page))
+                let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: 560), styleMask: [.borderless], backing: .buffered, defer: false)
                 w.contentView = host
                 w.orderBack(nil)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                         host.cacheDisplay(in: host.bounds, to: rep)
-                        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("settings.png"))
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("settings-\(page.rawValue).png"))
                     }
                     w.orderOut(nil)
                 }
                 delay = 1.2
             case "face": log += SelfTestFace.run(parts, out: out)
+            case "mixer":
+                SelfTestMixer.run(parts) { log += $0; writeLog() }
+                delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
             case "quit": write(); exit(0)
             default: log += "unknown: \(lines[n])\n"
             }

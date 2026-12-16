@@ -20,8 +20,18 @@ private struct AccessCard: View {
     @ObservedObject var cal: CalendarStore
     var body: some View {
         Card {
-            VStack(spacing: 8) {
-                Sym(name: "calendar.badge.checkmark", size: 26, weight: .regular, color: .white.opacity(0.5))
+            // The Compact panel has no room for the icon.
+            ViewThatFits(in: .vertical) {
+                content(icon: true)
+                content(icon: false)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func content(icon: Bool) -> some View {
+            VStack(spacing: icon ? 8 : 5) {
+                if icon { Sym(name: "calendar.badge.checkmark", size: 26, weight: .regular, color: .white.opacity(0.5)) }
                 Text("See your calendar and reminders here").font(.system(size: 13, weight: .semibold))
                 Text(cal.needsRequest
                      ? "Brim reads your events and reminders on this Mac. Nothing is uploaded."
@@ -30,10 +40,8 @@ private struct AccessCard: View {
                 Button(cal.needsRequest ? "Allow Access" : "Open Privacy Settings") {
                     cal.needsRequest ? cal.requestAccess() : cal.openPrivacySettings()
                 }
-                .buttonStyle(FilledPillStyle(color: .blue))
+                .buttonStyle(FilledPillStyle(color: .blue, small: !icon))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
     }
 }
 

@@ -3,24 +3,30 @@ import Combine
 import SwiftUI
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, calendar, clipboard, shelf, ai
+    case home, calendar, system, sound, clipboard, shelf, ai, drives
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .home: return "house.fill"
         case .calendar: return "calendar"
+        case .system: return "cpu"
+        case .sound: return "speaker.wave.2.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .shelf: return "tray.full.fill"
         case .ai: return "sparkles"
+        case .drives: return "externaldrive.fill"
         }
     }
     var title: String {
         switch self {
         case .home: return "Home"
         case .calendar: return "Calendar"
+        case .system: return "System"
+        case .sound: return "Sound"
         case .clipboard: return "Clipboard"
         case .shelf: return "Shelf"
         case .ai: return "AI usage"
+        case .drives: return "Drives"
         }
     }
 }
@@ -82,12 +88,17 @@ final class NotchViewModel: ObservableObject {
     let battery = BatteryMonitor()
     let ai = AIUsage()
     let calendar = CalendarStore()
+    let system = SystemMonitor()
+    let audio = AudioDevices()
+    let appVolumes = AppVolumes.shared
+    let drives = Drives()
 
     private var bag = Set<AnyCancellable>()
 
     init() {
         let publishers: [ObservableObjectPublisher] = [
-            nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange
+            nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
+            drives.objectWillChange
         ]
         for p in publishers {
             p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
@@ -98,7 +109,30 @@ final class NotchViewModel: ObservableObject {
             .sink { [weak self] in
                 guard let self else { return }
                 self.pomodoro.settingsChanged()
-                if !self.settings.isVisible(self.tab) { self.tab = .home }
+                self.system.keepsHistory = self.settings.showSystem
+                if !self.isVisible(self.tab) { self.tab = .home }
+            }
+            .store(in: &bag)
+        // The last drive was ejected while the Drives tab was open: go home.
+        drives.$drives
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, !self.isVisible(self.tab) else { return }
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { self.tab = .home }
+            }
+            .store(in: &bag)
+        // Per-app volume switched off: every app back to full volume.
+        settings.$appVolumes
+            .dropFirst()
+            .sink { [weak self] on in if !on { self?.appVolumes.resetAll() } }
+            .store(in: &bag)
+        // Gauges and the app list only update while they're on screen.
+        Publishers.CombineLatest3($isExpanded, $tab, settings.$panelSize)
+            .sink { [weak self] expanded, tab, size in
+                guard let self else { return }
+                self.system.isActive = expanded && (tab == .system || (tab == .home && size == .large))
+                self.system.keepsHistory = self.settings.showSystem
+                self.appVolumes.isVisible = expanded && tab == .sound
             }
             .store(in: &bag)
         // The camera may only run while the notch is open on Home.
@@ -113,6 +147,13 @@ final class NotchViewModel: ObservableObject {
     }
 
     // MARK: State
+
+    /// Tabs shown in the strip. Drives only appears while there's something to eject.
+    func isVisible(_ t: NotchTab) -> Bool {
+        settings.isVisible(t) && (t != .drives || !drives.drives.isEmpty)
+    }
+
+    var visibleTabs: [NotchTab] { NotchTab.allCases.filter(isVisible) }
 
     var activity: LiveActivity? {
         if settings.activityPomodoro {
@@ -134,6 +175,8 @@ final class NotchViewModel: ObservableObject {
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
         if tab == .calendar { calendar.reload() }
+        if tab == .sound { audio.reload(); appVolumes.recheckAccess() }
+        if tab == .drives { drives.reload() }
         camera.refreshAccess()
     }
 
@@ -174,8 +217,20 @@ final class NotchViewModel: ObservableObject {
 
     /// The strip beside the camera: tabs on the left, status on the right.
     var headerHeight: CGFloat { max(notchSize.height, 28) }
+    var panelSize: Settings.PanelSize { settings.panelSize }
+
     /// Height of the tab's content under the header.
-    static let contentHeight: CGFloat = 118
+    var contentHeight: CGFloat {
+        switch panelSize {
+        case .small: return 84
+        case .medium: return 118
+        case .large: return 230
+        }
+    }
+
+    /// Room for one tab icon in the strip, and the extra the selected tab needs for its name.
+    static let tabSlot: CGFloat = 23
+    static let tabTitleExtra: CGFloat = 62
     /// Even margin between the content and the panel's edges; inner corner radii are
     /// the outer radius minus this, so rounded shapes sit concentric to the panel.
     static let margin: CGFloat = 12
@@ -183,8 +238,27 @@ final class NotchViewModel: ObservableObject {
     static var innerRadius: CGFloat { outerRadius - margin }
 
     var expandedSize: CGSize {
-        CGSize(width: max(600, notchSize.width + 430),
-               height: headerHeight + 4 + Self.contentHeight + Self.margin)
+        let base: CGFloat
+        switch panelSize {
+        case .small: base = max(480, notchSize.width + 300)
+        case .medium: base = max(600, notchSize.width + 430)
+        case .large: base = max(760, notchSize.width + 570)
+        }
+        // Never too narrow for the tab icons beside the camera.
+        let tabs = CGFloat(visibleTabs.count) * Self.tabSlot
+        let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * topRadius + 2 * Self.margin
+        return CGSize(width: max(base, needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
+    }
+
+    /// Width of each side of the header, left and right of the camera.
+    var headerWingWidth: CGFloat {
+        let inner = expandedSize.width - 2 * topRadius - 2 * Self.margin
+        return max(0, (inner - notchSize.width) / 2 - 8)
+    }
+
+    /// The selected tab shows its name only when the strip has room for it.
+    var showsTabTitles: Bool {
+        headerWingWidth >= CGFloat(visibleTabs.count) * Self.tabSlot + Self.tabTitleExtra
     }
 
     // MARK: Two-finger swipe on the calendar's week strip
