@@ -151,7 +151,7 @@ struct AIUsageView: View {
             // Top right, beside "Today": the bottom is where the numbers run when the page is short.
             .overlay(alignment: .topTrailing) {
                 if let last = ai.lastUpdated {
-                    Text("Claude Code · updated \(last.formatted(date: .omitted, time: .shortened))")
+                    Text("Updated \(last.formatted(date: .omitted, time: .shortened))")
                         .font(.system(size: 9.5)).foregroundColor(.white.opacity(0.4)).padding(.top, 5)
                 }
             }

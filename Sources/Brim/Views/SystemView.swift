@@ -13,7 +13,7 @@ struct SystemView: View {
 
     private var gauge: CGFloat {
         switch size {
-        case .small: return 44
+        case .small: return 54
         case .medium: return 60
         case .large: return 92
         }

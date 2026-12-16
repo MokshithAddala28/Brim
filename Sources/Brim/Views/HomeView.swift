@@ -12,9 +12,9 @@ struct HomeView: View {
                 NowPlayingCard(np: vm.nowPlaying, compact: true, mini: true)
                 Hairline()
                 if settings.compactCard == .camera {
-                    CameraCard(camera: vm.camera, mini: true).frame(width: 100)
+                    CameraCard(camera: vm.camera, mini: true).frame(width: 112)
                 } else {
-                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 92)
+                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 98)
                 }
             }
         case .medium:
@@ -69,7 +69,7 @@ struct MiniTimerCard: View {
                 Text(TimeFormat.clock(pomo.remaining))
                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 60, height: 60)
             IconButton(symbol: pomo.isRunning ? "pause.fill" : "play.fill", size: 13) { pomo.toggle() }
                 .accessibilityLabel(pomo.isRunning ? "Pause timer" : (pomo.isActive ? "Resume timer" : "Start timer"))
         }
@@ -88,7 +88,7 @@ struct NowPlayingCard: View {
         Card {
             if np.hasTrack && mini {
                 HStack(spacing: 9) {
-                    ArtworkView(image: np.artwork, size: 56, radius: NotchViewModel.innerRadius)
+                    ArtworkView(image: np.artwork, size: 64, radius: NotchViewModel.innerRadius)
                         .shadow(color: .black.opacity(0.4), radius: 5, y: 2)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(1)

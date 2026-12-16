@@ -66,7 +66,7 @@ private struct AgendaCard: View {
         Card {
             VStack(alignment: .leading, spacing: weekOnly ? 6 : 4) {
                 HStack(spacing: 2) {
-                    Text(cal.selectedDay, format: .dateTime.month(.wide).year())
+                    Text(cal.selectedDay, format: weekOnly ? .dateTime.month(.abbreviated).year() : .dateTime.month(.wide).year())
                         .font(.system(size: 12, weight: .semibold))
                     Spacer()
                     smallIcon("plus") { cal.isAddingEvent ? cal.cancelAddEvent() : cal.beginAddEvent() }

@@ -18,12 +18,12 @@ struct SoundView: View {
                 if let dir = picker.direction {
                     DeviceList(audio: audio, direction: dir) { withAnimation(.easeInOut(duration: 0.18)) { picker.direction = nil } }
                 } else {
-                    DeviceControls(audio: audio, spacing: 8, inline: settings.panelSize == .small) { dir in
+                    DeviceControls(audio: audio, spacing: settings.panelSize == .small ? 4 : 8) { dir in
                         withAnimation(.easeInOut(duration: 0.18)) { picker.direction = dir }
                     }
                 }
             }
-            .frame(width: settings.panelSize == .small ? 300 : 226)
+            .frame(width: 226)
             .transition(.opacity)
             Hairline()
             AppMixer(apps: apps, settings: settings)
