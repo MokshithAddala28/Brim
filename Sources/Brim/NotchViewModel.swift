@@ -233,7 +233,7 @@ final class NotchViewModel: ObservableObject {
     /// Height of the tab's content under the header.
     var contentHeight: CGFloat {
         switch panelSize {
-        case .small: return tab == .home ? 56 : 100 // Home is one row; the other tabs need their room
+        case .small: return 76 // same for every tab, so switching tabs never changes the island's shape
         case .medium: return 118
         case .large: return 230
         }
@@ -266,7 +266,7 @@ final class NotchViewModel: ObservableObject {
     var expandedSize: CGSize {
         let base: CGFloat
         switch panelSize {
-        case .small: base = max(380, notchSize.width + 190)
+        case .small: base = max(520, notchSize.width + 330) // 520 x 124: picked from side-by-side renders
         case .medium: base = max(600, notchSize.width + 430)
         case .large: base = max(760, notchSize.width + 570)
         }

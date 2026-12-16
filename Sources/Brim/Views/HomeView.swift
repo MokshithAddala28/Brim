@@ -12,9 +12,9 @@ struct HomeView: View {
                 NowPlayingCard(np: vm.nowPlaying, compact: true, mini: true)
                 Hairline()
                 if settings.compactCard == .camera {
-                    CameraCard(camera: vm.camera, mini: true).frame(width: 72)
+                    CameraCard(camera: vm.camera, mini: true).frame(width: 100)
                 } else {
-                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 84)
+                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 92)
                 }
             }
         case .medium:
@@ -67,9 +67,9 @@ struct MiniTimerCard: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.5), value: pomo.remaining)
                 Text(TimeFormat.clock(pomo.remaining))
-                    .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
             }
-            .frame(width: 46, height: 46)
+            .frame(width: 54, height: 54)
             IconButton(symbol: pomo.isRunning ? "pause.fill" : "play.fill", size: 13) { pomo.toggle() }
                 .accessibilityLabel(pomo.isRunning ? "Pause timer" : (pomo.isActive ? "Resume timer" : "Start timer"))
         }
@@ -88,10 +88,11 @@ struct NowPlayingCard: View {
         Card {
             if np.hasTrack && mini {
                 HStack(spacing: 9) {
-                    ArtworkView(image: np.artwork, size: 46, radius: NotchViewModel.innerRadius)
+                    ArtworkView(image: np.artwork, size: 56, radius: NotchViewModel.innerRadius)
+                        .shadow(color: .black.opacity(0.4), radius: 5, y: 2)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(np.title).font(.system(size: 12, weight: .bold)).lineLimit(1)
-                        Text(np.artist).font(.system(size: 10.5, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
+                        Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                        Text(np.artist).font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
                         progress
                     }
                     HStack(spacing: 2) {

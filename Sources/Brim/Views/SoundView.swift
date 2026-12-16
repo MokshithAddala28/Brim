@@ -18,12 +18,12 @@ struct SoundView: View {
                 if let dir = picker.direction {
                     DeviceList(audio: audio, direction: dir) { withAnimation(.easeInOut(duration: 0.18)) { picker.direction = nil } }
                 } else {
-                    DeviceControls(audio: audio, spacing: settings.panelSize == .small ? 2 : 8) { dir in
+                    DeviceControls(audio: audio, spacing: 8, inline: settings.panelSize == .small) { dir in
                         withAnimation(.easeInOut(duration: 0.18)) { picker.direction = dir }
                     }
                 }
             }
-            .frame(width: 226)
+            .frame(width: settings.panelSize == .small ? 300 : 226)
             .transition(.opacity)
             Hairline()
             AppMixer(apps: apps, settings: settings)
@@ -36,6 +36,8 @@ struct DeviceControls: View {
     @ObservedObject var audio: AudioDevices
     var spacing: CGFloat = 8
     var showInput = true
+    /// Compact: the device name sits at the end of the slider's row, one row per device.
+    var inline = false
     var choose: (AudioDevices.Direction) -> Void
 
     var body: some View {
@@ -51,6 +53,22 @@ struct DeviceControls: View {
         let silenced = audio.isSilenced(dir)
         return VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 6) {
+                muteButton(dir, side: side, silenced: silenced)
+                LevelSlider(value: Double(silenced ? 0 : side.volume ?? 1), enabled: side.volume != nil) {
+                    audio.setVolume(Float($0), dir)
+                }
+                .accessibilityLabel(dir == .output ? "Output volume" : "Input volume")
+                Text(side.volume.map { silenced ? "Off" : "\(Int(($0 * 100).rounded()))%" } ?? "")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundColor(.white.opacity(0.5))
+                    .lineLimit(1).frame(width: 34, alignment: .trailing)
+                if inline { deviceButton(dir, side: side).frame(maxWidth: 150, alignment: .leading).layoutPriority(1) }
+            }
+            if !inline { deviceButton(dir, side: side).padding(.leading, 22) }
+        }
+    }
+
+    private func muteButton(_ dir: AudioDevices.Direction, side: AudioDevices.Side, silenced: Bool) -> some View {
                 Button { audio.toggleMute(dir) } label: {
                     Sym(name: symbol(dir, silenced: silenced, volume: side.volume), size: 11,
                         color: silenced ? .white.opacity(0.4) : .white)
@@ -61,18 +79,12 @@ struct DeviceControls: View {
                 .disabled(!side.canMute)
                 .help(dir == .output ? (silenced ? "Unmute" : "Mute") : (silenced ? "Turn the microphone back on" : "Mute the microphone"))
                 .accessibilityLabel(dir == .output ? "Mute output" : "Mute microphone")
-                LevelSlider(value: Double(silenced ? 0 : side.volume ?? 1), enabled: side.volume != nil) {
-                    audio.setVolume(Float($0), dir)
-                }
-                .accessibilityLabel(dir == .output ? "Output volume" : "Input volume")
-                Text(side.volume.map { silenced ? "Off" : "\(Int(($0 * 100).rounded()))%" } ?? "")
-                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    .foregroundColor(.white.opacity(0.5))
-                    .lineLimit(1).frame(width: 34, alignment: .trailing)
-            }
+    }
+
+    private func deviceButton(_ dir: AudioDevices.Direction, side: AudioDevices.Side) -> some View {
             Button { choose(dir) } label: {
                 HStack(spacing: 5) {
-                    Sym(name: side.current?.symbol ?? "speaker.slash", size: 9.5, weight: .medium, color: .white.opacity(0.55))
+                    if !inline { Sym(name: side.current?.symbol ?? "speaker.slash", size: 9.5, weight: .medium, color: .white.opacity(0.55)) }
                     Text(side.current?.name ?? (dir == .output ? "No output" : "No microphone"))
                         .font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.7))
                         .lineLimit(1).truncationMode(.tail)
@@ -83,9 +95,7 @@ struct DeviceControls: View {
             }
             .buttonStyle(HoverCapsuleStyle(enabled: side.devices.count > 1))
             .disabled(side.devices.count < 2)
-            .padding(.leading, 22)
-            .help(side.devices.count > 1 ? "Choose another \(dir == .output ? "output" : "microphone")" : "")
-        }
+            .help(side.current?.name ?? "")
     }
 
     private func symbol(_ dir: AudioDevices.Direction, silenced: Bool, volume: Float?) -> String {
@@ -232,11 +242,22 @@ struct AppMixer: View {
     }
 
     private func message(_ text: String, button: String?, action: @escaping () -> Void) -> some View {
+        // Drops the icon, then the explanation, when the page is short (Compact).
+        ViewThatFits(in: .vertical) {
+            messageBody(text, button: button, icon: true, action: action)
+            messageBody(text, button: button, icon: false, action: action)
+            messageBody(nil, button: button, icon: false, action: action).help(text)
+        }
+    }
+
+    private func messageBody(_ text: String?, button: String?, icon: Bool, action: @escaping () -> Void) -> some View {
         VStack(spacing: 7) {
-            Sym(name: "slider.horizontal.3", size: 16, weight: .regular, color: .white.opacity(0.45))
+            if icon { Sym(name: "slider.horizontal.3", size: 16, weight: .regular, color: .white.opacity(0.45)) }
             Text("Volume for each app").font(.system(size: 12, weight: .semibold))
-            Text(text).font(.system(size: 10.5)).foregroundColor(.white.opacity(0.5))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let text {
+                Text(text).font(.system(size: 10.5)).foregroundColor(.white.opacity(0.5))
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
             if let button {
                 Button(button, action: action).buttonStyle(FilledPillStyle(color: .blue, small: true))
             }
