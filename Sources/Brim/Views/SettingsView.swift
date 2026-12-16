@@ -158,7 +158,13 @@ struct SettingsDetail: View {
                 }
             }
             .padding(.vertical, 4)
-            note("How big the notch gets when you move the pointer to it. Compact keeps it to music and a timer; Large adds CPU, GPU and sound controls to Home and gives every tab more room.")
+            note("How big the notch gets when you move the pointer to it. Compact is one short row of music and a timer or mirror; Large adds CPU, GPU and sound controls to Home and gives every tab more room.")
+            if settings.panelSize == .small {
+                Picker("Next to music in Compact", selection: $settings.compactCard) {
+                    ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
         } header: { Text("Size when open") }
 
         Section {
@@ -193,7 +199,9 @@ struct SettingsDetail: View {
         }
         Section {
             Toggle("Camera mirror", isOn: $settings.showCamera)
-        } header: { Text("Home") }
+        } header: { Text("Home") } footer: {
+            note("For Standard and Large. Compact has its own choice under Notch.")
+        }
     }
 
     private func tabToggle(_ tab: NotchTab, _ on: Binding<Bool>, detail: String? = nil) -> some View {

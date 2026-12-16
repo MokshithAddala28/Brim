@@ -98,7 +98,7 @@ final class NotchViewModel: ObservableObject {
     init() {
         let publishers: [ObservableObjectPublisher] = [
             nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
-            drives.objectWillChange
+            drives.objectWillChange, UpdateChecker.shared.objectWillChange
         ]
         for p in publishers {
             p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
@@ -109,6 +109,7 @@ final class NotchViewModel: ObservableObject {
             .sink { [weak self] in
                 guard let self else { return }
                 self.pomodoro.settingsChanged()
+                self.updateCamera()
                 self.system.keepsHistory = self.settings.showSystem
                 if !self.isVisible(self.tab) { self.tab = .home }
             }
@@ -135,9 +136,10 @@ final class NotchViewModel: ObservableObject {
                 self.appVolumes.isVisible = expanded && tab == .sound
             }
             .store(in: &bag)
-        // The camera may only run while the notch is open on Home.
+        // The camera may only run while its card is on screen.
         Publishers.CombineLatest($isExpanded, $tab)
-            .sink { [weak self] expanded, tab in self?.camera.isVisible = expanded && tab == .home }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _ in self?.updateCamera() }
             .store(in: &bag)
     }
 
@@ -147,6 +149,15 @@ final class NotchViewModel: ObservableObject {
     }
 
     // MARK: State
+
+    /// Whether Home shows the camera at the current size.
+    var cameraOnHome: Bool {
+        panelSize == .small ? settings.compactCard == .camera : settings.showCamera
+    }
+
+    private func updateCamera() {
+        camera.isVisible = isExpanded && tab == .home && cameraOnHome
+    }
 
     /// Tabs shown in the strip. Drives only appears while there's something to eject.
     func isVisible(_ t: NotchTab) -> Bool {
@@ -222,7 +233,7 @@ final class NotchViewModel: ObservableObject {
     /// Height of the tab's content under the header.
     var contentHeight: CGFloat {
         switch panelSize {
-        case .small: return 84
+        case .small: return tab == .home ? 56 : 100 // Home is one row; the other tabs need their room
         case .medium: return 118
         case .large: return 230
         }
@@ -237,15 +248,33 @@ final class NotchViewModel: ObservableObject {
     static let outerRadius: CGFloat = 20
     static var innerRadius: CGFloat { outerRadius - margin }
 
+    /// Compact puts tab icons on both sides of the camera, the gear after them, and leaves
+    /// out the clock and battery (the menu bar shows those), so the island stays narrow.
+    var headerTabs: (left: [NotchTab], right: [NotchTab]) {
+        let t = visibleTabs
+        guard panelSize == .small else { return (t, []) }
+        let k = (t.count + 1) / 2
+        return (Array(t.prefix(k)), Array(t.dropFirst(k)))
+    }
+
+    /// Compact only: an update is waiting, so the right side shows its button too.
+    var compactUpdateShown: Bool {
+        let u = UpdateChecker.shared
+        return panelSize == .small && (u.availableVersion != nil || u.state == .downloading || u.state == .installing)
+    }
+
     var expandedSize: CGSize {
         let base: CGFloat
         switch panelSize {
-        case .small: base = max(480, notchSize.width + 300)
+        case .small: base = max(380, notchSize.width + 190)
         case .medium: base = max(600, notchSize.width + 430)
         case .large: base = max(760, notchSize.width + 570)
         }
         // Never too narrow for the tab icons beside the camera.
-        let tabs = CGFloat(visibleTabs.count) * Self.tabSlot
+        let h = headerTabs
+        let tabs = panelSize == .small
+            ? CGFloat(max(h.left.count, h.right.count + 1 + (compactUpdateShown ? 1 : 0))) * Self.tabSlot
+            : CGFloat(visibleTabs.count) * Self.tabSlot
         let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * topRadius + 2 * Self.margin
         return CGSize(width: max(base, needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
     }
@@ -258,7 +287,7 @@ final class NotchViewModel: ObservableObject {
 
     /// The selected tab shows its name only when the strip has room for it.
     var showsTabTitles: Bool {
-        headerWingWidth >= CGFloat(visibleTabs.count) * Self.tabSlot + Self.tabTitleExtra
+        panelSize != .small && headerWingWidth >= CGFloat(visibleTabs.count) * Self.tabSlot + Self.tabTitleExtra
     }
 
     // MARK: Two-finger swipe on the calendar's week strip

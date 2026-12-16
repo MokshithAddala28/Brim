@@ -165,6 +165,7 @@ enum SelfTest {
                 case "opendelay": st.openDelay = Settings.OpenDelay(rawValue: v.capitalized) ?? .instant
                 case "starttab": st.startTab = v == "home" ? .home : .last
                 case "camera": st.showCamera = v == "on"
+                case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"
                 case "music": st.activityMusic = v == "on"

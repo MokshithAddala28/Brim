@@ -68,7 +68,7 @@ struct DeviceControls: View {
                 Text(side.volume.map { silenced ? "Off" : "\(Int(($0 * 100).rounded()))%" } ?? "")
                     .font(.system(size: 10, weight: .semibold).monospacedDigit())
                     .foregroundColor(.white.opacity(0.5))
-                    .frame(width: 30, alignment: .trailing)
+                    .lineLimit(1).frame(width: 34, alignment: .trailing)
             }
             Button { choose(dir) } label: {
                 HStack(spacing: 5) {
@@ -225,7 +225,7 @@ struct AppMixer: View {
             Text(g == 0 ? "Off" : "\(Int((g * 100).rounded()))%")
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
                 .foregroundColor(.white.opacity(0.5))
-                .frame(width: 30, alignment: .trailing)
+                .lineLimit(1).frame(width: 34, alignment: .trailing)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 1)

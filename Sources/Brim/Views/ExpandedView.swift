@@ -28,8 +28,9 @@ struct ExpandedView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Something taller than the page (a small panel size) is cut off, never pushed over the tabs.
+            // minHeight 0: something taller than the page is cut off, never pushed over the tabs.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity)
             .clipped()
         }
         .padding(.horizontal, NotchViewModel.margin)
@@ -62,17 +63,52 @@ struct ExpandedView: View {
                         .foregroundColor(.white.opacity(0.7))
                         .lineLimit(1)
                 } else {
-                    tabs
+                    TabStrip(vm: vm, tabs: vm.headerTabs.left)
                 }
             }
             .frame(width: wingWidth, alignment: .leading)
             Spacer(minLength: 0)
-            status.frame(width: wingWidth, alignment: .trailing)
+            Group {
+                if vm.panelSize == .small {
+                    compactStatus
+                } else {
+                    status
+                }
+            }
+            .frame(width: wingWidth, alignment: .trailing)
         }
         .frame(height: vm.headerHeight)
     }
 
-    private var tabs: some View { TabStrip(vm: vm) }
+    /// Compact: the rest of the tabs, then the update button if one is waiting, then the gear.
+    private var compactStatus: some View {
+        HStack(spacing: 0) {
+            if !vm.isDragging { TabStrip(vm: vm, tabs: vm.headerTabs.right) }
+            Spacer(minLength: 0)
+            if vm.compactUpdateShown {
+                Button { if updates.availableVersion != nil { updates.install() } } label: {
+                    Sym(name: "arrow.down.circle.fill", size: 12, color: .green)
+                        .frame(width: 21, height: 21)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(HoverCapsuleStyle(enabled: true))
+                .help(updates.availableVersion.map { "Install Brim \($0); Brim restarts when it's done" } ?? "Updating Brim")
+                .accessibilityLabel("Install update")
+            }
+            settingsButton
+        }
+    }
+
+    private var settingsButton: some View {
+        Button { vm.openSettings() } label: {
+            Sym(name: "gearshape.fill", size: 11, color: .white.opacity(0.6))
+                .frame(width: 21, height: 21)
+                .contentShape(Circle())
+        }
+        .buttonStyle(HoverCapsuleStyle(enabled: true))
+        .help("Settings")
+        .accessibilityLabel("Settings")
+    }
 
     /// Display-only clock and battery, then the two controls.
     private var status: some View {
@@ -100,14 +136,7 @@ struct ExpandedView: View {
                     .allowsHitTesting(false)
             }
             BatteryBadge(battery: vm.battery).allowsHitTesting(false)
-            Button { vm.openSettings() } label: {
-                Sym(name: "gearshape.fill", size: 11, color: .white.opacity(0.6))
-                    .frame(width: 21, height: 21)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(HoverCapsuleStyle(enabled: true))
-            .help("Settings")
-            .accessibilityLabel("Settings")
+            settingsButton
         }
     }
 }
@@ -260,11 +289,13 @@ struct FadingScroll<Content: View>: View {
 /// and slide across: the capsule follows and the page changes under the pointer.
 struct TabStrip: View {
     @ObservedObject var vm: NotchViewModel
+    /// The tabs in this strip (Compact splits them across both sides of the camera).
+    var tabs: [NotchTab]
     @StateObject private var scrub = TabScrub()
     @Namespace private var ns
 
     var body: some View {
-        let visible = vm.visibleTabs
+        let visible = tabs
         let titles = vm.showsTabTitles
         HStack(spacing: 0) {
             ForEach(visible) { t in

@@ -50,7 +50,10 @@ enum SelfTestMixer {
                                         after(0.5) {
                                             check("100% removes the tap", mixer.gains.isEmpty)
                                             measure([brim]) { r100 in
-                                                check("Brim plays nothing once the app is back at 100%", (r100 ?? 1) < base * 0.01)
+                                                log("mixer: Brim's own output at 100% \(fmt(r100))\n")
+                                                // Once Brim plays nothing, macOS drops its audio process entry, so there may be nothing to measure.
+                                                let gone = r100 == nil && processObject(getpid()) == nil
+                                                check("Brim plays nothing once the app is back at 100%", gone || (r100 ?? 1) < base * 0.01)
                                                 measure([obj]) { back in
                                                     let ratio = (back ?? 0) / base
                                                     check("the app's own sound is untouched again", abs(ratio - 1) < 0.1)

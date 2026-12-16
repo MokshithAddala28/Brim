@@ -7,10 +7,15 @@ struct HomeView: View {
     var body: some View {
         switch settings.panelSize {
         case .small:
-            HStack(spacing: 12) {
+            // One short row: the whole island stays small.
+            HStack(spacing: 10) {
                 NowPlayingCard(np: vm.nowPlaying, compact: true, mini: true)
                 Hairline()
-                MiniTimerCard(pomo: vm.pomodoro).frame(width: 96)
+                if settings.compactCard == .camera {
+                    CameraCard(camera: vm.camera, mini: true).frame(width: 72)
+                } else {
+                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 84)
+                }
             }
         case .medium:
             mainRow
@@ -48,13 +53,13 @@ struct HomeView: View {
     }
 }
 
-/// Timer ring and one button, for the Compact page.
+/// Timer ring and a start/pause button side by side, for the Compact page.
 struct MiniTimerCard: View {
     @ObservedObject var pomo: PomodoroTimer
 
     var body: some View {
         let color = pomo.phase.color
-        VStack(spacing: 5) {
+        HStack(spacing: 6) {
             ZStack {
                 Circle().stroke(color.opacity(0.2), lineWidth: 4)
                 Circle().trim(from: 0, to: max(0.001, pomo.progress))
@@ -62,11 +67,11 @@ struct MiniTimerCard: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.5), value: pomo.remaining)
                 Text(TimeFormat.clock(pomo.remaining))
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
             }
-            .frame(width: 50, height: 50)
-            Button(pomo.isRunning ? "Pause" : (pomo.isActive ? "Resume" : "Start")) { pomo.toggle() }
-                .buttonStyle(FilledPillStyle(color: color, textColor: .black, small: true))
+            .frame(width: 46, height: 46)
+            IconButton(symbol: pomo.isRunning ? "pause.fill" : "play.fill", size: 13) { pomo.toggle() }
+                .accessibilityLabel(pomo.isRunning ? "Pause timer" : (pomo.isActive ? "Resume timer" : "Start timer"))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .help(pomo.phase.rawValue)
@@ -81,12 +86,33 @@ struct NowPlayingCard: View {
 
     var body: some View {
         Card {
-            if np.hasTrack {
+            if np.hasTrack && mini {
+                HStack(spacing: 9) {
+                    ArtworkView(image: np.artwork, size: 46, radius: NotchViewModel.innerRadius)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(np.title).font(.system(size: 12, weight: .bold)).lineLimit(1)
+                        Text(np.artist).font(.system(size: 10.5, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
+                        progress
+                    }
+                    HStack(spacing: 2) {
+                        IconButton(symbol: "backward.fill", size: 11) { np.previous() }
+                        IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 14) { np.playPause() }
+                        IconButton(symbol: "forward.fill", size: 11) { np.next() }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            } else if mini {
+                HStack(spacing: 8) {
+                    Sym(name: "music.note.list", size: 15, weight: .regular, color: .white.opacity(0.4))
+                    Text("Nothing playing").font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.7))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            } else if np.hasTrack {
                 HStack(spacing: 10) {
-                    ArtworkView(image: np.artwork, size: mini ? 60 : (compact ? 72 : 90), radius: NotchViewModel.innerRadius)
+                    ArtworkView(image: np.artwork, size: compact ? 72 : 90, radius: NotchViewModel.innerRadius)
                         .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(np.title).font(.system(size: mini ? 12.5 : 13.5, weight: .bold)).lineLimit(1)
+                        Text(np.title).font(.system(size: 13.5, weight: .bold)).lineLimit(1)
                         Text(np.artist).font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
                         progress
                         HStack(spacing: compact ? 4 : 10) {
@@ -99,8 +125,8 @@ struct NowPlayingCard: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                VStack(spacing: mini ? 4 : 8) {
-                    Sym(name: "music.note.list", size: mini ? 16 : 20, weight: .regular, color: .white.opacity(0.4))
+                VStack(spacing: 8) {
+                    Sym(name: "music.note.list", size: 20, weight: .regular, color: .white.opacity(0.4))
                     Text("Nothing playing").font(.system(size: 13, weight: .semibold))
                     Text("Play something in Music or Spotify and it folds into the notch.")
                         .font(.system(size: 11)).foregroundColor(.white.opacity(0.5)).multilineTextAlignment(.center)
@@ -194,8 +220,35 @@ struct PomodoroCard: View {
 
 struct CameraCard: View {
     @ObservedObject var camera: CameraPreview
+    /// Compact page: no words, the whole card turns the mirror on and off.
+    var mini = false
 
     var body: some View {
+        if mini { miniBody } else { fullBody }
+    }
+
+    private var miniBody: some View {
+        Button { camera.toggle() } label: {
+            ZStack {
+                if camera.isRunning && camera.problem == nil {
+                    CameraPreviewView(layer: camera.previewLayer)
+                } else {
+                    RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous).fill(Color.white.opacity(0.08))
+                    Sym(name: camera.access == .noCamera || camera.access == .denied ? "video.slash.fill" : "web.camera.fill",
+                        size: 16, weight: .regular, color: .white.opacity(0.55))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(camera.access == .noCamera)
+        .help(camera.problem ?? (camera.access == .noCamera ? "No camera found" : buttonTitle + " the mirror"))
+        .accessibilityLabel("Camera mirror, " + buttonTitle)
+    }
+
+    private var fullBody: some View {
         ZStack(alignment: .bottom) {
             if camera.isRunning && camera.problem == nil {
                 CameraPreviewView(layer: camera.previewLayer)

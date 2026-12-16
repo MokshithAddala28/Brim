@@ -30,11 +30,17 @@ final class Settings: ObservableObject {
         var id: String { rawValue }
         var detail: String {
             switch self {
-            case .small: return "Just music and a timer"
+            case .small: return "One row: music, timer or mirror"
             case .medium: return "Music, timer and camera"
             case .large: return "Adds system and sound"
             }
         }
+    }
+
+    /// What sits next to Now Playing on the Compact Home page.
+    enum CompactCard: String, CaseIterable, Identifiable {
+        case timer = "Timer", camera = "Camera mirror"
+        var id: String { rawValue }
     }
 
     enum StartTab: String, CaseIterable, Identifiable {
@@ -54,6 +60,7 @@ final class Settings: ObservableObject {
     @Published var openDelay: OpenDelay { didSet { save(openDelay.rawValue, "openDelay") } }
     @Published var startTab: StartTab { didSet { save(startTab.rawValue, "startTab") } }
     @Published var panelSize: PanelSize { didSet { save(panelSize.rawValue, "panelSize") } }
+    @Published var compactCard: CompactCard { didSet { save(compactCard.rawValue, "compactCard") } }
 
     // Live activities in the closed notch
     @Published var activityMusic: Bool { didSet { save(activityMusic, "activityMusic") } }
@@ -103,6 +110,7 @@ final class Settings: ObservableObject {
         openDelay = OpenDelay(rawValue: s("openDelay") ?? "") ?? .instant
         startTab = StartTab(rawValue: s("startTab") ?? "") ?? .last
         panelSize = PanelSize(rawValue: s("panelSize") ?? "") ?? .medium
+        compactCard = CompactCard(rawValue: s("compactCard") ?? "") ?? .timer
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
@@ -155,7 +163,7 @@ final class Settings: ObservableObject {
 
     func resetToDefaults() {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
-        openDelay = .instant; startTab = .last; panelSize = .medium
+        openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer
         activityMusic = true; activityPomodoro = true; activityCharging = true
         showCalendar = true; showClipboard = true; showShelf = true; showAI = true; showCamera = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
