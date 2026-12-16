@@ -47,12 +47,27 @@ final class Drives: ObservableObject {
 
     deinit { observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) } }
 
+    /// Reading a volume's free space can hang for up to a minute when a network share's
+    /// server is gone, so the list is read here, in order, never on the main thread.
+    private let queue = DispatchQueue(label: "Brim drives", qos: .utility)
+
     func reload() {
+        queue.async {
+            let list = Self.read()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if list != self.drives { self.drives = list }
+                self.ejecting = self.ejecting.filter { u in list.contains { $0.url == u } }
+            }
+        }
+    }
+
+    private static func read() -> [Drive] {
         let keys: [URLResourceKey] = [.volumeLocalizedNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey,
                                       .volumeIsLocalKey, .volumeIsRootFileSystemKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
                                       .volumeIsBrowsableKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        let list: [Drive] = urls.compactMap { url in
+        return urls.compactMap { url in
             guard let v = try? url.resourceValues(forKeys: Set(keys)), v.volumeIsRootFileSystem != true,
                   v.volumeIsBrowsable != false, url.path.hasPrefix("/Volumes/") else { return nil }
             let network = v.volumeIsLocal == false
@@ -63,8 +78,6 @@ final class Drives: ObservableObject {
                          isNetwork: network, isDiskImage: Self.isDiskImage(url))
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        if list != drives { drives = list }
-        ejecting = ejecting.filter { u in list.contains { $0.url == u } }
     }
 
     func eject(_ drive: Drive) {

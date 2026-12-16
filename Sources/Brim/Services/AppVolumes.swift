@@ -344,6 +344,7 @@ final class VolumeTap {
             VolumeTap.render(input, output, box)
         }
         guard status == noErr else { throw Failure(step: "Starting playback", status: status) }
+        guard Self.useOnlyLastInput(deviceID, procID) else { throw Failure(step: "Leaving the microphone off", status: -1) }
         status = AudioDeviceStart(deviceID, procID)
         guard status == noErr else { throw Failure(step: "Starting playback", status: status) }
     }
@@ -364,6 +365,28 @@ final class VolumeTap {
 
     deinit { stop() }
 
+    /// The device's inputs are the output device's own microphone, if it has one, then
+    /// the app's sound last. Tells Core Audio to run only that last one, so the
+    /// microphone is never switched on. False if that can't be set.
+    static func useOnlyLastInput(_ device: AudioObjectID, _ proc: AudioDeviceIOProcID?) -> Bool {
+        guard let proc else { return false }
+        var a = CA.address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &a, 0, nil, &size) == noErr else { return false }
+        let n = Int(size) / MemoryLayout<AudioStreamID>.size
+        if n <= 1 { return true } // only the app's sound: nothing to turn off
+        // AudioHardwareIOProcStreamUsage: the IOProc, a count, then one on/off flag per stream.
+        let flags = MemoryLayout<AudioHardwareIOProcStreamUsage>.offset(of: \.mStreamIsOn) ?? 12
+        let bytes = flags + n * MemoryLayout<UInt32>.size
+        let p = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 8)
+        defer { p.deallocate() }
+        p.storeBytes(of: unsafeBitCast(proc, to: UnsafeMutableRawPointer.self), as: UnsafeMutableRawPointer.self)
+        p.storeBytes(of: UInt32(n), toByteOffset: MemoryLayout<UnsafeMutableRawPointer>.size, as: UInt32.self)
+        for i in 0..<n { p.storeBytes(of: UInt32(i == n - 1 ? 1 : 0), toByteOffset: flags + i * 4, as: UInt32.self) }
+        var u = CA.address(kAudioDevicePropertyIOProcStreamUsage, kAudioObjectPropertyScopeInput)
+        return AudioObjectSetPropertyData(device, &u, 0, nil, UInt32(bytes), p) == noErr
+    }
+
     /// Audio thread: copies the app's stereo sound to the speakers at the chosen level.
     /// Left and right go to the first two output channels (both mixed for a mono
     /// output); other channels stay silent. The level glides over each buffer so a
@@ -373,25 +396,12 @@ final class VolumeTap {
         let outs = UnsafeMutableAudioBufferListPointer(output)
         for b in outs { if let d = b.mData { memset(d, 0, Int(b.mDataByteSize)) } }
 
-        // Input: the tap's stereo mix (interleaved in one buffer, or one buffer per channel).
-        var left: UnsafeMutablePointer<Float>?, right: UnsafeMutablePointer<Float>?
-        var inStride = 1, inFrames = Int.max
-        var found = 0
-        for b in ins where found < 2 {
-            guard let d = b.mData, b.mNumberChannels > 0 else { continue }
-            let ch = Int(b.mNumberChannels)
-            let p = d.assumingMemoryBound(to: Float.self)
-            inFrames = min(inFrames, Int(b.mDataByteSize) / (4 * ch))
-            if found == 0 {
-                left = p; inStride = ch
-                if ch >= 2 { right = p + 1; found = 2 } else { found = 1 }
-            } else {
-                right = p; found = 2
-                if ch != inStride { inStride = min(inStride, ch) }
-            }
-        }
-        guard let l = left else { box.current = box.target; return }
-        let r = right ?? l
+        // Input: the app's stereo mix is the last buffer (any before it are the output device's microphone).
+        guard let b = ins.last, let d = b.mData, b.mNumberChannels > 0 else { box.current = box.target; return }
+        let inStride = Int(b.mNumberChannels)
+        let inFrames = Int(b.mDataByteSize) / (4 * inStride)
+        let l = d.assumingMemoryBound(to: Float.self)
+        let r = inStride >= 2 ? l + 1 : l
 
         let g0 = box.current, g1 = box.target
         box.current = g1

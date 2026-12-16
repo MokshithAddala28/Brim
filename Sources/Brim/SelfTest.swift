@@ -280,6 +280,7 @@ enum SelfTest {
                 }
                 delay = 1.2
             case "face": log += SelfTestFace.run(parts, out: out)
+            case "render": log += SelfTestMixer.renderTest()
             case "mixer":
                 SelfTestMixer.run(parts) { log += $0; writeLog() }
                 delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
