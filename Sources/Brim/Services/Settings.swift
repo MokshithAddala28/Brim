@@ -66,6 +66,7 @@ final class Settings: ObservableObject {
     @Published var activityMusic: Bool { didSet { save(activityMusic, "activityMusic") } }
     @Published var activityPomodoro: Bool { didSet { save(activityPomodoro, "activityPomodoro") } }
     @Published var activityCharging: Bool { didSet { save(activityCharging, "activityCharging") } }
+    @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
 
     // Tabs and Home cards
     @Published var showCalendar: Bool { didSet { save(showCalendar, "showCalendar") } }
@@ -114,6 +115,7 @@ final class Settings: ObservableObject {
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
+        showPet = b("showPet", true)
         showCalendar = b("showCalendar", true)
         showClipboard = b("showClipboard", true)
         showShelf = b("showShelf", true)
@@ -164,7 +166,7 @@ final class Settings: ObservableObject {
     func resetToDefaults() {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer
-        activityMusic = true; activityPomodoro = true; activityCharging = true
+        activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
         showCalendar = true; showClipboard = true; showShelf = true; showAI = true; showCamera = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         focusMinutes = 25; shortBreakMinutes = 5; longBreakMinutes = 15; sessionsBeforeLongBreak = 4

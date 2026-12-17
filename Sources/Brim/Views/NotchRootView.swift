@@ -63,6 +63,15 @@ struct CollapsedView: View {
     }
 
     @ViewBuilder private var leading: some View {
+        if vm.settings.showPet {
+            // Brick acts out the live activity (dancing, focusing, cheering...) in place of its icon.
+            NotchPet(vm: vm, system: vm.system, height: vm.petHeight)
+        } else {
+            activityIcon
+        }
+    }
+
+    @ViewBuilder private var activityIcon: some View {
         switch vm.activity {
         case .music:
             ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.notchSize.height - 10, 18), radius: 5)

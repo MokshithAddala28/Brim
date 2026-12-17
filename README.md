@@ -12,6 +12,7 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
+- **Brick, the notch pet**: a little boxy line-art cat beside the camera that reacts to your Mac. He dances to music, frowns along while you focus, cheers when a Pomodoro ends, smiles at the charger, sweats when the CPU is busy and dozes when the battery is low or it's very late. Turn him off in Settings, under Notch. Idle, he only redraws when he blinks, glances or flicks his tail (about 0.2% CPU); dancing costs about 3%.
 - **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.
 - **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots; lengths in Settings.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.

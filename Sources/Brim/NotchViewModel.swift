@@ -65,6 +65,8 @@ enum LiveActivity: Equatable {
 
 final class NotchViewModel: ObservableObject {
     @Published var isExpanded = false
+    /// Self-test only: shows the pet in this mood whatever the Mac is doing.
+    @Published var petTestMood: PetMood?
     @Published var tab: NotchTab = .home
     /// True while something is being dragged onto the notch: shows the drop chooser.
     @Published var isDragging = false
@@ -110,7 +112,7 @@ final class NotchViewModel: ObservableObject {
                 guard let self else { return }
                 self.pomodoro.settingsChanged()
                 self.updateCamera()
-                self.system.keepsHistory = self.settings.showSystem
+                self.system.keepsHistory = self.settings.showSystem || self.settings.showPet
                 if !self.isVisible(self.tab) { self.tab = .home }
             }
             .store(in: &bag)
@@ -132,7 +134,7 @@ final class NotchViewModel: ObservableObject {
             .sink { [weak self] expanded, tab, size in
                 guard let self else { return }
                 self.system.isActive = expanded && (tab == .system || (tab == .home && size == .large))
-                self.system.keepsHistory = self.settings.showSystem
+                self.system.keepsHistory = self.settings.showSystem || self.settings.showPet // the pet watches the CPU
                 self.appVolumes.isVisible = expanded && tab == .sound
             }
             .store(in: &bag)
@@ -215,12 +217,17 @@ final class NotchViewModel: ObservableObject {
     var collapsedBottomRadius: CGFloat { hasNotch ? 10 : notchSize.height / 2 }
 
     var wingWidth: CGFloat {
+        let forActivity: CGFloat
         switch activity {
-        case nil: return 0
-        case .music: return max(notchSize.height + 6, 38)
-        case .timer, .timerDone, .charging: return 64
+        case nil: forActivity = 0
+        case .music: forActivity = max(notchSize.height + 6, 38)
+        case .timer, .timerDone, .charging: forActivity = 64
         }
+        return settings.showPet ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
     }
+
+    /// Brick fills the wing's height, less a little room above and below.
+    var petHeight: CGFloat { max(notchSize.height - 6, 16) }
 
     var collapsedSize: CGSize {
         CGSize(width: notchSize.width + 2 * wingWidth + 2 * topRadius, height: notchSize.height)

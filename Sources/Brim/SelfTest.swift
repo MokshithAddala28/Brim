@@ -124,6 +124,23 @@ enum SelfTest {
                 log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
             case "fakecal": vm.calendar.loadSample()
             case "fakemusic": vm.nowPlaying.debugSample()
+            case "petmood": vm.petTestMood = parts.count > 1 ? PetMood(rawValue: parts[1]) : nil; log += "pet: \(vm.petMood().rawValue)\n"
+            case "petframes": // petframes <mood> <count>: frames at 30 fps, 12x size, for a preview GIF
+                let mood = PetMood(rawValue: parts[1]) ?? .idle
+                for i in 0..<(Int(parts[2]) ?? 30) {
+                    let view = PetCanvas(mood: mood, t: 1000 + Double(i) / 30)
+                        .frame(width: 60 * 6, height: 34 * 6).background(Color.black)
+                    guard #available(macOS 14, *) else { break }
+                    let img = MainActor.assumeIsolated { () -> NSImage? in
+                        let r = ImageRenderer(content: view)
+                        r.scale = 2
+                        return r.nsImage
+                    }
+                    if let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                        try? rep.representation(using: .png, properties: [:])?
+                            .write(to: out.appendingPathComponent(String(format: "pet-%@-%03d.png", mood.rawValue, i)))
+                    }
+                }
             case "dragstate": vm.isDragging = parts[1] == "on"; delay = 0.5
             case "zone": vm.hoveredZone = DropZone(rawValue: parts[1]); delay = 0.5
             case "dropfile", "droptext":
@@ -165,6 +182,7 @@ enum SelfTest {
                 case "opendelay": st.openDelay = Settings.OpenDelay(rawValue: v.capitalized) ?? .instant
                 case "starttab": st.startTab = v == "home" ? .home : .last
                 case "camera": st.showCamera = v == "on"
+                case "pet": st.showPet = v == "on"
                 case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"

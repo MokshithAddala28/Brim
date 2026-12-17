@@ -179,6 +179,13 @@ struct SettingsDetail: View {
         } header: { Text("Opening") }
 
         Section {
+            Toggle(isOn: $settings.showPet) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Brick, the notch pet")
+                    Text("Lives beside the camera and reacts to your Mac: dances to music, focuses with your timer, cheers when it ends, sweats when the CPU is busy, dozes when the battery is low.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
             Toggle("Now playing", isOn: $settings.activityMusic)
             Toggle("Pomodoro countdown", isOn: $settings.activityPomodoro)
             Toggle("Charger connected", isOn: $settings.activityCharging)
