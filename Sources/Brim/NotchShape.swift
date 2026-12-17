@@ -14,19 +14,25 @@ struct NotchShape: Shape {
     func path(in rect: CGRect) -> Path {
         let tr = min(topRadius, rect.width / 4)
         let br = min(bottomRadius, rect.height / 2, (rect.width - 2 * tr) / 2)
+        // 0.552: cubic control distance that traces a quarter circle.
+        let k: CGFloat = 0.552
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        p.addQuadCurve(to: CGPoint(x: rect.minX + tr, y: rect.minY + tr),
-                       control: CGPoint(x: rect.minX + tr, y: rect.minY))
+        p.addCurve(to: CGPoint(x: rect.minX + tr, y: rect.minY + tr),
+                   control1: CGPoint(x: rect.minX + tr * k, y: rect.minY),
+                   control2: CGPoint(x: rect.minX + tr, y: rect.minY + tr * (1 - k)))
         p.addLine(to: CGPoint(x: rect.minX + tr, y: rect.maxY - br))
-        p.addQuadCurve(to: CGPoint(x: rect.minX + tr + br, y: rect.maxY),
-                       control: CGPoint(x: rect.minX + tr, y: rect.maxY))
+        p.addCurve(to: CGPoint(x: rect.minX + tr + br, y: rect.maxY),
+                   control1: CGPoint(x: rect.minX + tr, y: rect.maxY - br * (1 - k)),
+                   control2: CGPoint(x: rect.minX + tr + br * (1 - k), y: rect.maxY))
         p.addLine(to: CGPoint(x: rect.maxX - tr - br, y: rect.maxY))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX - tr, y: rect.maxY - br),
-                       control: CGPoint(x: rect.maxX - tr, y: rect.maxY))
+        p.addCurve(to: CGPoint(x: rect.maxX - tr, y: rect.maxY - br),
+                   control1: CGPoint(x: rect.maxX - tr - br * (1 - k), y: rect.maxY),
+                   control2: CGPoint(x: rect.maxX - tr, y: rect.maxY - br * (1 - k)))
         p.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY + tr))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
-                       control: CGPoint(x: rect.maxX - tr, y: rect.minY))
+        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
+                   control1: CGPoint(x: rect.maxX - tr, y: rect.minY + tr * (1 - k)),
+                   control2: CGPoint(x: rect.maxX - tr * k, y: rect.minY))
         p.closeSubpath()
         return p
     }

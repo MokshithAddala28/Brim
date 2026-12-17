@@ -2,27 +2,16 @@ import SwiftUI
 
 struct CalendarView: View {
     @ObservedObject var cal: CalendarStore
-    /// Compact: the week on the left, one list of the day's events and reminders on the right.
-    var compact = false
-
+    /// The week on the left, one list of the day's events and reminders on the right.
     var body: some View {
         if !cal.hasAnyAccess {
             AccessCard(cal: cal)
-        } else if compact {
-            if cal.isAddingEvent {
-                NewEventForm(cal: cal, compact: true).frame(maxHeight: .infinity)
-            } else {
-                HStack(spacing: 12) {
-                    AgendaCard(cal: cal, weekOnly: true)
-                    Hairline()
-                    DayList(cal: cal).frame(width: 196)
-                }
-            }
+        } else if cal.isAddingEvent {
+            NewEventForm(cal: cal, compact: true).frame(maxHeight: .infinity)
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 AgendaCard(cal: cal)
-                Hairline()
-                RemindersCard(cal: cal).frame(width: 224)
+                DayList(cal: cal).frame(width: 196)
             }
         }
     }
@@ -57,17 +46,19 @@ private struct AccessCard: View {
     }
 }
 
+/// The Calendar tab's left side: month, buttons and the week; the day's events are in `DayList`.
 private struct AgendaCard: View {
     @ObservedObject var cal: CalendarStore
-    /// Compact: just the month and the week; the day's events are in `DayList`.
-    var weekOnly = false
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: weekOnly ? 6 : 4) {
-                HStack(spacing: 2) {
-                    Text(cal.selectedDay, format: weekOnly ? .dateTime.month(.abbreviated).year() : .dateTime.month(.wide).year())
-                        .font(.system(size: 12, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(cal.selectedDay, format: .dateTime.month(.abbreviated))
+                        .font(.system(size: 21, weight: .bold))
+                    Text(cal.selectedDay, format: .dateTime.year())
+                        .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.4))
+                        .padding(.leading, 4)
                     Spacer()
                     smallIcon("plus") { cal.isAddingEvent ? cal.cancelAddEvent() : cal.beginAddEvent() }
                         .help("Add an event")
@@ -76,80 +67,7 @@ private struct AgendaCard: View {
                         .buttonStyle(FilledPillStyle(color: .white.opacity(0.12), small: true))
                     smallIcon("chevron.right") { cal.page(by: 1) }
                 }
-                // While adding an event the form needs the room; its field names the day.
-                if !cal.isAddingEvent {
-                weekStrip
-                    .background(GeometryReader { g in
-                        Color.clear
-                            .onAppear { cal.stripFrame = g.frame(in: .global) }
-                            .onChange(of: g.frame(in: .global)) { f in cal.stripFrame = f }
-                    })
-                    .help("Two-finger swipe here to change the day")
-                }
-                if weekOnly {
-                    EmptyView()
-                } else if cal.isAddingEvent {
-                    NewEventForm(cal: cal)
-                } else if cal.eventAccess != .granted {
-                    Text("Calendar access is off.").font(.system(size: 11)).foregroundColor(.white.opacity(0.5))
-                } else if cal.eventsForSelectedDay.isEmpty {
-                    Text("No events").font(.system(size: 11.5)).foregroundColor(.white.opacity(0.45))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    FadingScroll {
-                        VStack(spacing: 4) {
-                            ForEach(cal.eventsForSelectedDay) { e in EventRow(event: e) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Last, this, and next week side by side; the visible one is in the middle.
-    /// Dragging moves the whole row, so the neighbouring week slides into view.
-    private var weekStrip: some View {
-        GeometryReader { g in
-            HStack(spacing: 0) {
-                ForEach(-1...1, id: \.self) { i in
-                    weekRow(cal.weekStart(offsetBy: i)).frame(width: g.size.width)
-                }
-            }
-            .offset(x: -g.size.width + cal.pageOffset)
-        }
-        .frame(height: 36)
-        .clipped()
-        // Soft edges while weeks slide in and out.
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
-                                     .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
-                             startPoint: .leading, endPoint: .trailing))
-        .contentShape(Rectangle())
-    }
-
-    private func weekRow(_ start: Date) -> some View {
-        HStack(spacing: 4) {
-            ForEach(cal.weekDays(from: start), id: \.self) { day in
-                let selected = Calendar.current.isDate(day, inSameDayAs: cal.selectedDay)
-                let today = Calendar.current.isDateInToday(day)
-                Button {
-                    cal.selectedDay = day
-                } label: {
-                    VStack(spacing: 1) {
-                        Text(day, format: .dateTime.weekday(.abbreviated))
-                            .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
-                            .foregroundColor(selected ? CalendarGlance.blue : .white.opacity(0.4))
-                        Text(day, format: .dateTime.day())
-                            .font(.system(size: 14, weight: .bold).monospacedDigit())
-                            .foregroundColor(selected ? CalendarGlance.blue : (today ? .red : .white))
-                        Circle().fill(cal.hasEvents(on: day) ? CalendarGlance.blue : .clear)
-                            .frame(width: 4, height: 4)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 1)
-                    .background(selected ? CalendarGlance.blue.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScaleStyle())
+                WeekStrip(cal: cal)
             }
         }
     }
@@ -159,6 +77,68 @@ private struct AgendaCard: View {
             Sym(name: name, size: 9.5).frame(width: 20, height: 18).contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle())
+    }
+}
+
+/// Last, this, and next week side by side; the visible one is in the middle. A
+/// two-finger swipe over it moves day by day (see `NotchViewModel.handleScroll`),
+/// so the neighbouring week slides into view. Used on the Calendar tab and Home.
+struct WeekStrip: View {
+    @ObservedObject var cal: CalendarStore
+    /// Narrow: one-letter weekdays, for Home where the strip shares the row with the month.
+    var narrow = false
+
+    var body: some View {
+        GeometryReader { g in
+            HStack(spacing: 0) {
+                ForEach(-1...1, id: \.self) { i in
+                    weekRow(cal.weekStart(offsetBy: i)).frame(width: g.size.width)
+                }
+            }
+            .offset(x: -g.size.width + cal.pageOffset)
+        }
+        .frame(height: 38)
+        .clipped()
+        // Soft edges while weeks slide in and out.
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
+                                     .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+        .contentShape(Rectangle())
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { cal.stripFrame = g.frame(in: .global) }
+                .onChange(of: g.frame(in: .global)) { f in cal.stripFrame = f }
+        })
+        .help("Two-finger swipe here to change the day")
+    }
+
+    private func weekRow(_ start: Date) -> some View {
+        HStack(spacing: narrow ? 0 : 4) {
+            ForEach(cal.weekDays(from: start), id: \.self) { day in
+                let selected = Calendar.current.isDate(day, inSameDayAs: cal.selectedDay)
+                let today = Calendar.current.isDateInToday(day)
+                Button {
+                    cal.selectedDay = day
+                } label: {
+                    VStack(spacing: 1) {
+                        Text(day, format: .dateTime.weekday(narrow ? .narrow : .abbreviated))
+                            .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
+                            .foregroundColor(selected ? CalendarGlance.blue : .white.opacity(0.4))
+                        Text(day, format: .dateTime.day())
+                            .font(.system(size: narrow ? 14 : 15, weight: .bold).monospacedDigit())
+                            .foregroundColor(selected ? CalendarGlance.blue : (today ? Color(red: 1, green: 0.42, blue: 0.4) : .white))
+                        Circle().fill(cal.hasEvents(on: day) ? CalendarGlance.blue : .clear)
+                            .frame(width: 4, height: 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
+                    .background(selected ? CalendarGlance.blue.opacity(0.16) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleStyle())
+            }
+        }
     }
 }
 
@@ -224,80 +204,6 @@ private struct NewEventForm: View {
                 .contentShape(Circle())
         }
         .buttonStyle(PressScaleStyle())
-    }
-}
-
-private struct EventRow: View {
-    let event: CalendarStore.Event
-    var body: some View {
-        HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 2).fill(event.color).frame(width: 3, height: 24)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(timeText).font(.system(size: 10.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.55))
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var timeText: String {
-        if event.isAllDay { return "All day" }
-        let f = Date.FormatStyle.dateTime.hour().minute()
-        return "\(event.start.formatted(f)) – \(event.end.formatted(f))"
-    }
-}
-
-private struct RemindersCard: View {
-    @ObservedObject var cal: CalendarStore
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text("Reminders").font(.system(size: 11.5, weight: .semibold)).foregroundColor(.orange)
-                    Spacer()
-                    Text("\(cal.reminders.count)").font(.system(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundColor(.white.opacity(0.45))
-                }
-                if cal.reminderAccess == .granted {
-                    HStack(spacing: 6) {
-                        TextField("Add a reminder…", text: $cal.draft)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 11.5))
-                            .onSubmit { cal.addReminder() }
-                        Button { cal.addReminder() } label: {
-                            Sym(name: "plus.circle.fill", size: 16, weight: .regular,
-                                color: cal.draft.isEmpty ? .white.opacity(0.3) : .orange)
-                        }
-                        .buttonStyle(PressScaleStyle())
-                        .disabled(cal.draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
-                    // Due-date choices only while typing a new reminder.
-                    if !cal.draft.isEmpty {
-                    HStack(spacing: 3) {
-                        ForEach(CalendarStore.Due.allCases) { d in
-                            Button(d.rawValue) { cal.draftDue = d }
-                                .buttonStyle(FilledPillStyle(color: cal.draftDue == d ? .orange : .white.opacity(0.1),
-                                                             textColor: cal.draftDue == d ? .black : .white.opacity(0.75), small: true))
-                        }
-                    }
-                    }
-                    if let err = cal.lastError {
-                        Text(err).font(.system(size: 10)).foregroundColor(.red).lineLimit(2)
-                    }
-                    FadingScroll {
-                        VStack(spacing: 2) {
-                            ForEach(cal.reminders) { r in ReminderRow(reminder: r) { cal.complete(r) } }
-                        }
-                    }
-                } else {
-                    Text("Reminders access is off.").font(.system(size: 11)).foregroundColor(.white.opacity(0.5))
-                }
-            }
-        }
     }
 }
 

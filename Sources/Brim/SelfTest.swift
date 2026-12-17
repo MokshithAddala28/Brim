@@ -193,7 +193,7 @@ enum SelfTest {
                 case "sound": st.pomodoroSound = v == "on"
                 case "pomohaptic": st.hapticOnPomodoro = v == "on"
                 case "scrollhaptic": st.hapticOnScroll = v == "on"
-                case "size": st.panelSize = ["small": .small, "medium": .medium, "large": .large][v] ?? .medium
+                case "size": st.panelSize = v == "small" ? .small : .medium
                 case "systemtab": st.showSystem = v == "on"
                 case "soundtab": st.showSound = v == "on"
                 case "drivestab": st.showDrives = v == "on"

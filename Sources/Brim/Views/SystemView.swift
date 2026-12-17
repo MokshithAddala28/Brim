@@ -12,11 +12,7 @@ struct SystemView: View {
     var size: Settings.PanelSize
 
     private var gauge: CGFloat {
-        switch size {
-        case .small: return 54
-        case .medium: return 60
-        case .large: return 92
-        }
+        size == .small ? 54 : 58
     }
 
     var body: some View {
@@ -74,16 +70,3 @@ struct SystemView: View {
     }
 }
 
-/// Small version for the Large Home page: three gauges side by side.
-struct SystemMiniCard: View {
-    @ObservedObject var system: SystemMonitor
-
-    var body: some View {
-        HStack(spacing: 14) {
-            LabeledGauge(title: "CPU", value: system.cpu, color: .cpuGauge, size: 50)
-            LabeledGauge(title: "GPU", value: system.gpu, color: .gpuGauge, size: 50)
-            LabeledGauge(title: "Memory", value: system.memory, color: .memoryGauge, size: 50)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}

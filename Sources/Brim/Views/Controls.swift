@@ -118,11 +118,6 @@ struct LevelSlider: View {
     }
 }
 
-/// Thin horizontal line between stacked sections.
-struct HHairline: View {
-    var body: some View { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1) }
-}
-
 /// Small grey heading over a section.
 struct SectionLabel: View {
     var text: String

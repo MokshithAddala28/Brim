@@ -158,11 +158,13 @@ struct SettingsDetail: View {
                 }
             }
             .padding(.vertical, 4)
-            note("How big the notch gets when you move the pointer to it. Compact is one short row of music and a timer or mirror; Standard adds your calendar; Large adds CPU, GPU and sound controls to Home and gives every tab more room.")
-            Picker("Round card on Home", selection: $settings.compactCard) {
-                ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }
+            note("How big the notch gets when you move the pointer to it. Compact shows music with a timer or mirror; Standard shows music with your calendar.")
+            if settings.panelSize == .small {
+                Picker("Next to music in Compact", selection: $settings.compactCard) {
+                    ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
         } header: { Text("Size when open") }
 
         Section {
@@ -345,7 +347,7 @@ struct SettingsDetail: View {
     }
 }
 
-/// One of the three sizes, with a little picture of the open notch.
+/// One of the two sizes, with a little picture of the open notch.
 private struct SizeChoice: View {
     var size: Settings.PanelSize
     var selected: Bool
@@ -353,11 +355,7 @@ private struct SizeChoice: View {
 
     /// The open panel's proportions at each size, scaled down.
     private var preview: CGSize {
-        switch size {
-        case .small: return CGSize(width: 62, height: 18)
-        case .medium: return CGSize(width: 78, height: 23)
-        case .large: return CGSize(width: 99, height: 37)
-        }
+        size == .small ? CGSize(width: 62, height: 18) : CGSize(width: 70, height: 20)
     }
 
     var body: some View {
@@ -372,23 +370,13 @@ private struct SizeChoice: View {
                         .overlay(alignment: .top) {
                             // Hints of the cards inside.
                             HStack(spacing: 3) {
-                                ForEach(0..<(size == .small ? 2 : 3), id: \.self) { _ in
+                                ForEach(0..<2, id: \.self) { _ in
                                     RoundedRectangle(cornerRadius: 1.5).fill(Color.white.opacity(0.22))
                                 }
                             }
-                            .frame(height: size == .large ? 11 : preview.height - 10)
+                            .frame(height: preview.height - 10)
                             .padding(.horizontal, 6)
                             .padding(.top, 6)
-                        }
-                        .overlay(alignment: .bottom) {
-                            if size == .large {
-                                HStack(spacing: 3) {
-                                    ForEach(0..<3, id: \.self) { _ in
-                                        RoundedRectangle(cornerRadius: 1.5).fill(Color.white.opacity(0.14))
-                                    }
-                                }
-                                .frame(height: 11).padding(.horizontal, 6).padding(.bottom, 5)
-                            }
                         }
                 }
                 .frame(height: 62)

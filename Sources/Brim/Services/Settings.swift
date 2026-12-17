@@ -26,14 +26,10 @@ final class Settings: ObservableObject {
 
     /// How big the panel is when the notch opens.
     enum PanelSize: String, CaseIterable, Identifiable {
-        case small = "Compact", medium = "Standard", large = "Large"
+        case small = "Compact", medium = "Standard"
         var id: String { rawValue }
         var detail: String {
-            switch self {
-            case .small: return "One row: music, timer or mirror"
-            case .medium: return "Music, timer and camera"
-            case .large: return "Adds system and sound"
-            }
+            self == .small ? "Music with a timer or mirror" : "Music and your calendar"
         }
     }
 

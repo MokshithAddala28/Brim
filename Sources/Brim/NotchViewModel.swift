@@ -133,7 +133,7 @@ final class NotchViewModel: ObservableObject {
         Publishers.CombineLatest3($isExpanded, $tab, settings.$panelSize)
             .sink { [weak self] expanded, tab, size in
                 guard let self else { return }
-                self.system.isActive = expanded && (tab == .system || (tab == .home && size == .large))
+                self.system.isActive = expanded && tab == .system
                 self.system.keepsHistory = self.settings.showSystem || self.settings.showPet // the pet watches the CPU
                 self.appVolumes.isVisible = expanded && tab == .sound
             }
@@ -154,7 +154,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Whether Home shows the camera at the current size.
     var cameraOnHome: Bool {
-        settings.compactCard == .camera
+        panelSize == .small && settings.compactCard == .camera
     }
 
     private func updateCamera() {
@@ -213,7 +213,10 @@ final class NotchViewModel: ObservableObject {
 
     // MARK: Geometry
 
-    var topRadius: CGFloat { hasNotch ? 8 : 0 }
+    /// The concave curve where the island meets the menu bar; wider when open, so the
+    /// panel flows out of the bar like part of macOS.
+    var topRadius: CGFloat { isExpanded ? openTopRadius : (hasNotch ? 8 : 0) }
+    var openTopRadius: CGFloat { hasNotch ? 14 : 0 }
     var collapsedBottomRadius: CGFloat { hasNotch ? 10 : notchSize.height / 2 }
 
     var wingWidth: CGFloat {
@@ -230,7 +233,7 @@ final class NotchViewModel: ObservableObject {
     var petHeight: CGFloat { max(notchSize.height - 6, 16) }
 
     var collapsedSize: CGSize {
-        CGSize(width: notchSize.width + 2 * wingWidth + 2 * topRadius, height: notchSize.height)
+        CGSize(width: notchSize.width + 2 * wingWidth + 2 * (hasNotch ? 8 : 0), height: notchSize.height)
     }
 
     /// The strip beside the camera: tabs on the left, status on the right.
@@ -239,11 +242,8 @@ final class NotchViewModel: ObservableObject {
 
     /// Height of the tab's content under the header.
     var contentHeight: CGFloat {
-        switch panelSize {
-        case .small: return 96 // same for every tab, so switching tabs never changes the island's shape
-        case .medium: return 118
-        case .large: return 230
-        }
+        // The same for every tab, so switching tabs never changes the island's shape.
+        panelSize == .small ? 96 : 100
     }
 
     /// Room for one tab icon in the strip, and the extra the selected tab needs for its name.
@@ -252,14 +252,13 @@ final class NotchViewModel: ObservableObject {
     /// Even margin between the content and the panel's edges; inner corner radii are
     /// the outer radius minus this, so rounded shapes sit concentric to the panel.
     static let margin: CGFloat = 12
-    static let outerRadius: CGFloat = 20
+    static let outerRadius: CGFloat = 24
     static var innerRadius: CGFloat { outerRadius - margin }
 
-    /// Compact and Standard put tabs on both sides of the camera, the gear after them, and
-    /// leave out the clock and battery (the menu bar shows those), so the island stays narrow.
+    /// Tabs on both sides of the camera, the gear after them; no clock or battery
+    /// (the menu bar shows those), so the island stays narrow.
     var headerTabs: (left: [NotchTab], right: [NotchTab]) {
         let t = visibleTabs
-        guard panelSize != .large else { return (t, []) }
         let k = (t.count + 1) / 2
         return (Array(t.prefix(k)), Array(t.dropFirst(k)))
     }
@@ -267,29 +266,25 @@ final class NotchViewModel: ObservableObject {
     /// Split header only: an update is waiting, so the right side shows its button too.
     var splitUpdateShown: Bool {
         let u = UpdateChecker.shared
-        return panelSize != .large && (u.availableVersion != nil || u.state == .downloading || u.state == .installing)
+        return (u.availableVersion != nil || u.state == .downloading || u.state == .installing)
     }
 
     var expandedSize: CGSize {
         let base: CGFloat
         switch panelSize {
         case .small: base = max(460, notchSize.width + 270) // 460 x 144: picked from side-by-side renders
-        case .medium: base = max(680, notchSize.width + 490)
-        case .large: base = max(760, notchSize.width + 570)
+        case .medium: base = max(520, notchSize.width + 330) // about the size of the reference pictures
         }
         // Never too narrow for the tab icons beside the camera.
         let h = headerTabs
-        let tabs = panelSize == .large
-            ? CGFloat(visibleTabs.count) * Self.tabSlot
-            : CGFloat(max(h.left.count, h.right.count + 1 + (splitUpdateShown ? 1 : 0))) * Self.tabSlot
-                + (panelSize == .medium ? Self.tabTitleExtra : 0)
-        let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * topRadius + 2 * Self.margin
+        let tabs = CGFloat(max(h.left.count, h.right.count + 1 + (splitUpdateShown ? 1 : 0))) * Self.tabSlot
+        let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * openTopRadius + 2 * Self.margin
         return CGSize(width: max(base, needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
     }
 
     /// Width of each side of the header, left and right of the camera.
     var headerWingWidth: CGFloat {
-        let inner = expandedSize.width - 2 * topRadius - 2 * Self.margin
+        let inner = expandedSize.width - 2 * openTopRadius - 2 * Self.margin
         return max(0, (inner - notchSize.width) / 2 - 8)
     }
 
@@ -315,7 +310,7 @@ final class NotchViewModel: ObservableObject {
         let cal = calendar
         if began {
             snapWork?.cancel(); snapWork = nil
-            swipeActive = isExpanded && tab == .calendar && !isDragging
+            swipeActive = isExpanded && (tab == .calendar || (tab == .home && panelSize == .medium)) && !isDragging
                 && weekStripFrame.insetBy(dx: -6, dy: -10).contains(point)
             if swipeActive { cal.finishSettle(); swipeLocked = false }
         }

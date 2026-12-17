@@ -18,7 +18,7 @@ struct ExpandedView: View {
                 } else {
                     switch vm.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
-                    case .calendar: CalendarView(cal: vm.calendar, compact: vm.panelSize == .small)
+                    case .calendar: CalendarView(cal: vm.calendar)
                     case .system: SystemView(system: vm.system, size: vm.panelSize)
                     case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
                     case .drives: DrivesView(drives: vm.drives)
@@ -68,14 +68,7 @@ struct ExpandedView: View {
             }
             .frame(width: wingWidth, alignment: .leading)
             Spacer(minLength: 0)
-            Group {
-                if vm.panelSize != .large {
-                    splitStatus
-                } else {
-                    status
-                }
-            }
-            .frame(width: wingWidth, alignment: .trailing)
+            splitStatus.frame(width: wingWidth, alignment: .trailing)
         }
         .frame(height: vm.headerHeight)
     }
@@ -108,36 +101,6 @@ struct ExpandedView: View {
         .buttonStyle(HoverCapsuleStyle(enabled: true))
         .help("Settings")
         .accessibilityLabel("Settings")
-    }
-
-    /// Display-only clock and battery, then the two controls.
-    private var status: some View {
-        HStack(spacing: 6) {
-            if updates.availableVersion != nil || updates.state == .downloading || updates.state == .installing {
-                Button { if updates.availableVersion != nil { updates.install() } } label: {
-                    HStack(spacing: 4) {
-                        Sym(name: "arrow.down.to.line", size: 10, color: .black)
-                        Text(updatePillTitle).lineLimit(1).fixedSize()
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.black)
-                    .padding(.horizontal, 9)
-                    .frame(height: 20)
-                    .background(Color.green, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(PressScaleStyle())
-                .help(updates.availableVersion.map { "Install Brim \($0); Brim restarts when it's done" } ?? "Updating Brim")
-            }
-            if updates.availableVersion == nil && updates.state != .downloading && updates.state != .installing {
-                Text(Date.now, format: .dateTime.hour().minute())
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundColor(.white.opacity(0.6))
-                    .allowsHitTesting(false)
-            }
-            BatteryBadge(battery: vm.battery).allowsHitTesting(false)
-            settingsButton
-        }
     }
 }
 
@@ -172,47 +135,6 @@ final class HoverFlag: ObservableObject {
 struct Hairline: View {
     var body: some View {
         Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).padding(.vertical, 6)
-    }
-}
-
-extension ExpandedView {
-    var updatePillTitle: String {
-        switch updates.state {
-        case .available(let v): return "Update to \(v)"
-        case .downloading: return "Downloading…"
-        case .installing: return "Installing…"
-        default: return "Update"
-        }
-    }
-}
-
-struct BatteryBadge: View {
-    @ObservedObject var battery: BatteryMonitor
-    var body: some View {
-        if let pct = battery.percent {
-            HStack(spacing: 4) {
-                Text("\(pct)%").font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                if battery.isPluggedIn || battery.isCharging {
-                    // On the charger (charging, or holding at a limit): green battery with a white bolt.
-                    Image(systemName: "battery.100.bolt")
-                        .font(.system(size: 12, weight: .regular))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .green)
-                        .help(battery.isCharging ? "Charging" : "Plugged in")
-                } else {
-                    Sym(name: symbol(pct), size: 12, weight: .regular, color: pct <= 20 ? .red : .white)
-                }
-            }
-        }
-    }
-    private func symbol(_ p: Int) -> String {
-        switch p {
-        case 88...: return "battery.100"
-        case 63...: return "battery.75"
-        case 38...: return "battery.50"
-        case 13...: return "battery.25"
-        default: return "battery.0"
-        }
     }
 }
 
