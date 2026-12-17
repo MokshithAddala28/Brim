@@ -48,6 +48,9 @@ typing, hovers and drops, and saves PNG snapshots. See `Sources/Brim/SelfTest.sw
 ```sh
 ./install.sh      # builds, then installs to /Applications and restarts Brim
 ```
+If face unlock is on, the installed Brim hands its saved password to the new build (as the
+built-in updater does), so you aren't asked for it again. That needs both builds signed with
+the same certificate (`Tools/setup-signing.sh`).
 
 To share it: `./make-dmg.sh` makes `dist/Brim-<version>.dmg` (drag Brim to Applications).
 It is not notarized by Apple, so on another Mac the first open needs
