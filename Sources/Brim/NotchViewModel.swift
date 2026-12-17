@@ -154,7 +154,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Whether Home shows the camera at the current size.
     var cameraOnHome: Bool {
-        panelSize == .small && settings.compactCard == .camera
+        panelSize == .medium || settings.compactCard == .camera
     }
 
     private func updateCamera() {
@@ -187,7 +187,7 @@ final class NotchViewModel: ObservableObject {
         Haptic.notchOpened()
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
-        if tab == .calendar || (tab == .home && panelSize != .small) { calendar.reload() }
+        if tab == .calendar { calendar.reload() }
         if tab == .sound { audio.reload(); appVolumes.recheckAccess() }
         if tab == .drives { drives.reload() }
         camera.refreshAccess()
@@ -273,7 +273,7 @@ final class NotchViewModel: ObservableObject {
         let base: CGFloat
         switch panelSize {
         case .small: base = max(460, notchSize.width + 270) // 460 x 144: picked from side-by-side renders
-        case .medium: base = max(520, notchSize.width + 330) // about the size of the reference pictures
+        case .medium: base = max(450, notchSize.width + 260) // music and a square mirror: picked from side-by-side renders // about the size of the reference pictures
         }
         // Never too narrow for the tab icons beside the camera.
         let h = headerTabs
@@ -310,7 +310,7 @@ final class NotchViewModel: ObservableObject {
         let cal = calendar
         if began {
             snapWork?.cancel(); snapWork = nil
-            swipeActive = isExpanded && (tab == .calendar || (tab == .home && panelSize == .medium)) && !isDragging
+            swipeActive = isExpanded && tab == .calendar && !isDragging
                 && weekStripFrame.insetBy(dx: -6, dy: -10).contains(point)
             if swipeActive { cal.finishSettle(); swipeLocked = false }
         }

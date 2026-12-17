@@ -158,7 +158,7 @@ struct SettingsDetail: View {
                 }
             }
             .padding(.vertical, 4)
-            note("How big the notch gets when you move the pointer to it. Compact shows music with a timer or mirror; Standard shows music with your calendar.")
+            note("How big the notch gets when you move the pointer to it. Compact shows music with a timer or mirror; Standard shows music with the camera mirror.")
             if settings.panelSize == .small {
                 Picker("Next to music in Compact", selection: $settings.compactCard) {
                     ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }

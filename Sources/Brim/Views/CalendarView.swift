@@ -11,7 +11,7 @@ struct CalendarView: View {
         } else {
             HStack(spacing: 14) {
                 AgendaCard(cal: cal)
-                DayList(cal: cal).frame(width: 196)
+                DayList(cal: cal).frame(width: 178)
             }
         }
     }
@@ -55,11 +55,11 @@ private struct AgendaCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(cal.selectedDay, format: .dateTime.month(.abbreviated))
-                        .font(.system(size: 21, weight: .bold))
+                        .font(.system(size: 20, weight: .bold)).fixedSize()
                     Text(cal.selectedDay, format: .dateTime.year())
-                        .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.4))
-                        .padding(.leading, 4)
-                    Spacer()
+                        .font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(0.4))
+                        .fixedSize().padding(.leading, 3)
+                    Spacer(minLength: 2)
                     smallIcon("plus") { cal.isAddingEvent ? cal.cancelAddEvent() : cal.beginAddEvent() }
                         .help("Add an event")
                     smallIcon("chevron.left") { cal.page(by: -1) }
@@ -82,11 +82,10 @@ private struct AgendaCard: View {
 
 /// Last, this, and next week side by side; the visible one is in the middle. A
 /// two-finger swipe over it moves day by day (see `NotchViewModel.handleScroll`),
-/// so the neighbouring week slides into view. Used on the Calendar tab and Home.
+/// so the neighbouring week slides into view.
 struct WeekStrip: View {
     @ObservedObject var cal: CalendarStore
-    /// Narrow: one-letter weekdays, for Home where the strip shares the row with the month.
-    var narrow = false
+    static let blue = Color(red: 0.04, green: 0.52, blue: 1)
 
     var body: some View {
         GeometryReader { g in
@@ -113,7 +112,7 @@ struct WeekStrip: View {
     }
 
     private func weekRow(_ start: Date) -> some View {
-        HStack(spacing: narrow ? 0 : 4) {
+        HStack(spacing: 4) {
             ForEach(cal.weekDays(from: start), id: \.self) { day in
                 let selected = Calendar.current.isDate(day, inSameDayAs: cal.selectedDay)
                 let today = Calendar.current.isDateInToday(day)
@@ -121,18 +120,18 @@ struct WeekStrip: View {
                     cal.selectedDay = day
                 } label: {
                     VStack(spacing: 1) {
-                        Text(day, format: .dateTime.weekday(narrow ? .narrow : .abbreviated))
+                        Text(day, format: .dateTime.weekday(.abbreviated))
                             .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
-                            .foregroundColor(selected ? CalendarGlance.blue : .white.opacity(0.4))
+                            .foregroundColor(selected ? WeekStrip.blue : .white.opacity(0.4))
                         Text(day, format: .dateTime.day())
-                            .font(.system(size: narrow ? 14 : 15, weight: .bold).monospacedDigit())
-                            .foregroundColor(selected ? CalendarGlance.blue : (today ? Color(red: 1, green: 0.42, blue: 0.4) : .white))
-                        Circle().fill(cal.hasEvents(on: day) ? CalendarGlance.blue : .clear)
+                            .font(.system(size: 15, weight: .bold).monospacedDigit())
+                            .foregroundColor(selected ? WeekStrip.blue : (today ? Color(red: 1, green: 0.42, blue: 0.4) : .white))
+                        Circle().fill(cal.hasEvents(on: day) ? WeekStrip.blue : .clear)
                             .frame(width: 4, height: 4)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)
-                    .background(selected ? CalendarGlance.blue.opacity(0.16) : Color.clear,
+                    .background(selected ? WeekStrip.blue.opacity(0.16) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }

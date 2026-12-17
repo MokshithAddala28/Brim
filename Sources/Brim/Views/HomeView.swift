@@ -18,10 +18,10 @@ struct HomeView: View {
                 }
             }
         case .medium:
-            // Music and the calendar, like the reference pictures: no dividers, spacing separates them.
+            // Music and a square camera mirror; the calendar has its own tab.
             HStack(spacing: 16) {
                 NowPlayingCard(np: vm.nowPlaying)
-                CalendarGlance(cal: vm.calendar).frame(width: 218)
+                CameraCard(camera: vm.camera).frame(width: 100, height: 100)
             }
         }
     }
@@ -173,56 +173,5 @@ struct CameraCard: View {
     private var buttonTitle: String {
         if camera.isRunning || camera.wantsOn { return "Turn off" }
         return camera.access == .denied ? "Open Settings" : "Turn on"
-    }
-}
-
-/// Big month beside the week (two-finger swipe moves day by day, like the Calendar
-/// tab), then the selected day's first events.
-struct CalendarGlance: View {
-    @ObservedObject var cal: CalendarStore
-    static let blue = Color(red: 0.04, green: 0.52, blue: 1)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 6) {
-                Text(cal.selectedDay, format: .dateTime.month(.abbreviated))
-                    .font(.system(size: 21, weight: .bold))
-                    .fixedSize()
-                WeekStrip(cal: cal, narrow: true)
-            }
-            agenda.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-    }
-
-    @ViewBuilder private var agenda: some View {
-        let events = cal.eventsForSelectedDay
-        if cal.eventAccess != .granted {
-            empty("calendar.badge.exclamationmark", "Calendar access is off")
-        } else if events.isEmpty {
-            empty("calendar.badge.checkmark",
-                  Calendar.current.isDateInToday(cal.selectedDay) ? "Nothing for today" : "Nothing this day")
-        } else {
-            FadingScroll {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(events) { e in
-                        HStack(spacing: 6) {
-                            Capsule().fill(e.color).frame(width: 3, height: 13)
-                            Text(e.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(e.isAllDay ? "All day" : e.start.formatted(date: .omitted, time: .shortened))
-                                .font(.system(size: 10.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func empty(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 6) {
-            Sym(name: symbol, size: 13, weight: .regular, color: .white.opacity(0.4))
-            Text(text).font(.system(size: 11.5, weight: .semibold)).foregroundColor(.white.opacity(0.45))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

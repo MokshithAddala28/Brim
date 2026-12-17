@@ -37,7 +37,7 @@ struct SystemView: View {
     private var graph: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                SectionLabel(text: "Last minute")
+                SectionLabel(text: "Last minute").lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
                 legend("CPU", .cpuGauge)
                 if system.gpu != nil { legend("GPU", .gpuGauge) }

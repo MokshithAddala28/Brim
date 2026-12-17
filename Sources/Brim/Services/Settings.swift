@@ -29,7 +29,7 @@ final class Settings: ObservableObject {
         case small = "Compact", medium = "Standard"
         var id: String { rawValue }
         var detail: String {
-            self == .small ? "Music with a timer or mirror" : "Music and your calendar"
+            self == .small ? "Music with a timer or mirror" : "Music and the camera mirror"
         }
     }
 

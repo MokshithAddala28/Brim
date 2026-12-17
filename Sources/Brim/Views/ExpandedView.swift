@@ -283,7 +283,7 @@ struct TabStrip: View {
             vm.tab = t
             if let c = vm.convert, !c.isWorking { vm.convert = nil }
         }
-        if t == .calendar || t == .home { vm.calendar.reload() }
+        if t == .calendar { vm.calendar.reload() }
     }
 }
 
