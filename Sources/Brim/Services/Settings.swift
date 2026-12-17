@@ -73,7 +73,6 @@ final class Settings: ObservableObject {
     @Published var showClipboard: Bool { didSet { save(showClipboard, "showClipboard") } }
     @Published var showShelf: Bool { didSet { save(showShelf, "showShelf") } }
     @Published var showAI: Bool { didSet { save(showAI, "showAI") } }
-    @Published var showCamera: Bool { didSet { save(showCamera, "showCamera") } }
     @Published var showSystem: Bool { didSet { save(showSystem, "showSystem") } }
     @Published var showSound: Bool { didSet { save(showSound, "showSound") } }
     @Published var showDrives: Bool { didSet { save(showDrives, "showDrives") } }
@@ -120,7 +119,6 @@ final class Settings: ObservableObject {
         showClipboard = b("showClipboard", true)
         showShelf = b("showShelf", true)
         showAI = b("showAI", true)
-        showCamera = b("showCamera", true)
         showSystem = b("showSystem", true)
         showSound = b("showSound", true)
         showDrives = b("showDrives", true)
@@ -167,7 +165,7 @@ final class Settings: ObservableObject {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer
         activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
-        showCalendar = true; showClipboard = true; showShelf = true; showAI = true; showCamera = true
+        showCalendar = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         focusMinutes = 25; shortBreakMinutes = 5; longBreakMinutes = 15; sessionsBeforeLongBreak = 4
         autoStartNext = false; pomodoroSound = true; clipboardLimit = 40

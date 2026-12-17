@@ -12,13 +12,14 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
-- **Brick, the notch pet**: a little boxy line-art cat beside the camera that reacts to your Mac. He dances to music, frowns along while you focus, cheers when a Pomodoro ends, smiles at the charger, sweats when the CPU is busy and dozes when the battery is low or it's very late. Turn him off in Settings, under Notch. Idle, he only redraws when he blinks, glances or flicks his tail (about 0.2% CPU); dancing costs about 3%.
+- **Brick, the notch pet**: a little boxy line-art cat that pops up beside the camera while music plays (bobbing along, sweating if the CPU is busy) and when you plug in the charger. Turn him off in Settings, under Notch.
 - **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.
 - **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots; lengths in Settings.
+- **Home** (Standard): the playing song with its album and app, a strip of the days around today with your next events, and a round card: tap the ring to start the Pomodoro, or pick the camera mirror instead in Settings.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.
 - **Face unlock (beta):** off until you set it up in Settings. At the lock screen, Brim recognises you and types your password for you. It asks for a blink only when it isn't sure you're really there. Everything stays on your Mac: no pictures are saved, and the password is kept in your keychain. It's less secure than Touch ID, because a good photo or video of you might get through. Needs macOS 14. Turn it off before deleting Brim, so the password is removed too.
 - **Tabs**: click an icon, or press and slide across the strip to flick through the pages.
-- **Three sizes**: Compact (one short row: music plus a timer or the camera mirror), Standard, or Large (adds CPU, GPU and sound controls to Home and gives every tab more room). Turning tabs off makes the notch narrower.
+- **Three sizes**: Compact (one short row: music plus a timer or the camera mirror), Standard (music, calendar and the round card), or Large (adds CPU, GPU and sound controls to Home and gives every tab more room). Turning tabs off makes the notch narrower.
 - **System**: CPU, GPU and memory gauges with a graph of the last minute. Reads take about 0.04 ms, every 2 seconds in the background and every second while you look.
 - **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
 - **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.

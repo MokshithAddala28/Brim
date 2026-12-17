@@ -124,9 +124,9 @@ enum SelfTest {
                 log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
             case "fakecal": vm.calendar.loadSample()
             case "fakemusic": vm.nowPlaying.debugSample()
-            case "petmood": vm.petTestMood = parts.count > 1 ? PetMood(rawValue: parts[1]) : nil; log += "pet: \(vm.petMood().rawValue)\n"
+            case "petmood": vm.petTestMood = parts.count > 1 ? PetMood(rawValue: parts[1]) : nil; log += "pet: \(vm.petMood()?.rawValue ?? "hidden")\n"
             case "petframes": // petframes <mood> <count>: frames at 30 fps, 12x size, for a preview GIF
-                let mood = PetMood(rawValue: parts[1]) ?? .idle
+                let mood = PetMood(rawValue: parts[1]) ?? .music
                 for i in 0..<(Int(parts[2]) ?? 30) {
                     let view = PetCanvas(mood: mood, t: 1000 + Double(i) / 30)
                         .frame(width: 60 * 6, height: 34 * 6).background(Color.black)
@@ -181,7 +181,6 @@ enum SelfTest {
                 case "haptic": st.hapticStrength = Settings.HapticStrength(rawValue: v.capitalized) ?? .medium
                 case "opendelay": st.openDelay = Settings.OpenDelay(rawValue: v.capitalized) ?? .instant
                 case "starttab": st.startTab = v == "home" ? .home : .last
-                case "camera": st.showCamera = v == "on"
                 case "pet": st.showPet = v == "on"
                 case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
                 case "calendar": st.showCalendar = v == "on"

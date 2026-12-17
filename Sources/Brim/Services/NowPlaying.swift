@@ -21,6 +21,7 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var player: Player?
     @Published private(set) var title = ""
     @Published private(set) var artist = ""
+    @Published private(set) var album = ""
     @Published private(set) var isPlaying = false
     @Published private(set) var artwork: NSImage?
     @Published private(set) var duration: Double = 0
@@ -32,7 +33,7 @@ final class NowPlaying: ObservableObject {
 
     /// Self-test only: show a made-up track.
     func debugSample() {
-        player = .music; title = "Northern Lights"; artist = "The Sample Band"; isPlaying = true
+        player = .music; title = "Northern Lights"; artist = "The Sample Band"; album = "Quiet Hours"; isPlaying = true
         duration = 214; basePosition = 63; baseDate = Date()
         artwork = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in
             NSGradient(colors: [.systemTeal, .systemIndigo])?.draw(in: r, angle: -45); return true
@@ -77,9 +78,9 @@ final class NowPlaying: ObservableObject {
         guard isRunning(p) else { if player == p { clear() }; return }
         let src = """
         tell application "\(p.rawValue)"
-            if player state is stopped then return {"", "", "stopped", 0, 0}
+            if player state is stopped then return {"", "", "stopped", 0, 0, ""}
             set t to current track
-            return {name of t, artist of t, (player state as string), duration of t, player position}
+            return {name of t, artist of t, (player state as string), duration of t, player position, album of t}
         end tell
         """
         guard let d = Script.run(src), d.numberOfItems >= 5 else { return }
@@ -92,6 +93,7 @@ final class NowPlaying: ObservableObject {
         player = p
         title = d.atIndex(1)?.stringValue ?? ""
         artist = d.atIndex(2)?.stringValue ?? ""
+        album = d.numberOfItems >= 6 ? d.atIndex(6)?.stringValue ?? "" : ""
         isPlaying = playing
         var dur = d.atIndex(4)?.doubleValue ?? 0
         if p == .spotify { dur /= 1000 }
@@ -131,7 +133,7 @@ final class NowPlaying: ObservableObject {
     }
 
     private func clear() {
-        player = nil; title = ""; artist = ""; isPlaying = false
+        player = nil; title = ""; artist = ""; album = ""; isPlaying = false
         artwork = nil; artworkKey = ""; duration = 0; basePosition = 0
     }
 

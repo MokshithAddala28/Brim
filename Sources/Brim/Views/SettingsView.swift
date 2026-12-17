@@ -158,13 +158,11 @@ struct SettingsDetail: View {
                 }
             }
             .padding(.vertical, 4)
-            note("How big the notch gets when you move the pointer to it. Compact is one short row of music and a timer or mirror; Large adds CPU, GPU and sound controls to Home and gives every tab more room.")
-            if settings.panelSize == .small {
-                Picker("Next to music in Compact", selection: $settings.compactCard) {
-                    ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+            note("How big the notch gets when you move the pointer to it. Compact is one short row of music and a timer or mirror; Standard adds your calendar; Large adds CPU, GPU and sound controls to Home and gives every tab more room.")
+            Picker("Round card on Home", selection: $settings.compactCard) {
+                ForEach(Settings.CompactCard.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
         } header: { Text("Size when open") }
 
         Section {
@@ -182,7 +180,7 @@ struct SettingsDetail: View {
             Toggle(isOn: $settings.showPet) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Brick, the notch pet")
-                    Text("Lives beside the camera and reacts to your Mac: dances to music, focuses with your timer, cheers when it ends, sweats when the CPU is busy, dozes when the battery is low.")
+                    Text("Pops up beside the camera while music plays (and sweats if the CPU is busy) or when you plug in the charger.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
@@ -203,11 +201,6 @@ struct SettingsDetail: View {
             tabToggle(.drives, $settings.showDrives, detail: "Only appears while a drive or disk image is connected")
         } header: { Text("Tabs in the notch") } footer: {
             note("Turning tabs off makes the notch narrower.")
-        }
-        Section {
-            Toggle("Camera mirror", isOn: $settings.showCamera)
-        } header: { Text("Home") } footer: {
-            note("For Standard and Large. Compact has its own choice under Notch.")
         }
     }
 

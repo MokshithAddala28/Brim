@@ -69,8 +69,8 @@ struct ExpandedView: View {
             .frame(width: wingWidth, alignment: .leading)
             Spacer(minLength: 0)
             Group {
-                if vm.panelSize == .small {
-                    compactStatus
+                if vm.panelSize != .large {
+                    splitStatus
                 } else {
                     status
                 }
@@ -80,12 +80,12 @@ struct ExpandedView: View {
         .frame(height: vm.headerHeight)
     }
 
-    /// Compact: the rest of the tabs, then the update button if one is waiting, then the gear.
-    private var compactStatus: some View {
+    /// Compact and Standard: the rest of the tabs, then the update button if one is waiting, then the gear.
+    private var splitStatus: some View {
         HStack(spacing: 0) {
-            if !vm.isDragging { TabStrip(vm: vm, tabs: vm.headerTabs.right) }
             Spacer(minLength: 0)
-            if vm.compactUpdateShown {
+            if !vm.isDragging { TabStrip(vm: vm, tabs: vm.headerTabs.right) }
+            if vm.splitUpdateShown {
                 Button { if updates.availableVersion != nil { updates.install() } } label: {
                     Sym(name: "arrow.down.circle.fill", size: 12, color: .green)
                         .frame(width: 21, height: 21)
@@ -302,18 +302,18 @@ struct TabStrip: View {
                 let selected = vm.tab == t
                 Button { select(t) } label: {
                     HStack(spacing: 5) {
-                        Sym(name: t.symbol, size: 10.5, color: selected ? .black : .white.opacity(0.6))
+                        Sym(name: t.symbol, size: 11, color: selected ? .white : .white.opacity(0.55))
                         if selected && titles {
-                            Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundColor(.black)
+                            Text(t.title).font(.system(size: 12, weight: .semibold)).foregroundColor(.white)
                                 .lineLimit(1).fixedSize()
                         }
                     }
                     .padding(.horizontal, selected && titles ? 8 : 0)
                     .frame(minWidth: 23)
-                    .frame(height: 21)
+                    .frame(height: 23)
                     .background {
                         if selected {
-                            Capsule().fill(Color.white).matchedGeometryEffect(id: "selected", in: ns)
+                            Capsule().fill(Color.white.opacity(0.16)).matchedGeometryEffect(id: "selected", in: ns)
                         }
                     }
                     .contentShape(Capsule())
@@ -361,7 +361,7 @@ struct TabStrip: View {
             vm.tab = t
             if let c = vm.convert, !c.isWorking { vm.convert = nil }
         }
-        if t == .calendar { vm.calendar.reload() }
+        if t == .calendar || t == .home { vm.calendar.reload() }
     }
 }
 

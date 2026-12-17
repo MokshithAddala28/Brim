@@ -63,7 +63,7 @@ struct CollapsedView: View {
     }
 
     @ViewBuilder private var leading: some View {
-        if vm.settings.showPet {
+        if vm.petMood() != nil {
             // Brick acts out the live activity (dancing, focusing, cheering...) in place of its icon.
             NotchPet(vm: vm, system: vm.system, height: vm.petHeight)
         } else {

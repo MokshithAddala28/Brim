@@ -9,10 +9,10 @@ struct HomeView: View {
         case .small:
             // One short row: the whole island stays small.
             HStack(spacing: 10) {
-                NowPlayingCard(np: vm.nowPlaying, compact: true, mini: true)
+                NowPlayingCard(np: vm.nowPlaying, mini: true)
                 Hairline()
                 if settings.compactCard == .camera {
-                    CameraCard(camera: vm.camera, mini: true).frame(width: 112)
+                    CameraCard(camera: vm.camera).frame(width: 112)
                 } else {
                     MiniTimerCard(pomo: vm.pomodoro).frame(width: 98)
                 }
@@ -39,16 +39,20 @@ struct HomeView: View {
         }
     }
 
-    /// The Standard page, also the top half of the Large one.
+    /// The Standard page, also the top half of the Large one: music, the next few
+    /// days, and a round timer or mirror. No dividers; spacing separates them.
     private var mainRow: some View {
-        HStack(spacing: 12) {
-            NowPlayingCard(np: vm.nowPlaying, compact: settings.showCamera)
-            Hairline()
-            PomodoroCard(pomo: vm.pomodoro).frame(width: 168)
-            if settings.showCamera {
-                Hairline()
-                CameraCard(camera: vm.camera).frame(width: 118)
+        HStack(spacing: 18) {
+            NowPlayingCard(np: vm.nowPlaying)
+            CalendarGlance(cal: vm.calendar).frame(width: 224)
+            Group {
+                if settings.compactCard == .camera {
+                    CameraCard(camera: vm.camera).clipShape(Circle())
+                } else {
+                    RoundTimer(pomo: vm.pomodoro)
+                }
             }
+            .frame(width: 82, height: 82)
         }
     }
 }
@@ -80,8 +84,7 @@ struct MiniTimerCard: View {
 
 struct NowPlayingCard: View {
     @ObservedObject var np: NowPlaying
-    var compact: Bool
-    /// Compact page: smaller artwork, no times under the bar.
+    /// Compact page: one row with a thin progress bar.
     var mini = false
 
     var body: some View {
@@ -109,20 +112,31 @@ struct NowPlayingCard: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             } else if np.hasTrack {
-                HStack(spacing: 10) {
-                    ArtworkView(image: np.artwork, size: compact ? 72 : 90, radius: NotchViewModel.innerRadius)
-                        .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(np.title).font(.system(size: 13.5, weight: .bold)).lineLimit(1)
-                        Text(np.artist).font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
-                        progress
-                        HStack(spacing: compact ? 4 : 10) {
-                            IconButton(symbol: "backward.fill", size: 12) { np.previous() }
-                            IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 15) { np.playPause() }
-                            IconButton(symbol: "forward.fill", size: 12) { np.next() }
+                HStack(spacing: 14) {
+                    ZStack(alignment: .bottomTrailing) {
+                        ArtworkView(image: np.artwork, size: 92, radius: 10)
+                            .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
+                        if let icon = playerIcon {
+                            Image(nsImage: icon).resizable().frame(width: 28, height: 28)
+                                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                                .offset(x: 7, y: 7)
                         }
-                        .frame(maxWidth: .infinity)
                     }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(np.title).font(.system(size: 15, weight: .bold)).lineLimit(2)
+                        Text(np.artist).font(.system(size: 12.5, weight: .medium)).foregroundColor(.white.opacity(0.75)).lineLimit(1)
+                        if !np.album.isEmpty {
+                            Text(np.album).font(.system(size: 12.5)).foregroundColor(.white.opacity(0.45)).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        HStack(spacing: 12) {
+                            IconButton(symbol: "backward.end.fill", size: 13) { np.previous() }
+                            IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 17) { np.playPause() }
+                            IconButton(symbol: "forward.end.fill", size: 13) { np.next() }
+                        }
+                        .padding(.leading, -6)
+                    }
+                    .padding(.vertical, 2)
                 }
                 .frame(maxHeight: .infinity)
             } else {
@@ -137,6 +151,13 @@ struct NowPlayingCard: View {
         }
     }
 
+    /// The playing app's icon, badged on the artwork.
+    private var playerIcon: NSImage? {
+        guard let id = np.player?.bundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
     private var progress: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let pos = np.position(at: ctx.date)
@@ -149,71 +170,6 @@ struct NowPlayingCard: View {
                     }
                 }
                 .frame(height: 4)
-                if !mini {
-                    HStack {
-                        Text(TimeFormat.clock(pos))
-                        Spacer()
-                        Text("-" + TimeFormat.clock(max(0, np.duration - pos)))
-                    }
-                    .font(.system(size: 9.5, weight: .medium).monospacedDigit())
-                    .foregroundColor(.white.opacity(0.5))
-                }
-            }
-        }
-    }
-}
-
-struct PomodoroCard: View {
-    @ObservedObject var pomo: PomodoroTimer
-    @ObservedObject var settings = Settings.shared
-
-    var body: some View {
-        let color = pomo.phase.color
-        Card {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
-                    Sym(name: pomo.phase.symbol, size: 11, color: color)
-                    Text(headline).font(.system(size: 11, weight: .semibold)).foregroundColor(color).lineLimit(1)
-                    Spacer(minLength: 0)
-                    sessionDots(color)
-                }
-                HStack(spacing: 10) {
-                    ZStack {
-                        Circle().stroke(color.opacity(0.2), lineWidth: 5)
-                        Circle().trim(from: 0, to: max(0.001, pomo.progress))
-                            .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.linear(duration: 0.5), value: pomo.remaining)
-                        Text(TimeFormat.clock(pomo.remaining))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                    }
-                    .frame(width: 60, height: 60)
-                    VStack(spacing: 6) {
-                        Button(pomo.isRunning ? "Pause" : (pomo.isActive ? "Resume" : "Start")) { pomo.toggle() }
-                            .buttonStyle(FilledPillStyle(color: color, textColor: .black))
-                        HStack(spacing: 6) {
-                            Button("Skip") { pomo.skip() }
-                                .buttonStyle(FilledPillStyle(color: .white.opacity(0.12), small: true))
-                            Button("Reset") { pomo.reset() }
-                                .buttonStyle(FilledPillStyle(color: .white.opacity(0.12), small: true))
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .frame(maxHeight: .infinity)
-            }
-        }
-    }
-
-    private var headline: String {
-        if let done = pomo.justFinished { return done == .focus ? "Focus done: break time" : "Break over" }
-        return pomo.phase == .focus ? "Focus \(pomo.sessionNumber) of \(settings.sessionsBeforeLongBreak)" : pomo.phase.rawValue
-    }
-
-    private func sessionDots(_ color: Color) -> some View {
-        HStack(spacing: 3) {
-            ForEach(0..<settings.sessionsBeforeLongBreak, id: \.self) { i in
-                Circle().fill(i < pomo.completedFocus ? color : Color.white.opacity(0.18)).frame(width: 5, height: 5)
             }
         }
     }
@@ -221,14 +177,8 @@ struct PomodoroCard: View {
 
 struct CameraCard: View {
     @ObservedObject var camera: CameraPreview
-    /// Compact page: no words, the whole card turns the mirror on and off.
-    var mini = false
-
+    /// No words: the whole card turns the mirror on and off.
     var body: some View {
-        if mini { miniBody } else { fullBody }
-    }
-
-    private var miniBody: some View {
         Button { camera.toggle() } label: {
             ZStack {
                 if camera.isRunning && camera.problem == nil {
@@ -249,42 +199,111 @@ struct CameraCard: View {
         .accessibilityLabel("Camera mirror, " + buttonTitle)
     }
 
-    private var fullBody: some View {
-        ZStack(alignment: .bottom) {
-            if camera.isRunning && camera.problem == nil {
-                CameraPreviewView(layer: camera.previewLayer)
-            } else {
-                VStack(spacing: 7) {
-                    Sym(name: camera.access == .noCamera ? "video.slash.fill" : "web.camera.fill", size: 18,
-                        weight: .regular, color: .white.opacity(0.5))
-                    Text("Mirror").font(.system(size: 11.5, weight: .semibold))
-                    Text(detail).font(.system(size: 10)).foregroundColor(.white.opacity(0.5))
-                        .multilineTextAlignment(.center).padding(.horizontal, 8)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.bottom, 22)
-            }
-            if camera.access != .noCamera {
-                Button(buttonTitle) { camera.toggle() }
-                    .buttonStyle(FilledPillStyle(color: camera.isRunning ? .black.opacity(0.55) : .white.opacity(0.14), small: true))
-                    .padding(.bottom, 6)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
-    }
-
-    private var detail: String {
-        if let p = camera.problem { return p }
-        switch camera.access {
-        case .noCamera: return "No camera found"
-        case .denied: return "Camera access is off"
-        default: return "Check yourself before a call"
-        }
-    }
-
     private var buttonTitle: String {
         if camera.isRunning || camera.wantsOn { return "Turn off" }
         return camera.access == .denied ? "Open Settings" : "Turn on"
+    }
+}
+
+/// Big month, the five days around today, and the selected day's first events.
+struct CalendarGlance: View {
+    @ObservedObject var cal: CalendarStore
+    static let blue = Color(red: 0.04, green: 0.52, blue: 1)
+
+    var body: some View {
+        let c = Calendar.current
+        let today = c.startOfDay(for: Date())
+        let days = (-2...2).compactMap { c.date(byAdding: .day, value: $0, to: today) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 0) {
+                Text(cal.selectedDay, format: .dateTime.month(.abbreviated))
+                    .font(.system(size: 26, weight: .bold))
+                    .frame(width: 62, alignment: .leading)
+                ForEach(days, id: \.self) { d in day(d, today: today).frame(maxWidth: .infinity) }
+            }
+            agenda.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(.top, 2)
+    }
+
+    private func day(_ d: Date, today: Date) -> some View {
+        let c = Calendar.current
+        let selected = c.isDate(d, inSameDayAs: cal.selectedDay)
+        let weekend = c.isDateInWeekend(d)
+        return Button { cal.selectedDay = d } label: {
+            VStack(spacing: 1) {
+                Text(d, format: .dateTime.weekday(.abbreviated))
+                    .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
+                    .foregroundColor(selected ? Self.blue : .white.opacity(0.4))
+                Text(d, format: .dateTime.day(.twoDigits))
+                    .font(.system(size: 18, weight: .bold).monospacedDigit())
+                    .foregroundColor(selected ? Self.blue : weekend ? Color(red: 1, green: 0.4, blue: 0.4).opacity(0.8) : .white)
+                Circle().fill(cal.hasEvents(on: d) ? Self.blue : .clear).frame(width: 4, height: 4)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(d, format: .dateTime.weekday(.wide).day().month(.wide)))
+    }
+
+    @ViewBuilder private var agenda: some View {
+        let events = cal.eventsForSelectedDay
+        if cal.eventAccess != .granted {
+            empty("calendar.badge.exclamationmark", "Calendar access is off")
+        } else if events.isEmpty {
+            empty("calendar.badge.checkmark",
+                  Calendar.current.isDateInToday(cal.selectedDay) ? "Nothing for today" : "Nothing this day")
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(events.prefix(2)) { e in
+                    HStack(spacing: 7) {
+                        Capsule().fill(e.color).frame(width: 3, height: 14)
+                        Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(e.isAllDay ? "All day" : e.start.formatted(date: .omitted, time: .shortened))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
+                    }
+                }
+                if events.count > 2 {
+                    Text("+\(events.count - 2) more").font(.system(size: 10.5, weight: .medium)).foregroundColor(.white.opacity(0.4))
+                }
+            }
+        }
+    }
+
+    private func empty(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 7) {
+            Sym(name: symbol, size: 14, weight: .regular, color: .white.opacity(0.4))
+            Text(text).font(.system(size: 12.5, weight: .semibold)).foregroundColor(.white.opacity(0.45))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Pomodoro as one ring: tap to start or pause.
+struct RoundTimer: View {
+    @ObservedObject var pomo: PomodoroTimer
+
+    var body: some View {
+        let color = pomo.phase.color
+        Button { pomo.toggle() } label: {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.06))
+                Circle().stroke(color.opacity(0.2), lineWidth: 5)
+                Circle().trim(from: 0, to: max(0.001, pomo.progress))
+                    .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 0.5), value: pomo.remaining)
+                VStack(spacing: 2) {
+                    Text(TimeFormat.clock(pomo.remaining))
+                        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                    Sym(name: pomo.isRunning ? "pause.fill" : "play.fill", size: 9, color: color)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .help(pomo.phase.rawValue + (pomo.isRunning ? ": click to pause" : ": click to start"))
+        .accessibilityLabel(pomo.isRunning ? "Pause timer" : "Start timer")
     }
 }

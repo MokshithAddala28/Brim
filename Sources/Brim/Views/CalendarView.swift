@@ -135,18 +135,18 @@ private struct AgendaCard: View {
                     cal.selectedDay = day
                 } label: {
                     VStack(spacing: 1) {
-                        Text(day, format: .dateTime.weekday(.narrow))
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundColor(selected ? .black.opacity(0.6) : .white.opacity(0.45))
+                        Text(day, format: .dateTime.weekday(.abbreviated))
+                            .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
+                            .foregroundColor(selected ? CalendarGlance.blue : .white.opacity(0.4))
                         Text(day, format: .dateTime.day())
-                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                            .foregroundColor(selected ? .black : (today ? .red : .white))
-                        Circle().fill(cal.hasEvents(on: day) ? (selected ? Color.black.opacity(0.5) : Color.white.opacity(0.6)) : .clear)
-                            .frame(width: 3, height: 3)
+                            .font(.system(size: 14, weight: .bold).monospacedDigit())
+                            .foregroundColor(selected ? CalendarGlance.blue : (today ? .red : .white))
+                        Circle().fill(cal.hasEvents(on: day) ? CalendarGlance.blue : .clear)
+                            .frame(width: 4, height: 4)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 1)
-                    .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(selected ? CalendarGlance.blue.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScaleStyle())

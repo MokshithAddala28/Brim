@@ -154,7 +154,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Whether Home shows the camera at the current size.
     var cameraOnHome: Bool {
-        panelSize == .small ? settings.compactCard == .camera : settings.showCamera
+        settings.compactCard == .camera
     }
 
     private func updateCamera() {
@@ -187,7 +187,7 @@ final class NotchViewModel: ObservableObject {
         Haptic.notchOpened()
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
-        if tab == .calendar { calendar.reload() }
+        if tab == .calendar || (tab == .home && panelSize != .small) { calendar.reload() }
         if tab == .sound { audio.reload(); appVolumes.recheckAccess() }
         if tab == .drives { drives.reload() }
         camera.refreshAccess()
@@ -223,7 +223,7 @@ final class NotchViewModel: ObservableObject {
         case .music: forActivity = max(notchSize.height + 6, 38)
         case .timer, .timerDone, .charging: forActivity = 64
         }
-        return settings.showPet ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
+        return petMood() != nil ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
     }
 
     /// Brick fills the wing's height, less a little room above and below.
@@ -255,33 +255,34 @@ final class NotchViewModel: ObservableObject {
     static let outerRadius: CGFloat = 20
     static var innerRadius: CGFloat { outerRadius - margin }
 
-    /// Compact puts tab icons on both sides of the camera, the gear after them, and leaves
-    /// out the clock and battery (the menu bar shows those), so the island stays narrow.
+    /// Compact and Standard put tabs on both sides of the camera, the gear after them, and
+    /// leave out the clock and battery (the menu bar shows those), so the island stays narrow.
     var headerTabs: (left: [NotchTab], right: [NotchTab]) {
         let t = visibleTabs
-        guard panelSize == .small else { return (t, []) }
+        guard panelSize != .large else { return (t, []) }
         let k = (t.count + 1) / 2
         return (Array(t.prefix(k)), Array(t.dropFirst(k)))
     }
 
-    /// Compact only: an update is waiting, so the right side shows its button too.
-    var compactUpdateShown: Bool {
+    /// Split header only: an update is waiting, so the right side shows its button too.
+    var splitUpdateShown: Bool {
         let u = UpdateChecker.shared
-        return panelSize == .small && (u.availableVersion != nil || u.state == .downloading || u.state == .installing)
+        return panelSize != .large && (u.availableVersion != nil || u.state == .downloading || u.state == .installing)
     }
 
     var expandedSize: CGSize {
         let base: CGFloat
         switch panelSize {
         case .small: base = max(460, notchSize.width + 270) // 460 x 144: picked from side-by-side renders
-        case .medium: base = max(600, notchSize.width + 430)
+        case .medium: base = max(680, notchSize.width + 490)
         case .large: base = max(760, notchSize.width + 570)
         }
         // Never too narrow for the tab icons beside the camera.
         let h = headerTabs
-        let tabs = panelSize == .small
-            ? CGFloat(max(h.left.count, h.right.count + 1 + (compactUpdateShown ? 1 : 0))) * Self.tabSlot
-            : CGFloat(visibleTabs.count) * Self.tabSlot
+        let tabs = panelSize == .large
+            ? CGFloat(visibleTabs.count) * Self.tabSlot
+            : CGFloat(max(h.left.count, h.right.count + 1 + (splitUpdateShown ? 1 : 0))) * Self.tabSlot
+                + (panelSize == .medium ? Self.tabTitleExtra : 0)
         let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * topRadius + 2 * Self.margin
         return CGSize(width: max(base, needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
     }
@@ -294,7 +295,9 @@ final class NotchViewModel: ObservableObject {
 
     /// The selected tab shows its name only when the strip has room for it.
     var showsTabTitles: Bool {
-        panelSize != .small && headerWingWidth >= CGFloat(visibleTabs.count) * Self.tabSlot + Self.tabTitleExtra
+        let h = headerTabs
+        let icons = CGFloat(max(h.left.count, h.right.count + (h.right.isEmpty ? 0 : 1))) * Self.tabSlot
+        return panelSize != .small && headerWingWidth >= icons + Self.tabTitleExtra
     }
 
     // MARK: Two-finger swipe on the calendar's week strip
