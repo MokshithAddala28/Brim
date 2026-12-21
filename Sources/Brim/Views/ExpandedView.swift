@@ -3,6 +3,8 @@ import SwiftUI
 struct ExpandedView: View {
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var updates = UpdateChecker.shared
+    @StateObject private var scrub = TabScrub()
+    @Namespace private var tabs
 
     /// Width of each side of the header, left and right of the camera.
     private var wingWidth: CGFloat { vm.headerWingWidth }
@@ -58,12 +60,12 @@ struct ExpandedView: View {
         HStack(spacing: 0) {
             Group {
                 if vm.isDragging {
-                    Text("Drop it where you want it to go")
+                    Text("Drop it below")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white.opacity(0.7))
                         .lineLimit(1)
                 } else {
-                    TabStrip(vm: vm, tabs: vm.headerTabs.left)
+                    TabStrip(vm: vm, tabs: vm.headerTabs.left, scrub: scrub, ns: tabs)
                 }
             }
             .frame(width: wingWidth, alignment: .leading)
@@ -71,13 +73,14 @@ struct ExpandedView: View {
             splitStatus.frame(width: wingWidth, alignment: .trailing)
         }
         .frame(height: vm.headerHeight)
+        .coordinateSpace(name: "tabs")
     }
 
     /// Compact and Standard: the rest of the tabs, then the update button if one is waiting, then the gear.
     private var splitStatus: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            if !vm.isDragging { TabStrip(vm: vm, tabs: vm.headerTabs.right) }
+            if !vm.isDragging { TabStrip(vm: vm, tabs: vm.headerTabs.right, scrub: scrub, ns: tabs) }
             if vm.splitUpdateShown {
                 Button { if updates.availableVersion != nil { updates.install() } } label: {
                     Sym(name: "arrow.down.circle.fill", size: 12, color: .green)
@@ -213,8 +216,9 @@ struct TabStrip: View {
     @ObservedObject var vm: NotchViewModel
     /// The tabs in this strip (Compact splits them across both sides of the camera).
     var tabs: [NotchTab]
-    @StateObject private var scrub = TabScrub()
-    @Namespace private var ns
+    /// Shared by both strips, so a drag carries on from one side of the camera to the other.
+    let scrub: TabScrub
+    let ns: Namespace.ID
 
     var body: some View {
         let visible = tabs
@@ -250,14 +254,13 @@ struct TabStrip: View {
                 .accessibilityLabel(t.title)
             }
         }
-        .coordinateSpace(name: "tabs")
         .highPriorityGesture(
             DragGesture(minimumDistance: 3, coordinateSpace: .named("tabs"))
                 .onChanged { g in
                     // Stay put while the pointer is still on the white capsule; it widens to
                     // show its name, so this keeps the choice from flickering as icons shift.
                     if distance(g.location.x, scrub.frames[vm.tab]) == 0 { return }
-                    guard let t = tab(at: g.location.x, in: visible), t != vm.tab else { return }
+                    guard let t = tab(at: g.location.x, in: vm.headerTabs.left + vm.headerTabs.right), t != vm.tab else { return }
                     Haptic.dayScrolled()
                     select(t)
                 }

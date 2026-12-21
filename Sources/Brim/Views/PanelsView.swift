@@ -1,3 +1,4 @@
+import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -61,13 +62,13 @@ struct ShelfView: View {
                 .overlay {
                     VStack(spacing: 4) {
                         Sym(name: "tray.and.arrow.down.fill", size: 20, weight: .regular, color: .white.opacity(targeted ? 1 : 0.7))
-                        Text("Drop files here").font(.system(size: 13, weight: .semibold))
-                        Text("Drag a file up to the notch to park it. Drag it out again when you need it.")
+                        Text("Drop anything here").font(.system(size: 13, weight: .semibold))
+                        Text("Files, photos, links or text. Drag them out again when you need them.")
                             .font(.system(size: 11)).foregroundColor(.white.opacity(0.5))
                     }
                 }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(shelf.urls, id: \.self) { url in ShelfItem(url: url, shelf: shelf) }
@@ -82,7 +83,6 @@ struct ShelfView: View {
                     smallButton("Clear", "xmark") { shelf.clear() }
                 }
             }
-            .padding(.top, 4)
         }
     }
 
@@ -98,21 +98,52 @@ struct ShelfView: View {
     }
 }
 
+/// A small preview of what's in a file (photos show the photo), or its icon until there is one.
+struct FilePicture: View {
+    let url: URL
+    let side: CGFloat
+    @StateObject private var preview = Preview()
+
+    var body: some View {
+        Group {
+            if let i = preview.image {
+                Image(nsImage: i).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            } else {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
+            }
+        }
+        .frame(width: side, height: side)
+        .onAppear { preview.load(url, side) }
+    }
+
+    private final class Preview: ObservableObject {
+        @Published var image: NSImage?
+        func load(_ url: URL, _ side: CGFloat) {
+            guard image == nil, let k = ConvertKind(url: url), [.image, .video, .pdf].contains(k) else { return }
+            let r = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: side, height: side), scale: 2, representationTypes: .thumbnail)
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: r) { [weak self] t, _ in
+                guard let t else { return }
+                DispatchQueue.main.async { self?.image = t.nsImage }
+            }
+        }
+    }
+}
+
 struct ShelfItem: View {
     let url: URL
     @ObservedObject var shelf: Shelf
 
     var body: some View {
-        VStack(spacing: 5) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable().frame(width: 40, height: 40)
-            Text(url.lastPathComponent)
+        VStack(spacing: 4) {
+            FilePicture(url: url, side: 36)
+            Text(Shelf.owns(url) && ["webloc", "txt"].contains(url.pathExtension) ? url.deletingPathExtension().lastPathComponent : url.lastPathComponent)
                 .font(.system(size: 10.5))
-                .lineLimit(2)
+                .lineLimit(1).truncationMode(.middle)
                 .multilineTextAlignment(.center)
                 .frame(width: 78)
         }
-        .padding(6)
+        .padding(4)
         .overlay(alignment: .topTrailing) {
             Button { shelf.remove(url) } label: {
                 Sym(name: "xmark.circle.fill", size: 13, weight: .regular, color: .white.opacity(0.55))
@@ -121,7 +152,7 @@ struct ShelfItem: View {
             .padding(2)
         }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
-        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+        .onDrag { Shelf.provider(for: url) }
         .contextMenu {
             Button("Open") { NSWorkspace.shared.open(url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

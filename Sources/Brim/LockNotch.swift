@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // The lock-screen layer is adapted from FakeID for Mac (MIT, see THIRD_PARTY.md).
@@ -117,7 +118,7 @@ final class LockNotch: ObservableObject {
         let mine = run
         guard isOpen, animated else { remove(); return }
         isOpen = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + LockNotchView.closing) { if self.run == mine { self.remove() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + LockNotchCanvas.closing) { if self.run == mine { self.remove() } }
     }
 
     private func remove() {
@@ -133,7 +134,7 @@ final class LockNotch: ObservableObject {
         if space == 0 { space = sky.makeSpace(level: 400) }
         guard space != 0 else { return nil }
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: .borderless, backing: .buffered, defer: false)
+            let w = LockNotchWindow(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: .borderless, backing: .buffered, defer: false)
             w.isOpaque = false
             w.backgroundColor = .clear
             w.ignoresMouseEvents = true
@@ -141,9 +142,7 @@ final class LockNotch: ObservableObject {
             w.isReleasedWhenClosed = false
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
             w.level = .floating
-            let host = NSHostingView(rootView: LockNotchView(lock: self))
-            host.sizingOptions = []
-            w.contentView = host
+            w.contentView = LockNotchCanvas(lock: self)
             w.alphaValue = 0
             w.orderFrontRegardless()
             sky.move(w.windowNumber, to: space)
@@ -157,15 +156,17 @@ final class LockNotch: ObservableObject {
         guard let screen = NotchGeometry.preferredScreen() else { return }
         let g = NotchGeometry(screen: screen)
         if notch != g.notchSize { notch = g.notchSize }
-        w.setFrame(NSRect(x: g.centerX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height,
-                          width: Self.size.width, height: Self.size.height), display: true)
+        let frame = NSRect(x: g.centerX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height,
+                           width: Self.size.width, height: Self.size.height)
+        if w.frame != frame { w.setFrame(frame, display: true) }
     }
 
     /// Self-test: goes through the same private calls with an invisible window.
     func debugCheck() -> Bool {
         guard let w = prepare() else { return false }
         place(w)
-        let ok = space != 0 && w.alphaValue == 0
+        // Flush with the top of the screen, or there's a gap under the real notch.
+        let ok = space != 0 && w.alphaValue == 0 && w.frame.maxY == NotchGeometry.preferredScreen()?.frame.maxY
         hide(animated: false)
         return ok
     }
@@ -176,55 +177,169 @@ final class LockNotch: ObservableObject {
     func debugSet(_ m: Message?) { successAt = .distantPast; message = m; isOpen = m != nil }
 }
 
-struct LockNotchView: View {
+/// macOS moves windows down out of the menu bar; this one has to start behind the notch.
+private final class LockNotchWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// The notch growing and shrinking. Core Animation moves it, outside Brim's own process, so it
+/// stays smooth while Brim is busy with the camera, and on the lock screen, where macOS may slow
+/// down an app's own drawing.
+final class LockNotchCanvas: NSView {
+    static let closing: TimeInterval = 0.5
+    /// How far the open notch reaches past the real one on each side, so no edge of it can show.
+    private static let reach: CGFloat = 14
+    private static let flare: CGFloat = 10
+
+    private struct Look: Equatable { var width, height, top, bottom: CGFloat; var open: Bool }
+
+    private let lock: LockNotch
+    /// `hole` lets the content show only inside the black.
+    private let black = CAShapeLayer(), hole = CAShapeLayer()
+    private let content = NSView()
+    private var look: Look?
+    private var placed = CGSize.zero
+    private var changes: AnyCancellable?
+
+    init(lock: LockNotch) {
+        self.lock = lock
+        super.init(frame: .zero)
+        wantsLayer = true
+        black.fillColor = .black
+        layer?.addSublayer(black)
+        content.wantsLayer = true
+        content.alphaValue = 0
+        let host = NSHostingView(rootView: LockNotchContent(lock: lock))
+        host.sizingOptions = []
+        host.autoresizingMask = [.width, .height]
+        content.addSubview(host)
+        content.autoresizingMask = [.width, .height]
+        addSubview(content)
+        content.layer?.mask = hole
+        setAccessibilityHidden(true)
+        // Published values change just after this fires, so look on the next turn.
+        changes = lock.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.update() }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        // Only a new size starts over: any other layout pass would cut the animation short.
+        guard placed != bounds.size else { return }
+        placed = bounds.size
+        look = nil
+        update()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        for l in [black, hole] { l.contentsScale = window?.backingScaleFactor ?? 2 }
+    }
+
+    private var target: Look {
+        let n = lock.notch
+        // Closed, it hides just inside the real notch.
+        guard lock.isOpen else { return Look(width: n.width - 2, height: n.height - 1, top: 0, bottom: 9, open: false) }
+        let text = lock.message?.text
+        let words = text.map { ceil(($0 as NSString).size(withAttributes: [.font: LockNotchContent.font]).width) + 48 } ?? 0
+        return Look(width: max(n.width + 2 * Self.reach, words) + 2 * Self.flare, height: n.height + (text == nil ? 50 : 68),
+                    top: Self.flare, bottom: 22, open: true)
+    }
+
+    private func path(_ l: Look) -> CGPath {
+        // The shape is drawn from the top down; layers here count from the bottom up.
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height)
+        let p = NotchShape(topRadius: l.top, bottomRadius: l.bottom)
+            .path(in: CGRect(x: bounds.midX - l.width / 2, y: 0, width: l.width, height: l.height)).cgPath
+        return p.copy(using: &flip) ?? p
+    }
+
+    private func update() {
+        let new = target
+        guard new != look, bounds.width > 0 else { return }
+        let old = look
+        look = new
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let to = path(new)
+        for l in [black, hole] {
+            // From wherever it is right now, so a change halfway never jumps.
+            let from = l.presentation()?.path ?? l.path
+            l.path = to
+            if old != nil, let from { l.add(calm ? Self.fade("path", from, to, 0.2) : Self.spring("path", from, to, new.open), forKey: "path") }
+        }
+        if old?.open != new.open, let c = content.layer {
+            let from = c.presentation()?.opacity ?? c.opacity
+            let moving = c.animation(forKey: "transform") == nil ? nil : c.presentation()?.transform
+            content.alphaValue = new.open ? 1 : 0
+            if old != nil {
+                let a = Self.fade("opacity", from, new.open ? 1 : 0, new.open ? 0.24 : 0.16)
+                if new.open, !calm { a.beginTime = CACurrentMediaTime() + 0.08 }
+                c.add(a, forKey: "opacity")
+                if !calm {
+                    let small = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(bounds.midX, bounds.height, 0), 0.86, 0.86, 1), -bounds.midX, -bounds.height, 0)
+                    c.add(new.open ? Self.spring("transform", moving ?? small, CATransform3DIdentity, true) : Self.fade("transform", moving ?? CATransform3DIdentity, small, 0.2), forKey: "transform")
+                }
+            }
+        }
+        CATransaction.commit()
+    }
+
+    /// Opening settles softly with barely any overshoot; closing has none, so it lands on the notch.
+    private static func spring(_ key: String, _ from: Any, _ to: Any, _ opening: Bool) -> CAAnimation {
+        let a = CASpringAnimation(keyPath: key)
+        let speed = 2 * Double.pi / (opening ? 0.44 : 0.34)
+        a.stiffness = speed * speed
+        a.damping = 2 * speed * (opening ? 0.86 : 1)
+        a.fromValue = from
+        a.toValue = to
+        a.duration = a.settlingDuration
+        return a
+    }
+
+    private static func fade(_ key: String, _ from: Any, _ to: Any, _ seconds: Double) -> CAAnimation {
+        let a = CABasicAnimation(keyPath: key)
+        a.fromValue = from
+        a.toValue = to
+        a.duration = seconds
+        a.fillMode = .backwards
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        return a
+    }
+
+    /// Self-test: what's on screen at this instant, halfway through an animation included.
+    func debugImage() -> CGImage? {
+        guard let l = layer?.presentation() ?? layer,
+              let c = CGContext(data: nil, width: Int(bounds.width * 2), height: Int(bounds.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.setFillColor(CGColor(red: 0.35, green: 0.45, blue: 0.6, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        c.scaleBy(x: 2, y: 2)
+        l.render(in: c)
+        return c.makeImage()
+    }
+
+    var debugLock: LockNotch { lock }
+    /// Self-test: the black shape's size at this instant.
+    var debugShape: CGRect { (black.presentation() ?? black).path?.boundingBoxOfPath ?? .zero }
+}
+
+/// The face and the words under the notch.
+private struct LockNotchContent: View {
     @ObservedObject var lock: LockNotch
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let closing: TimeInterval = 0.4
-    private static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
     private static let glyph: CGFloat = 30
 
-    /// The width of the words, known up front so the notch can grow smoothly to fit them.
-    private var wide: CGFloat {
-        guard lock.isOpen, let text = lock.message?.text else { return lock.notch.width }
-        return max(lock.notch.width, ceil((text as NSString).size(withAttributes: [.font: Self.font]).width) + 48)
-    }
-
-    private var tall: CGFloat {
-        guard lock.isOpen else { return lock.notch.height }
-        return lock.notch.height + (lock.message?.text == nil ? 47 : 65)
-    }
-
     var body: some View {
-        let open = lock.isOpen
-        let shape = NotchShape(topRadius: 0, bottomRadius: open ? 20 : 10)
-        VStack(spacing: 0) {
-            ZStack {
-                shape.fill(Color.black)
-                // Black like the notch at the top, turning into glass towards the edge.
-                shape.fill(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: Color(white: 0.16), location: 0.78)],
-                                          startPoint: .top, endPoint: .bottom))
-                    .opacity(open ? 1 : 0)
-                shape.stroke(Color.white.opacity(0.4), lineWidth: 2) // the outer half is clipped
-                    .mask(LinearGradient(colors: [.clear, .white], startPoint: .init(x: 0.5, y: 0.25), endPoint: .init(x: 0.5, y: 0.75)))
-                    .opacity(open ? 1 : 0)
-            }
-            .overlay(alignment: .top) {
-                // Stays in place while the notch uncovers and covers it.
-                if let m = lock.message {
-                    content(m).padding(.top, lock.notch.height + 5)
-                        .opacity(open ? 1 : 0)
-                        .blur(radius: open || reduceMotion ? 0 : 6)
-                }
-            }
-            .clipShape(shape)
-            .frame(width: wide, height: tall)
-            .animation(motion(open), value: open)
-            .animation(motion(true), value: lock.message)
-            Spacer(minLength: 0)
+        ZStack(alignment: .top) {
+            Color.clear
+            if let m = lock.message { content(m).padding(.top, lock.notch.height + 5) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .accessibilityHidden(true)
+        .animation(.easeInOut(duration: 0.25), value: lock.message)
     }
 
     private func content(_ m: LockNotch.Message) -> some View {
@@ -248,12 +363,6 @@ struct LockNotchView: View {
                 }
             }
         }
-    }
-
-    /// Opening has the notch's usual little bounce; closing has none, so it lands exactly on the notch.
-    private func motion(_ opening: Bool) -> Animation {
-        if reduceMotion { return .easeInOut(duration: 0.2) }
-        return opening ? brimSpring : .spring(response: 0.32, dampingFraction: 1)
     }
 
     /// The old words are gone before the new ones come in, so they never overlap.

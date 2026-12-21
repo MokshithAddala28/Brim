@@ -24,18 +24,16 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 - **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
 - **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.
 - **Clipboard history** (text, files and images, in memory only; skips password-manager items).
-- **File shelf**: drag files up to the notch, drag them out later, AirDrop them.
+- **Shelf**: drag anything up to the notch (files, folders, photos, links, text), drag it out later, AirDrop it.
+  Your files stay where they are. Things that aren't files yet are saved in Brim's own folder until you remove them.
 - **AI usage**: Claude Code token usage for the last 5 hours and today, from local logs.
 - **Calendar**: week view of your events (two-finger swipe over the dates moves day by day, with a haptic tick per day; a flick coasts through several days; ‹ › jump a week), **+** to add an event (time, 30 min / 1 hr / 2 hr / All day), plus Reminders: add one (with No date / In 1 hr / Tonight / Tomorrow) and tick them off.
   It goes back to today after the notch closes.
 - **Drag to the notch**: a chooser appears. Drop on AirDrop, Convert or Shelf.
-- **Convert files**: drop one or more files on Convert and pick a format. The new file is saved
-  next to the original, which is left alone. Everything is converted on your Mac.
-  - Documents (Word, ODT, RTF, text, Markdown, web pages) to PDF, Word, RTF, text or web page
-  - PDFs to PNG or JPEG (one picture per page) or text
-  - Images to PNG, JPEG, HEIC, TIFF or PDF
-  - Video to MP4 or MOV, or just its sound as M4A
-  - Audio to M4A, WAV or AIFF
+- **Convert files**: drop any mix of files on Convert, pick as many formats as you like, and get them all at once.
+  Pictures (including OCR to text), PDFs, Word, Excel, PowerPoint, text, video and sound go in; about 30 formats
+  come out. Brim tells you first if a format would lose quality. New files are saved next to the originals, which
+  are left alone. Everything is converted on your Mac. (macOS can read MP3 but not write it, so MP3 isn't offered.)
 - **Haptic** on the trackpad when the pointer reaches the notch and it opens (strength in Settings).
 - **Settings** (gear in the notch, or the menu-bar icon, ⌘,): a System Settings-style window with pages for General, Notch (size, opening, live activities), Tabs, Sound, Haptics, Pomodoro, Clipboard, Face Unlock and Updates.
 - Menu-bar icon: clear clipboard/shelf, Settings, Launch at Login, Quit.

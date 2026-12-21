@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 /// Shown while something is dragged up to the notch: pick where it goes.
 struct DropZonesView: View {
     @ObservedObject var vm: NotchViewModel
-    static let types: [UTType] = [.fileURL, .url, .image, .plainText, .text]
+    /// `.item`, `.content` and `.data` between them cover everything that can be dragged.
+    static let types: [UTType] = [.fileURL, .url, .image, .text, .item, .content, .data]
 
     var body: some View {
         HStack(spacing: 10) {
@@ -42,7 +43,7 @@ private struct ZoneCard: View {
             }
             .scaleEffect(active ? 1.12 : 1)
             Text(zone.title).font(.system(size: 12, weight: .semibold))
-            Text(zone.subtitle).font(.system(size: 10.5)).foregroundColor(.white.opacity(0.55))
+            Text(zone.subtitle).font(.system(size: 10.5)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8).foregroundColor(.white.opacity(0.55))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(tint.opacity(active ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))

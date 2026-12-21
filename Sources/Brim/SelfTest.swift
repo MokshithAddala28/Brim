@@ -85,10 +85,14 @@ enum SelfTest {
                                                   context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { panel.sendEvent(e) }
                 }
                 send(.leftMouseDown, v[0], v[1])
-                for i in 1...12 {
-                    let f = Double(i) / 12
+                var seen = [vm.tab.rawValue]
+                for i in 1...48 {
+                    let f = Double(i) / 48
                     send(.leftMouseDragged, v[0] + (v[2] - v[0]) * f, v[1] + (v[3] - v[1]) * f)
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+                    if seen.last != vm.tab.rawValue { seen.append(vm.tab.rawValue) }
                 }
+                log += "drag \(v) tabs: \(seen.joined(separator: " "))\n"
                 send(.leftMouseUp, v[2], v[3])
                 delay = 0.6
             case "snap":
@@ -156,11 +160,25 @@ enum SelfTest {
             case "keywindow":
                 log += "key=\(panel.isKeyWindow) firstResponder=\(panel.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")\n"
             case "reminders": log += "reminders: \(vm.calendar.reminders.map(\.title)) draft='\(vm.calendar.draft)' due=\(vm.calendar.draftDue.rawValue)\n"
-            case "convert":
-                if let t = ConvertTarget(rawValue: parts[1]) { vm.convert?.run(t) }
-                delay = parts.count > 2 ? Double(parts[2]) ?? 3 : 3
+            case "dropfiles": // dropfiles <zone> <path>|<path>…
+                let urls = parts.dropFirst(2).joined(separator: " ").split(separator: "|").map { URL(fileURLWithPath: String($0)) }
+                _ = vm.handleDrop(urls.map { NSItemProvider(contentsOf: $0)! }, zone: DropZone(rawValue: parts[1]) ?? .convert)
+                delay = 0.8
+            case "choose": parts[1].split(separator: ",").compactMap { ConvertTarget(rawValue: String($0)) }.forEach { vm.convert?.toggle($0) }
+            case "convert": // convert [seconds]: press Convert
+                vm.convert?.start()
+                delay = parts.count > 1 ? Double(parts[1]) ?? 1 : 1
+            case "proceed": vm.convert?.proceed(); delay = parts.count > 1 ? Double(parts[1]) ?? 3 : 3
+            case "cancel": vm.convert?.reset()
+            case "convertall", "shelfkinds":
+                // From a timer: inside a main-queue block, the main queue can't deliver the results waited for.
+                Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
+                    log += parts[0] == "shelfkinds" ? SelfTestConvert.shelf(vm, out) : SelfTestConvert.all(parts[1], out)
+                    step(n + 1)
+                }
+                return
             case "convertstate":
-                log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) kind=\($0.kind) targets=\($0.targets.map(\.rawValue)) state=\($0.state)" } ?? "none")\n"
+                log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
             case "battery":
                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging"); delay = 0.5
             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"

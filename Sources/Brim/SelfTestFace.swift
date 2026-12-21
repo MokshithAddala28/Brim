@@ -262,6 +262,24 @@ enum SelfTestFace {
             log += check("with a blink", (1...40).map { j.feed(out(20 + Double($0) / 30, open: (12..<16).contains($0) ? 0.1 : 0.3), profile: p) }.contains(.accepted))
             log += check("an empty picture starts over", j.feed(out(30, face: false), profile: p) == .noFace)
             log += check("this Mac can draw on the lock screen", LockNotch.shared.canShow && LockNotch.shared.debugCheck())
+            film(LockNotch()) { c, _ in
+                let l = c.debugLock, n = l.notch
+                func sizes(_ m: LockNotch.Message?) -> [CGRect] {
+                    l.debugStep(m)
+                    return (0..<50).map { _ in RunLoop.current.run(until: Date().addingTimeInterval(0.016)); return c.debugShape }
+                }
+                // A layout pass at the worst moment must not make it jump open.
+                l.debugStep(.looking)
+                c.needsLayout = true; c.layoutSubtreeIfNeeded()
+                let opening = sizes(.looking), change = sizes(.typeIt), closing = sizes(nil)
+                let all = opening + change + closing
+                log += check("the lock notch never leaves the top edge", all.allSatisfy { abs($0.maxY - 120) < 0.01 })
+                log += check("it covers the real notch while open", opening.last!.width > n.width + 20 && opening.last!.height > n.height + 40)
+                log += check("it closes to just inside the real notch", closing.last!.width <= n.width && closing.last!.height <= n.height)
+                let steps = zip(all, all.dropFirst()).map { abs($1.height - $0.height) }
+                log += check("no frame jumps (largest step \(Int(steps.max()!)) pt)", steps.max()! < 16)
+                log += check("no wobble when it closes", !zip(closing.dropFirst(), closing.dropFirst(2)).contains { $1.height > $0.height + 0.05 })
+            }
             LockNotch.shared.show(.looking)
             log += check("nothing is shown while unlocked", LockNotch.shared.message == nil)
             log += check("off by default", FaceUnlock.shared.mode == .off)
@@ -454,12 +472,14 @@ enum SelfTestFace {
         face.stop()
         // The lock screen notch, one picture per message, and the window with results.
         let messages: [LockNotch.Message] = [.looking, .blink, .closer, .unlocking, .outcome(.photo, practice: false), .outcome(.stranger, practice: false), .typeIt, .newPassword, .notReady, .outcome(.recognised, practice: true), .outcome(.photo, practice: true), .gaveUp(practice: true)]
-        let all = VStack(spacing: 0) {
-            ForEach(Array(messages.enumerated()), id: \.offset) { _, m in
-                LockNotchView(lock: { let l = LockNotch(); l.debugSet(m); return l }()).frame(width: 520, height: 108)
+        for (i, m) in messages.enumerated() {
+            let l = LockNotch()
+            l.debugSet(m)
+            film(l) { c, _ in
+                RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+                write(c.debugImage(), "locknotch-\(i)", out)
             }
-        }.background(Color(red: 0.35, green: 0.45, blue: 0.6))
-        render(all, "locknotch", out)
+        }
         for (o, s, m, r) in [(FaceUnlock.Outcome.nobody, 20.0, nil, nil), (.photo, 2.3, 81, 4), (.stranger, 1.9, 12, 97), (.recognised, 1.4, 78, 99)] as [(FaceUnlock.Outcome, Double, Int?, Int?)] {
             FaceUnlock.shared.add(.init(date: Date(), outcome: o, seconds: s, match: m, real: r))
         }
@@ -472,27 +492,37 @@ enum SelfTestFace {
         render(PasswordSheet(entry: e).background(Color(nsColor: .windowBackgroundColor)), "passwordsheet", out)
         // The notch while it moves, to see that it grows, changes and shrinks smoothly.
         let moving = LockNotch()
-        let host = NSHostingView(rootView: LockNotchView(lock: moving).frame(width: 520, height: 108).background(Color(red: 0.35, green: 0.45, blue: 0.6)))
-        host.frame.size = host.fittingSize
-        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
-        w.contentView = host
-        w.orderBack(nil)
-        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        func film(_ name: String, _ frames: Int, _ pause: Double = 0.05) {
-            for i in 0..<frames {
-                RunLoop.current.run(until: Date().addingTimeInterval(pause))
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("move-\(name)-\(i).png"))
+        film(moving) { c, _ in
+            func shoot(_ name: String, _ m: LockNotch.Message?, _ frames: Int, _ pause: Double = 0.03) {
+                moving.debugStep(m)
+                for i in 0..<frames {
+                    RunLoop.current.run(until: Date().addingTimeInterval(pause))
+                    write(c.debugImage(), "move-\(name)-\(i)", out)
                 }
             }
+            shoot("1open", .looking, 24)
+            shoot("2blink", .blink, 4)
+            shoot("2look", .looking, 16)
+            shoot("3unlock", .unlocking, 60, 0.01)
+            shoot("4shake", .outcome(.stranger, practice: false), 14)
+            shoot("5close", nil, 16)
         }
-        moving.debugStep(.looking); film("1open", 24)
-        moving.debugStep(.blink); film("2blink", 4); moving.debugStep(.looking); film("2look", 16)
-        moving.debugStep(.unlocking); film("3unlock", 110, 0.005)
-        moving.debugStep(.outcome(.stranger, practice: false)); film("4shake", 8)
-        moving.debugStep(nil); film("5close", 8)
+    }
+
+    /// Runs `body` with the lock-screen notch in a window off screen.
+    private static func film(_ lock: LockNotch, _ body: (LockNotchCanvas, NSWindow) -> Void) {
+        let c = LockNotchCanvas(lock: lock)
+        let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 520, height: 120), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.contentView = c
+        w.orderBack(nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        body(c, w)
         w.orderOut(nil)
+    }
+
+    private static func write(_ image: CGImage?, _ name: String, _ out: URL) {
+        guard let image else { return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name).png"))
     }
 
     private static func render<V: View>(_ view: V, _ name: String, _ out: URL) {

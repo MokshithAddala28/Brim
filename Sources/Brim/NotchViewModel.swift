@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum NotchTab: String, CaseIterable, Identifiable {
     case home, calendar, system, sound, clipboard, shelf, ai, drives
@@ -44,9 +45,9 @@ enum DropZone: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
-        case .airdrop: return "Send to a nearby device"
-        case .convert: return "Change the file type"
-        case .shelf: return "Park it for later"
+        case .airdrop: return "To a nearby device"
+        case .convert: return "To almost any format"
+        case .shelf: return "Keep anything here"
         }
     }
     var symbol: String {
@@ -364,16 +365,12 @@ final class NotchViewModel: ObservableObject {
 
     /// What a drop carried, once loaded.
     struct Payload {
+        /// Real files, and Brim's own copies of things that came without one, like a photo out of an app.
         var files: [URL] = []
         var links: [URL] = []
         var texts: [String] = []
-        var images: [NSImage] = []
-        var isEmpty: Bool { files.isEmpty && links.isEmpty && texts.isEmpty && images.isEmpty }
-        var shareItems: [Any] {
-            var a: [Any] = []
-            a += files; a += links; a += texts; a += images
-            return a
-        }
+        var isEmpty: Bool { files.isEmpty && links.isEmpty && texts.isEmpty }
+        var shareItems: [Any] { files as [Any] + links + texts }
     }
 
     func handleDrop(_ providers: [NSItemProvider], zone: DropZone) -> Bool {
@@ -385,30 +382,71 @@ final class NotchViewModel: ObservableObject {
     }
 
     static func load(_ providers: [NSItemProvider], completion: @escaping (Payload) -> Void) {
-        var payload = Payload()
+        // One slot each, so several things keep the order they were dragged in.
+        var parts = [Payload](repeating: Payload(), count: providers.count)
         let group = DispatchGroup()
         let lock = NSLock()
-        for p in providers {
+        for (i, p) in providers.enumerated() {
             group.enter()
-            if p.canLoadObject(ofClass: URL.self) {
-                _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    lock.lock()
-                    if let url { if url.isFileURL { payload.files.append(url) } else { payload.links.append(url) } }
-                    lock.unlock(); group.leave()
-                }
-            } else if p.canLoadObject(ofClass: NSImage.self) {
-                _ = p.loadObject(ofClass: NSImage.self) { img, _ in
-                    lock.lock(); if let img = img as? NSImage { payload.images.append(img) }; lock.unlock(); group.leave()
-                }
-            } else if p.canLoadObject(ofClass: NSString.self) {
-                _ = p.loadObject(ofClass: NSString.self) { str, _ in
-                    lock.lock(); if let str = str as? String { payload.texts.append(str) }; lock.unlock(); group.leave()
-                }
-            } else {
+            func done(_ change: ((inout Payload) -> Void)?) {
+                lock.lock(); change?(&parts[i]); lock.unlock()
                 group.leave()
             }
+            /// Tries each way in turn until one gives something.
+            func attempt(_ ways: ArraySlice<Way>) {
+                guard let way = ways.first else { return done(nil) }
+                let next = { attempt(ways.dropFirst()) }
+                switch way {
+                case .url:
+                    guard p.canLoadObject(ofClass: URL.self) else { return next() }
+                    _ = p.loadObject(ofClass: URL.self) { url, _ in
+                        guard let url else { return next() }
+                        done { if url.isFileURL { $0.files.append(url) } else { $0.links.append(url) } }
+                    }
+                case .text:
+                    guard p.canLoadObject(ofClass: NSString.self) else { return next() }
+                    _ = p.loadObject(ofClass: NSString.self) { s, _ in
+                        guard let s = s as? String, !s.isEmpty else { return next() }
+                        done { $0.texts.append(s) }
+                    }
+                case .content(let type):
+                    p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+                        // The file is gone once this returns, so copy it now.
+                        guard let url, let kept = try? keep(url, type, p.suggestedName) else { return next() }
+                        done { $0.files.append(kept) }
+                    }
+                }
+            }
+            attempt(ways(p)[...])
         }
-        group.notify(queue: .main) { completion(payload) }
+        group.notify(queue: .main) {
+            completion(parts.reduce(into: Payload()) { $0.files += $1.files; $0.links += $1.links; $0.texts += $1.texts })
+        }
+    }
+
+    private enum Way { case url, text, content(String) }
+
+    /// How to read something dropped, best first: the file itself, then a picture, film or other
+    /// content, then a link, then text, then whatever else it is.
+    private static func ways(_ p: NSItemProvider) -> [Way] {
+        // Types only the app they came from knows have no UTType.
+        let types = p.registeredTypeIdentifiers.map { (id: $0, type: UTType($0)) }
+        func any(_ kinds: [UTType], _ t: UTType?) -> Bool { kinds.contains { t?.conforms(to: $0) == true } }
+        let media = types.filter { any([.image, .audiovisualContent, .pdf, .archive], $0.type) }.map(\.id)
+        let rest = types.filter { !media.contains($0.id) && !any([.url], $0.type) }.map(\.id)
+        let hasFile = types.contains { any([.fileURL], $0.type) }
+        return (hasFile ? [.url] : []) + media.map(Way.content) + (hasFile ? [] : [.url]) + [.text] + rest.map(Way.content)
+    }
+
+    private static func keep(_ url: URL, _ type: String, _ name: String?) throws -> URL {
+        var file = name ?? url.lastPathComponent
+        if UTType(filenameExtension: (file as NSString).pathExtension) == nil {
+            let ext = url.pathExtension.isEmpty ? UTType(type)?.preferredFilenameExtension : url.pathExtension
+            if let ext { file += "." + ext }
+        }
+        let out = try Shelf.arrival(file)
+        try FileManager.default.copyItem(at: url, to: out)
+        return out
     }
 
     /// Sends a loaded drop to the chosen place. `airDropper` is swapped out by the self-test.
@@ -418,19 +456,22 @@ final class NotchViewModel: ObservableObject {
     }
 
     func deliver(_ p: Payload, to zone: DropZone) {
-        guard !p.isEmpty else { return }
+        guard !p.isEmpty else { showToast("That couldn't be read"); return }
         switch zone {
         case .airdrop:
             airDropper(p.shareItems)
             showToast("Opening AirDrop…")
         case .convert:
-            if p.files.isEmpty { showToast("Drop a file to convert it"); return }
-            guard let session = ConvertSession(urls: p.files) else { showToast("Brim can't convert that kind of file"); return }
+            let files = p.files + p.texts.compactMap { try? Shelf.saveText($0) }
+            if files.isEmpty { showToast("Drop a file to convert it"); return }
+            guard let session = ConvertSession(urls: files) else { showToast("Brim can't convert that kind of file"); return }
             convert = session
         case .shelf:
-            p.files.forEach { shelf.add($0) }
+            let made = p.links.compactMap { try? Shelf.saveLink($0) } + p.texts.compactMap { try? Shelf.saveText($0) }
+            let kept = (p.files + made).filter { shelf.add($0) }.count
             tab = .shelf
-            showToast(p.files.isEmpty ? "Only files can go on the Shelf" : "Added to Shelf")
+            if convert?.isWorking == false { convert = nil }
+            showToast(kept == p.files.count + p.links.count + p.texts.count ? "Added to Shelf" : "Couldn't keep everything")
         }
     }
 

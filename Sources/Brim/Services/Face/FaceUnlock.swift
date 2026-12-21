@@ -318,7 +318,7 @@ final class FaceUnlock: ObservableObject {
     /// The photo check is often sure a moment later, so a blink is asked for only if it isn't.
     private func suggest(_ m: LockNotch.Message) {
         if hint?.message != m { hint = (m, now) }
-        if let hint, now - hint.since >= (m == .blink ? 0.8 : 0.25) { LockNotch.shared.show(m) }
+        if let hint, now - hint.since >= (m == .closer ? 0.3 : 0.8) { LockNotch.shared.show(m) }
     }
 
     private func finish(_ outcome: Outcome) {
