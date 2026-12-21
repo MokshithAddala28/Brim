@@ -14,13 +14,14 @@ cat > "$STAGE/Read Me.txt" <<'TXT'
 Brim: your notch, extended
 For macOS 13 or newer, on Apple silicon and Intel Macs.
 
-1. Drag Brim onto the Applications folder.
-2. Open Brim from Applications.
+1. Drag Brim onto the Applications folder. Don't open it in this window, or
+   you may have to do step 3 twice.
+2. Open Brim from Applications. macOS says it can't check it. Press Done.
+3. Go to System Settings > Privacy & Security, scroll down and press
+   "Open Anyway" next to Brim. You only need to do this once.
 
-Brim isn't from the App Store, so the first time you open it macOS may say it
-can't check it for malicious software. To open it anyway:
-  System Settings > Privacy & Security > scroll down > "Open Anyway" next to Brim.
-(Or right-click Brim in Applications > Open.) You only need to do this once.
+Easier: skip all of this and paste one line into Terminal. It's at
+  https://github.com/MokshithAddala28/Brim#install
 
 Brim lives in the notch: hover over it to open. Its menu-bar icon has Settings
 and Quit.

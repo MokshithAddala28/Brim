@@ -9,6 +9,18 @@ Runs on macOS 13 Ventura or newer, on both Apple silicon and Intel Macs.
 ![Brim's Home tab](Screenshots/compact-home.png)
 ![Brim's Calendar tab](Screenshots/compact-calendar.png)
 
+## Install
+Open **Terminal** (press ⌘-Space and type "Terminal"), paste this line and press Return:
+```sh
+curl -fsSL https://raw.githubusercontent.com/MokshithAddala28/Brim/main/get.sh | sh
+```
+It downloads the latest Brim, checks it's genuine, puts it in Applications and opens it.
+After that Brim updates itself.
+
+**Without Terminal:** download the .dmg from [Releases](https://github.com/MokshithAddala28/Brim/releases/latest)
+and drag Brim to Applications *before* opening it. Open it from Applications; macOS blocks it, so press Done,
+then go to System Settings > Privacy & Security, scroll down and press **Open Anyway**.
+
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
@@ -51,8 +63,7 @@ built-in updater does), so you aren't asked for it again. That needs both builds
 the same certificate (`Tools/setup-signing.sh`).
 
 To share it: `./make-dmg.sh` makes `dist/Brim-<version>.dmg` (drag Brim to Applications).
-It is not notarized by Apple, so on another Mac the first open needs
-System Settings > Privacy & Security > Open Anyway.
+It is not notarized by Apple, so send friends the one-line install above instead.
 
 ## Updates
 Brim checks a GitHub repository's latest release for a newer version (every 6 hours, or
