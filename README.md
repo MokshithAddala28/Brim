@@ -17,9 +17,10 @@ curl -fsSL https://raw.githubusercontent.com/MokshithAddala28/Brim/main/get.sh |
 It downloads the latest Brim, checks it's genuine, puts it in Applications and opens it.
 After that Brim updates itself.
 
-**Without Terminal:** download the .dmg from [Releases](https://github.com/MokshithAddala28/Brim/releases/latest)
-and drag Brim to Applications *before* opening it. Open it from Applications; macOS blocks it, so press Done,
-then go to System Settings > Privacy & Security, scroll down and press **Open Anyway**.
+**Without Terminal:** download the .dmg from [Releases](https://github.com/MokshithAddala28/Brim/releases/latest),
+open it and double-click Brim. macOS blocks it the first time, so press Done, go to
+System Settings > Privacy & Security, scroll down and press **Open Anyway**. Brim then moves itself to
+Applications, and you never have to do that again.
 
 ## Features
 - **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.

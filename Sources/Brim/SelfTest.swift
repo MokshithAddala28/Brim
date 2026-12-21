@@ -170,6 +170,11 @@ enum SelfTest {
                 delay = parts.count > 1 ? Double(parts[1]) ?? 1 : 1
             case "proceed": vm.convert?.proceed(); delay = parts.count > 1 ? Double(parts[1]) ?? 3 : 3
             case "cancel": vm.convert?.reset()
+            case "selfinstall": // selfinstall <app> <folder>: the copying part, into a test folder
+                let to = URL(fileURLWithPath: parts[2]).appendingPathComponent("Brim.app")
+                do { try SelfInstaller.install(URL(fileURLWithPath: parts[1]), to: to); log += "selfinstall ok\n" } catch { log += "selfinstall failed\n" }
+                let places = ["/Volumes/Brim 1/Brim.app", "/private/var/folders/x/AppTranslocation/A/d/Brim.app", NSHomeDirectory() + "/Downloads/Brim.app", "/Applications/Brim.app", NSHomeDirectory() + "/Applications/Brim.app", NSHomeDirectory() + "/Code/Brim.app"]
+                log += "temporary: \(places.map { SelfInstaller.isTemporary(URL(fileURLWithPath: $0)) })\n"
             case "convertall", "shelfkinds":
                 // From a timer: inside a main-queue block, the main queue can't deliver the results waited for.
                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in

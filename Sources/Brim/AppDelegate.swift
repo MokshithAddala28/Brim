@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if !SelfTest.isActive, SelfInstaller.offer() { exit(0) }
         vm.openSettings = { SettingsWindowController.shared.show() }
         controller = NotchWindowController(vm: vm)
         if SelfTest.isActive, let panel = controller?.panel { SelfTest.run(vm: vm, panel: panel); return }

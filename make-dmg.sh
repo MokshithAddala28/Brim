@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Brim and packages it as dist/Brim-<version>.dmg: open it, drag Brim to Applications.
+# Builds Brim and packages it as dist/Brim-<version>.dmg: open it, double-click Brim, and it moves itself to Applications.
 set -e
 cd "$(dirname "$0")"
 ./build.sh
@@ -14,11 +14,10 @@ cat > "$STAGE/Read Me.txt" <<'TXT'
 Brim: your notch, extended
 For macOS 13 or newer, on Apple silicon and Intel Macs.
 
-1. Drag Brim onto the Applications folder. Don't open it in this window, or
-   you may have to do step 3 twice.
-2. Open Brim from Applications. macOS says it can't check it. Press Done.
-3. Go to System Settings > Privacy & Security, scroll down and press
-   "Open Anyway" next to Brim. You only need to do this once.
+1. Double-click Brim. macOS says it can't check it. Press Done.
+2. Go to System Settings > Privacy & Security, scroll down and press
+   "Open Anyway" next to Brim. You only do this once, ever.
+3. Brim offers to move itself to Applications. Press Move to Applications.
 
 Easier: skip all of this and paste one line into Terminal. It's at
   https://github.com/MokshithAddala28/Brim#install
