@@ -34,6 +34,7 @@ Applications, and you never have to do that again.
 - **Tabs**: click an icon, or press and slide across the strip to flick through the pages.
 - **Two sizes**: Compact (music plus a timer or the camera mirror) or Standard (music and the camera mirror). Both open as a small island that curves out of the menu bar. Turning tabs off makes the notch narrower.
 - **System**: CPU, GPU and memory gauges with a graph of the last minute. Reads take about 0.04 ms, every 2 seconds in the background and every second while you look.
+- **Keep Mac awake**: a switch on the System tab that stops your Mac going to sleep by itself; the screen still turns off. Closing a MacBook's lid still puts it to sleep. Hide the switch in Settings, under Tabs.
 - **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
 - **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.
 - **Clipboard history** (text, files and images, in memory only; skips password-manager items).

@@ -218,6 +218,8 @@ enum SelfTest {
                 case "scrollhaptic": st.hapticOnScroll = v == "on"
                 case "size": st.panelSize = v == "small" ? .small : .medium
                 case "systemtab": st.showSystem = v == "on"
+                case "keepawake": st.keepAwake = v == "on"
+                case "keepawakeswitch": st.showKeepAwake = v == "on"
                 case "soundtab": st.showSound = v == "on"
                 case "drivestab": st.showDrives = v == "on"
                 case "clipboardtab": st.showClipboard = v == "on"
@@ -321,6 +323,13 @@ enum SelfTest {
                 }
                 delay = 1.2
             case "face": log += SelfTestFace.run(parts, out: out)
+            case "awake": // what macOS itself says this Brim is holding
+                let p = Process(), pipe = Pipe()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g", "assertions"]; p.standardOutput = pipe
+                try? p.run()
+                let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                let mine = text.split(separator: "\n").filter { $0.contains("pid \(getpid())(") }
+                log += "awake: mac=\(mine.contains { $0.contains("PreventUserIdleSystemSleep") }) screen=\(mine.contains { $0.contains("DisplaySleep") }) switch=\(Settings.shared.keepAwake)\n"
             case "render": log += SelfTestMixer.renderTest()
             case "mixer":
                 SelfTestMixer.run(parts) { log += $0; writeLog() }

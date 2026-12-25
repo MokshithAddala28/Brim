@@ -204,6 +204,17 @@ struct SettingsDetail: View {
         } header: { Text("Tabs in the notch") } footer: {
             note("Turning tabs off makes the notch narrower.")
         }
+        Section {
+            Toggle(isOn: $settings.showKeepAwake) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Show the Keep Mac Awake switch")
+                    Text("Stops your Mac going to sleep by itself. The screen still can.").font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .disabled(!settings.showSystem)
+        } header: { Text("System tab") } footer: {
+            note("Hiding the switch, or the System tab, lets your Mac sleep as usual. Closing a MacBook's lid still puts it to sleep.")
+        }
     }
 
     private func tabToggle(_ tab: NotchTab, _ on: Binding<Bool>, detail: String? = nil) -> some View {

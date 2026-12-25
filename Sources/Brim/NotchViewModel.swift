@@ -96,6 +96,9 @@ final class NotchViewModel: ObservableObject {
     let appVolumes = AppVolumes.shared
     let drives = Drives()
 
+    /// Held while the Mac should stay awake. macOS drops it by itself if Brim quits.
+    private var awake: NSObjectProtocol?
+
     private var bag = Set<AnyCancellable>()
 
     init() {
@@ -113,10 +116,12 @@ final class NotchViewModel: ObservableObject {
                 guard let self else { return }
                 self.pomodoro.settingsChanged()
                 self.updateCamera()
+                self.updateAwake()
                 self.system.keepsHistory = self.settings.showSystem || self.settings.showPet
                 if !self.isVisible(self.tab) { self.tab = .home }
             }
             .store(in: &bag)
+        updateAwake()
         // The last drive was ejected while the Drives tab was open: go home.
         drives.$drives
             .receive(on: DispatchQueue.main)
@@ -156,6 +161,16 @@ final class NotchViewModel: ObservableObject {
     /// Whether Home shows the camera at the current size.
     var cameraOnHome: Bool {
         panelSize == .medium || settings.compactCard == .camera
+    }
+
+    /// Stops the Mac going to sleep when nobody uses it. The screen still turns off as usual.
+    private func updateAwake() {
+        if settings.staysAwake, awake == nil {
+            awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Keep awake is on in Brim")
+        } else if !settings.staysAwake, let a = awake {
+            ProcessInfo.processInfo.endActivity(a)
+            awake = nil
+        }
     }
 
     private func updateCamera() {

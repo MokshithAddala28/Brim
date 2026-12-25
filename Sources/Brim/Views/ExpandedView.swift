@@ -21,7 +21,7 @@ struct ExpandedView: View {
                     switch vm.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
                     case .calendar: CalendarView(cal: vm.calendar)
-                    case .system: SystemView(system: vm.system, size: vm.panelSize)
+                    case .system: SystemView(system: vm.system, settings: vm.settings, size: vm.panelSize)
                     case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
                     case .drives: DrivesView(drives: vm.drives)
                     case .clipboard: ClipboardView(clipboard: vm.clipboard)

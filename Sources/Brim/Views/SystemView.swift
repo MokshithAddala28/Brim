@@ -6,9 +6,10 @@ extension Color {
     static let memoryGauge = Color(red: 0.25, green: 0.75, blue: 1.0)
 }
 
-/// The System tab: CPU, GPU and memory gauges, and a graph of the last minute.
+/// The System tab: CPU, GPU and memory gauges, a graph of the last minute, and the keep-awake switch.
 struct SystemView: View {
     @ObservedObject var system: SystemMonitor
+    @ObservedObject var settings: Settings
     var size: Settings.PanelSize
 
     private var gauge: CGFloat {
@@ -57,9 +58,32 @@ struct SystemView: View {
             .background(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous)
                 .fill(Color.white.opacity(0.04)))
             .clipShape(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
+            if settings.showKeepAwake { keepAwake }
         }
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Drawn by hand: a system switch turns grey in the notch, because its window is never the active one.
+    private var keepAwake: some View {
+        let on = settings.keepAwake
+        return Button { settings.keepAwake.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: on ? "cup.and.saucer.fill" : "cup.and.saucer")
+                    .font(.system(size: 10.5, weight: .semibold)).foregroundColor(on ? .orange : .white.opacity(0.6))
+                Text("Keep Mac awake").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(on ? 1 : 0.7))
+                    .lineLimit(1).fixedSize()
+                Spacer(minLength: 0)
+                Capsule().fill(on ? Color.orange : Color.white.opacity(0.18)).frame(width: 26, height: 15)
+                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(Color.white).padding(2) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.15), value: on)
+        .help("Your Mac won't go to sleep by itself. The screen still can.")
+        .accessibilityLabel("Keep Mac awake")
+        .accessibilityValue(on ? "on" : "off")
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
