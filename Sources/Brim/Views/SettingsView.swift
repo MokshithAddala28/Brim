@@ -195,6 +195,7 @@ struct SettingsDetail: View {
     @ViewBuilder private var tabs: some View {
         Section {
             tabToggle(.calendar, $settings.showCalendar)
+            tabToggle(.timer, $settings.showTimer, detail: "Focus sessions and breaks")
             tabToggle(.system, $settings.showSystem, detail: "CPU, GPU and memory, with a graph of the last minute")
             tabToggle(.sound, $settings.showSound, detail: "Output, microphone and each app's volume")
             tabToggle(.clipboard, $settings.showClipboard)

@@ -66,6 +66,7 @@ final class Settings: ObservableObject {
 
     // Tabs and Home cards
     @Published var showCalendar: Bool { didSet { save(showCalendar, "showCalendar") } }
+    @Published var showTimer: Bool { didSet { save(showTimer, "showTimer") } }
     @Published var showClipboard: Bool { didSet { save(showClipboard, "showClipboard") } }
     @Published var showShelf: Bool { didSet { save(showShelf, "showShelf") } }
     @Published var showAI: Bool { didSet { save(showAI, "showAI") } }
@@ -118,6 +119,7 @@ final class Settings: ObservableObject {
         activityCharging = b("activityCharging", true)
         showPet = b("showPet", true)
         showCalendar = b("showCalendar", true)
+        showTimer = b("showTimer", true)
         showClipboard = b("showClipboard", true)
         showShelf = b("showShelf", true)
         showAI = b("showAI", true)
@@ -147,6 +149,7 @@ final class Settings: ObservableObject {
         switch tab {
         case .home: return true
         case .calendar: return showCalendar
+        case .timer: return showTimer
         case .clipboard: return showClipboard
         case .shelf: return showShelf
         case .ai: return showAI
@@ -169,7 +172,7 @@ final class Settings: ObservableObject {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer
         activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
-        showCalendar = true; showClipboard = true; showShelf = true; showAI = true
+        showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         keepAwake = false; showKeepAwake = true
         focusMinutes = 25; shortBreakMinutes = 5; longBreakMinutes = 15; sessionsBeforeLongBreak = 4

@@ -4,12 +4,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, calendar, system, sound, clipboard, shelf, ai, drives
+    case home, calendar, timer, system, sound, clipboard, shelf, ai, drives
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .home: return "house.fill"
         case .calendar: return "calendar"
+        case .timer: return "timer"
         case .system: return "cpu"
         case .sound: return "speaker.wave.2.fill"
         case .clipboard: return "doc.on.clipboard.fill"
@@ -22,6 +23,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Home"
         case .calendar: return "Calendar"
+        case .timer: return "Timer"
         case .system: return "System"
         case .sound: return "Sound"
         case .clipboard: return "Clipboard"
@@ -115,6 +117,8 @@ final class NotchViewModel: ObservableObject {
             .sink { [weak self] in
                 guard let self else { return }
                 self.pomodoro.settingsChanged()
+                // No button left to stop it with: don't keep counting (and ringing) out of sight.
+                if !self.settings.showTimer, self.settings.panelSize != .small || self.settings.compactCard != .timer { self.pomodoro.pause() }
                 self.updateCamera()
                 self.updateAwake()
                 self.system.keepsHistory = self.settings.showSystem || self.settings.showPet

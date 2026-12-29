@@ -27,8 +27,8 @@ Applications, and you never have to do that again.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
 - **Brick, the notch pet**: a little boxy line-art cat that pops up beside the camera while music plays (bobbing along, sweating if the CPU is busy) and when you plug in the charger. Turn him off in Settings, under Notch.
 - **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.
-- **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots; lengths in Settings.
-- **Home** (Standard): the playing song with its album and app, beside a square camera mirror. Your calendar is in its own tab.
+- **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots, in its own Timer tab; lengths in Settings.
+- **Home** (Standard): the playing song with its album and app, beside a square camera mirror. Your calendar and timer have their own tabs.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.
 - **Face unlock (beta):** off until you set it up in Settings. At the lock screen, Brim recognises you and types your password for you. It asks for a blink only when it isn't sure you're really there. Everything stays on your Mac: no pictures are saved, and the password is kept in your keychain. It's less secure than Touch ID, because a good photo or video of you might get through. Needs macOS 14. Turn it off before deleting Brim, so the password is removed too.
 - **Tabs**: click an icon, or press and slide across the strip to flick through the pages.

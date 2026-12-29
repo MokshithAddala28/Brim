@@ -33,6 +33,10 @@ final class PomodoroTimer: ObservableObject {
 
     private var endDate: Date?
     private var ticker: Timer?
+    /// Held while counting, so macOS doesn't slow Brim down in the background and the end comes late.
+    private var onTime: NSObjectProtocol?
+    /// When a focus session ends, and when a break ends.
+    static let sounds = ["Glass", "Hero"]
     private let settings: Settings
 
     init(settings: Settings = .shared) {
@@ -49,7 +53,8 @@ final class PomodoroTimer: ObservableObject {
         }
     }
 
-    var progress: Double { phaseLength > 0 ? min(1, max(0, 1 - remaining / phaseLength)) : 0 }
+    /// Against the length it started with: Settings may have changed since.
+    var progress: Double { loadedLength > 0 ? min(1, max(0, 1 - remaining / loadedLength)) : 0 }
     /// True once this phase has been started (running, or paused partway).
     var isActive: Bool { isRunning || remaining < loadedLength - 0.5 }
     /// Which focus session this is, 1-based, for "Focus 2 of 4".
@@ -60,9 +65,18 @@ final class PomodoroTimer: ObservableObject {
         justFinished = nil
         endDate = Date().addingTimeInterval(remaining)
         isRunning = true
-        ticker?.invalidate()
-        ticker = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
-        ticker?.tolerance = 0.1
+        stopTicking()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+        t.tolerance = 0.1
+        RunLoop.main.add(t, forMode: .common) // also while a menu is open or a slider is dragged
+        ticker = t
+        onTime = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Pomodoro is counting")
+    }
+
+    private func stopTicking() {
+        ticker?.invalidate(); ticker = nil
+        if let onTime { ProcessInfo.processInfo.endActivity(onTime) }
+        onTime = nil
     }
 
     func pause() {
@@ -70,8 +84,7 @@ final class PomodoroTimer: ObservableObject {
         tick()
         isRunning = false
         endDate = nil
-        ticker?.invalidate()
-        ticker = nil
+        stopTicking()
     }
 
     func toggle() { isRunning ? pause() : start() }
@@ -102,7 +115,7 @@ final class PomodoroTimer: ObservableObject {
 
     private func finishPhase() {
         let ended = phase
-        if settings.pomodoroSound { NSSound(named: ended == .focus ? "Glass" : "Hero")?.play() }
+        if settings.pomodoroSound { NSSound(named: Self.sounds[ended == .focus ? 0 : 1])?.play() }
         Haptic.pomodoroPhaseEnded()
         advance(countFocus: true, autoStart: settings.autoStartNext)
         justFinished = ended
@@ -112,7 +125,7 @@ final class PomodoroTimer: ObservableObject {
     }
 
     private func advance(countFocus: Bool, autoStart: Bool) {
-        ticker?.invalidate(); ticker = nil
+        stopTicking()
         isRunning = false
         endDate = nil
         switch phase {

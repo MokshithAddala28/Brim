@@ -32,18 +32,8 @@ struct MiniTimerCard: View {
     @ObservedObject var pomo: PomodoroTimer
 
     var body: some View {
-        let color = pomo.phase.color
         HStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(color.opacity(0.2), lineWidth: 4)
-                Circle().trim(from: 0, to: max(0.001, pomo.progress))
-                    .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.5), value: pomo.remaining)
-                Text(TimeFormat.clock(pomo.remaining))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-            }
-            .frame(width: 60, height: 60)
+            TimerRing(pomo: pomo, size: 60, lineWidth: 4)
             IconButton(symbol: pomo.isRunning ? "pause.fill" : "play.fill", size: 13) { pomo.toggle() }
                 .accessibilityLabel(pomo.isRunning ? "Pause timer" : (pomo.isActive ? "Resume timer" : "Start timer"))
         }

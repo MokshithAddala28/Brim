@@ -175,10 +175,10 @@ enum SelfTest {
                 do { try SelfInstaller.install(URL(fileURLWithPath: parts[1]), to: to); log += "selfinstall ok\n" } catch { log += "selfinstall failed\n" }
                 let places = ["/Volumes/Brim 1/Brim.app", "/private/var/folders/x/AppTranslocation/A/d/Brim.app", NSHomeDirectory() + "/Downloads/Brim.app", "/Applications/Brim.app", NSHomeDirectory() + "/Applications/Brim.app", NSHomeDirectory() + "/Code/Brim.app"]
                 log += "temporary: \(places.map { SelfInstaller.isTemporary(URL(fileURLWithPath: $0)) })\n"
-            case "convertall", "shelfkinds":
+            case "convertall", "shelfkinds", "pomotest":
                 // From a timer: inside a main-queue block, the main queue can't deliver the results waited for.
                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
-                    log += parts[0] == "shelfkinds" ? SelfTestConvert.shelf(vm, out) : SelfTestConvert.all(parts[1], out)
+                    log += parts[0] == "pomotest" ? SelfTestPomodoro.run() : parts[0] == "shelfkinds" ? SelfTestConvert.shelf(vm, out) : SelfTestConvert.all(parts[1], out)
                     step(n + 1)
                 }
                 return
@@ -220,6 +220,7 @@ enum SelfTest {
                 case "systemtab": st.showSystem = v == "on"
                 case "keepawake": st.keepAwake = v == "on"
                 case "keepawakeswitch": st.showKeepAwake = v == "on"
+                case "timertab": st.showTimer = v == "on"
                 case "soundtab": st.showSound = v == "on"
                 case "drivestab": st.showDrives = v == "on"
                 case "clipboardtab": st.showClipboard = v == "on"
