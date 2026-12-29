@@ -1,15 +1,17 @@
 import AppKit
 
 /// Where the island lives on a screen: the real notch on notched MacBooks,
-/// or a pill at the top centre of any other display.
+/// or the top centre of any other display (drawn in the style picked in Settings).
 struct NotchGeometry {
     let hasNotch: Bool
     let notchSize: CGSize
     let centerX: CGFloat
+    /// Self-test only: pretend no screen has a notch.
+    static var testWithoutNotch = false
 
     init(screen: NSScreen) {
         let top = screen.safeAreaInsets.top
-        if top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        if top > 0, !Self.testWithoutNotch, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             let width = screen.frame.width - left.width - right.width
             hasNotch = true
             notchSize = CGSize(width: width, height: top)

@@ -168,6 +168,18 @@ struct SettingsDetail: View {
         } header: { Text("Size when open") }
 
         Section {
+            HStack(spacing: 6) {
+                ForEach(Settings.IslandStyle.allCases) { s in
+                    StyleChoice(style: s, selected: settings.islandStyle == s) { settings.islandStyle = s }
+                }
+            }
+            .padding(.vertical, 4)
+            note((NotchGeometry.preferredScreen().map { NotchGeometry(screen: $0).hasNotch } ?? false)
+                 ? "This Mac has a notch, so Brim uses that. Your choice here is for when Brim is on a screen without one, like a monitor with the lid closed."
+                 : "How Brim looks at the top of the screen while it's closed. Point at the top centre to open it. Small indent and Hidden grow by themselves when music plays or a timer runs.")
+        } header: { Text("Style without a notch") }
+
+        Section {
             Picker("Open delay", selection: $settings.openDelay) {
                 ForEach(Settings.OpenDelay.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -359,16 +371,14 @@ struct SettingsDetail: View {
     }
 }
 
-/// One of the two sizes, with a little picture of the open notch.
-private struct SizeChoice: View {
-    var size: Settings.PanelSize
+/// A picture to click, with a name and a line under it.
+private struct ChoiceTile<Preview: View>: View {
+    var title: String
+    var detail: String
     var selected: Bool
+    var height: CGFloat = 62
     var action: () -> Void
-
-    /// The open panel's proportions at each size, scaled down.
-    private var preview: CGSize {
-        size == .small ? CGSize(width: 62, height: 18) : CGSize(width: 70, height: 20)
-    }
+    @ViewBuilder var preview: Preview
 
     var body: some View {
         Button(action: action) {
@@ -376,27 +386,14 @@ private struct SizeChoice: View {
                 ZStack(alignment: .top) {
                     LinearGradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.62), Color(red: 0.62, green: 0.46, blue: 0.6)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    NotchShape(topRadius: 2, bottomRadius: 5)
-                        .fill(Color.black)
-                        .frame(width: preview.width, height: preview.height)
-                        .overlay(alignment: .top) {
-                            // Hints of the cards inside.
-                            HStack(spacing: 3) {
-                                ForEach(0..<2, id: \.self) { _ in
-                                    RoundedRectangle(cornerRadius: 1.5).fill(Color.white.opacity(0.22))
-                                }
-                            }
-                            .frame(height: preview.height - 10)
-                            .padding(.horizontal, 6)
-                            .padding(.top, 6)
-                        }
+                    preview
                 }
-                .frame(height: 62)
+                .frame(height: height)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 VStack(spacing: 1) {
-                    Text(size.rawValue).font(.system(size: 12, weight: .semibold))
-                    Text(size.detail).font(.system(size: 10)).foregroundColor(.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.85)
+                    Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+                    Text(detail).font(.system(size: 10)).foregroundColor(.secondary)
+                        .lineLimit(1).fixedSize()
                 }
             }
             .padding(6)
@@ -409,6 +406,57 @@ private struct SizeChoice: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// One of the looks for a screen without a notch, hanging in a little menu bar.
+private struct StyleChoice: View {
+    var style: Settings.IslandStyle
+    var selected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        ChoiceTile(title: style.rawValue, detail: style.detail, selected: selected, height: 46, action: action) {
+            Rectangle().fill(Color.white.opacity(0.3)).frame(height: 13)
+            switch style {
+            case .halfPill: NotchShape(topRadius: 0, bottomRadius: 6).fill(Color.black).frame(width: 44, height: 13)
+            case .pill: Capsule().fill(Color.black).frame(width: 40, height: 10).padding(.top, 1.5)
+            case .notch: NotchShape(topRadius: 3, bottomRadius: 4).fill(Color.black).frame(width: 56, height: 13)
+            case .indent: NotchShape(topRadius: 3, bottomRadius: 2).fill(Color.black).frame(width: 32, height: 5)
+            case .hidden: Capsule().strokeBorder(Color.white.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2])).frame(width: 40, height: 10).padding(.top, 1.5)
+            }
+        }
+    }
+}
+
+/// One of the two sizes, with a little picture of the open notch.
+private struct SizeChoice: View {
+    var size: Settings.PanelSize
+    var selected: Bool
+    var action: () -> Void
+
+    /// The open panel's proportions at each size, scaled down.
+    private var preview: CGSize {
+        size == .small ? CGSize(width: 62, height: 18) : CGSize(width: 70, height: 20)
+    }
+
+    var body: some View {
+        ChoiceTile(title: size.rawValue, detail: size.detail, selected: selected, action: action) {
+            NotchShape(topRadius: 2, bottomRadius: 5)
+                .fill(Color.black)
+                .frame(width: preview.width, height: preview.height)
+                .overlay(alignment: .top) {
+                    // Hints of the cards inside.
+                    HStack(spacing: 3) {
+                        ForEach(0..<2, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 1.5).fill(Color.white.opacity(0.22))
+                        }
+                    }
+                    .frame(height: preview.height - 10)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 6)
+                }
+        }
     }
 }
 

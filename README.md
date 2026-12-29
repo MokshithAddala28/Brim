@@ -23,7 +23,7 @@ System Settings > Privacy & Security, scroll down and press **Open Anyway**. Bri
 Applications, and you never have to do that again.
 
 ## Features
-- **Hover the notch** to expand it; move away to collapse. Displays without a notch get a pill.
+- **Hover the notch** to expand it; move away to collapse. On a screen without a notch, pick a style in Settings, under Notch: Half pill, Pill, Notch, Small indent or Hidden.
 - **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
 - **Brick, the notch pet**: a little boxy line-art cat that pops up beside the camera while music plays (bobbing along, sweating if the CPU is busy) and when you plug in the charger. Turn him off in Settings, under Notch.
 - **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.

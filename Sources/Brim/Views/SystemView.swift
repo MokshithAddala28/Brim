@@ -90,6 +90,7 @@ struct SystemView: View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(name).font(.system(size: 9.5, weight: .semibold)).foregroundColor(.white.opacity(0.6))
+                .lineLimit(1).fixedSize()
         }
     }
 }

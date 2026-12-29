@@ -233,11 +233,49 @@ final class NotchViewModel: ObservableObject {
 
     // MARK: Geometry
 
+    /// The look to draw. A real notch is always drawn as a notch.
+    var style: Settings.IslandStyle { hasNotch ? .notch : settings.islandStyle }
+    /// Nothing to show in the closed island, so the slim styles can shrink away.
+    private var isIdle: Bool { wingWidth == 0 }
+
     /// The concave curve where the island meets the menu bar; wider when open, so the
-    /// panel flows out of the bar like part of macOS.
-    var topRadius: CGFloat { isExpanded ? openTopRadius : (hasNotch ? 8 : 0) }
-    var openTopRadius: CGFloat { hasNotch ? 14 : 0 }
-    var collapsedBottomRadius: CGFloat { hasNotch ? 10 : notchSize.height / 2 }
+    /// panel flows out of the bar like part of macOS. Below zero: round corners (see NotchShape).
+    var topRadius: CGFloat {
+        guard isExpanded else { return closedTopRadius }
+        return style == .pill ? -Self.outerRadius : openTopRadius
+    }
+    var openTopRadius: CGFloat { style == .pill || style == .halfPill ? 0 : 14 }
+    private var closedTopRadius: CGFloat {
+        switch style {
+        case .notch: return 8
+        case .halfPill: return 0
+        case .pill: return -closedHeight / 2
+        case .indent: return isIdle ? 5 : 8
+        case .hidden: return isIdle ? 0 : 8
+        }
+    }
+    var collapsedBottomRadius: CGFloat {
+        switch style {
+        case .notch, .hidden: return 10
+        case .halfPill, .pill: return closedHeight / 2
+        case .indent: return isIdle ? 4 : 10
+        }
+    }
+    /// Only the pill floats: this far below the top of the screen.
+    var topGap: CGFloat { style == .pill ? (isExpanded ? 6 : 2) : 0 }
+    /// Height of what the closed island shows; with its gap the pill still fits the menu bar.
+    var closedHeight: CGFloat { style == .pill ? notchSize.height - 2 : notchSize.height }
+    /// The closed island's middle, between the wings. Without a camera to go round it can be short.
+    private var closedBody: CGFloat {
+        if hasNotch { return notchSize.width }
+        switch style {
+        case .halfPill: return notchSize.width
+        case .notch: return 170
+        case .pill: return isIdle ? 110 : 60
+        case .indent: return 66
+        case .hidden: return isIdle ? 120 : 66
+        }
+    }
 
     var wingWidth: CGFloat {
         let forActivity: CGFloat
@@ -253,7 +291,13 @@ final class NotchViewModel: ObservableObject {
     var petHeight: CGFloat { max(notchSize.height - 6, 16) }
 
     var collapsedSize: CGSize {
-        CGSize(width: notchSize.width + 2 * wingWidth + 2 * (hasNotch ? 8 : 0), height: notchSize.height)
+        let height: CGFloat
+        switch style {
+        case .indent where isIdle: height = 9
+        case .hidden where isIdle: height = 0
+        default: height = closedHeight
+        }
+        return CGSize(width: closedBody + 2 * wingWidth + 2 * max(0, closedTopRadius), height: height)
     }
 
     /// The strip beside the camera: tabs on the left, status on the right.
@@ -295,11 +339,11 @@ final class NotchViewModel: ObservableObject {
         case .small: base = max(460, notchSize.width + 270) // 460 x 144: picked from side-by-side renders
         case .medium: base = max(450, notchSize.width + 260) // music and a square mirror: picked from side-by-side renders // about the size of the reference pictures
         }
-        // Never too narrow for the tab icons beside the camera.
+        // Never too narrow for the tab icons beside the camera. A drawn notch gets room for its curves.
         let h = headerTabs
         let tabs = CGFloat(max(h.left.count, h.right.count + 1 + (splitUpdateShown ? 1 : 0))) * Self.tabSlot
         let needed = 2 * (tabs + 8 + 8) + notchSize.width + 2 * openTopRadius + 2 * Self.margin
-        return CGSize(width: max(base, needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
+        return CGSize(width: max(base + (hasNotch ? 0 : 2 * openTopRadius), needed).rounded(), height: headerHeight + 4 + contentHeight + Self.margin)
     }
 
     /// Width of each side of the header, left and right of the camera.

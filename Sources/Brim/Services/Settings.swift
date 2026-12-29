@@ -39,6 +39,21 @@ final class Settings: ObservableObject {
         var id: String { rawValue }
     }
 
+    /// The closed island's look on a screen without a notch.
+    enum IslandStyle: String, CaseIterable, Identifiable {
+        case halfPill = "Half pill", pill = "Pill", notch = "Notch", indent = "Small indent", hidden = "Hidden"
+        var id: String { rawValue }
+        var detail: String {
+            switch self {
+            case .halfPill: return "Hangs down"
+            case .pill: return "Like an iPhone"
+            case .notch: return "Like a MacBook"
+            case .indent: return "Barely there"
+            case .hidden: return "Until needed"
+            }
+        }
+    }
+
     enum StartTab: String, CaseIterable, Identifiable {
         case home = "Home", last = "Last used"
         var id: String { rawValue }
@@ -56,6 +71,7 @@ final class Settings: ObservableObject {
     @Published var openDelay: OpenDelay { didSet { save(openDelay.rawValue, "openDelay") } }
     @Published var startTab: StartTab { didSet { save(startTab.rawValue, "startTab") } }
     @Published var panelSize: PanelSize { didSet { save(panelSize.rawValue, "panelSize") } }
+    @Published var islandStyle: IslandStyle { didSet { save(islandStyle.rawValue, "islandStyle") } }
     @Published var compactCard: CompactCard { didSet { save(compactCard.rawValue, "compactCard") } }
 
     // Live activities in the closed notch
@@ -113,6 +129,7 @@ final class Settings: ObservableObject {
         openDelay = OpenDelay(rawValue: s("openDelay") ?? "") ?? .instant
         startTab = StartTab(rawValue: s("startTab") ?? "") ?? .last
         panelSize = PanelSize(rawValue: s("panelSize") ?? "") ?? .medium
+        islandStyle = IslandStyle(rawValue: s("islandStyle") ?? "") ?? .halfPill
         compactCard = CompactCard(rawValue: s("compactCard") ?? "") ?? .timer
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
@@ -170,7 +187,7 @@ final class Settings: ObservableObject {
 
     func resetToDefaults() {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
-        openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer
+        openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer; islandStyle = .halfPill
         activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false

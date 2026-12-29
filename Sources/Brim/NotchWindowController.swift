@@ -142,7 +142,7 @@ final class NotchWindowController {
     private var collapsedHoverRect: NSRect {
         var r = shapeRect(vm.collapsedSize).insetBy(dx: -8, dy: 0)
         r.origin.y -= 6
-        r.size.height += 8
+        r.size.height += 8 + vm.topGap // up to the very edge of the screen
         return r
     }
 
@@ -154,7 +154,7 @@ final class NotchWindowController {
 
     private func shapeRect(_ size: CGSize) -> NSRect {
         guard let s = screen else { return .zero }
-        return NSRect(x: centerX - size.width / 2, y: s.frame.maxY - size.height, width: size.width, height: size.height)
+        return NSRect(x: centerX - size.width / 2, y: s.frame.maxY - vm.topGap - size.height, width: size.width, height: size.height)
     }
 
     private func handleMouse() { handleMouse(at: NSEvent.mouseLocation) }

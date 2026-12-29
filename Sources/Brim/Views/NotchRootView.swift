@@ -15,6 +15,7 @@ struct NotchRootView: View {
                 shape
                     .fill(Color.black)
                     .shadow(color: .black.opacity(vm.isExpanded ? 0.45 : 0), radius: 14, y: 6)
+                    .frame(width: size.width, height: size.height)
                 ZStack(alignment: .top) {
                     if vm.isExpanded {
                         ExpandedView(vm: vm)
@@ -26,18 +27,22 @@ struct NotchRootView: View {
                             .transition(.opacity.animation(.easeInOut(duration: 0.18)))
                     }
                 }
-                .padding(.horizontal, vm.topRadius)
+                .padding(.horizontal, max(0, vm.topRadius))
+                // Sized here too: the slimmest styles are shorter than what they hold.
+                .frame(width: size.width, height: size.height, alignment: .top)
                 .clipShape(shape)
                 if vm.isDragging {
                     shape.stroke(Color.white.opacity(0.35), lineWidth: 1.5)
                 }
             }
             .frame(width: size.width, height: size.height)
+            .padding(.top, vm.topGap)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(brimSpring, value: vm.isExpanded)
         .animation(brimSpring, value: vm.activity)
+        .animation(brimSpring, value: vm.style)
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome)
         .foregroundColor(.white)
@@ -59,7 +64,7 @@ struct CollapsedView: View {
                 .frame(width: vm.wingWidth, alignment: .trailing)
                 .padding(.trailing, 8)
         }
-        .frame(height: vm.notchSize.height)
+        .frame(height: vm.closedHeight)
     }
 
     @ViewBuilder private var leading: some View {
@@ -74,7 +79,7 @@ struct CollapsedView: View {
     @ViewBuilder private var activityIcon: some View {
         switch vm.activity {
         case .music:
-            ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.notchSize.height - 10, 18), radius: 5)
+            ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.closedHeight - 10, 18), radius: 5)
         case .timer:
             Sym(name: vm.pomodoro.phase.symbol, size: 12, color: vm.pomodoro.phase.color)
         case .timerDone:

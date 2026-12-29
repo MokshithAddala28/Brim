@@ -220,6 +220,7 @@ enum SelfTest {
                 case "systemtab": st.showSystem = v == "on"
                 case "keepawake": st.keepAwake = v == "on"
                 case "keepawakeswitch": st.showKeepAwake = v == "on"
+                case "style": st.islandStyle = Settings.IslandStyle.allCases.first { "\($0)" == v } ?? .halfPill
                 case "timertab": st.showTimer = v == "on"
                 case "soundtab": st.showSound = v == "on"
                 case "drivestab": st.showDrives = v == "on"
@@ -324,6 +325,11 @@ enum SelfTest {
                 }
                 delay = 1.2
             case "face": log += SelfTestFace.run(parts, out: out)
+            case "nonotch": // act as if this Mac had no notch
+                NotchGeometry.testWithoutNotch = true
+                NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+                delay = 0.5
+            case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
             case "awake": // what macOS itself says this Brim is holding
                 let p = Process(), pipe = Pipe()
                 p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g", "assertions"]; p.standardOutput = pipe
