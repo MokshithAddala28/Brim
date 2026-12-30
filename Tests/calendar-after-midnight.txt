@@ -1,0 +1,18 @@
+fakecal
+tab calendar
+expand
+collapse
+wait 1
+# Midnight passes while it's closed.
+daybefore
+expand
+checktoday yes opens on today after a night
+# Closing and opening again at once keeps the day being looked at.
+daybefore
+collapse 0.2
+expand
+checktoday no reopening quickly keeps the day you were on
+collapse
+wait 0.5
+expand
+checktoday yes and after closing it's today again
