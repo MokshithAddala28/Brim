@@ -219,6 +219,15 @@ enum SelfTest {
                 do { try SelfInstaller.install(URL(fileURLWithPath: parts[1]), to: to); log += "selfinstall ok\n" } catch { log += "selfinstall failed\n" }
                 let places = ["/Volumes/Brim 1/Brim.app", "/private/var/folders/x/AppTranslocation/A/d/Brim.app", NSHomeDirectory() + "/Downloads/Brim.app", "/Applications/Brim.app", NSHomeDirectory() + "/Applications/Brim.app", NSHomeDirectory() + "/Code/Brim.app"]
                 log += "temporary: \(places.map { SelfInstaller.isTemporary(URL(fileURLWithPath: $0)) })\n"
+            case "checkoffice": // a Word document made here, to PDF
+                let from = out.appendingPathComponent("letter.docx")
+                let text = NSAttributedString(string: String(repeating: "Hello from Brim. ", count: 900), attributes: [.font: NSFont.systemFont(ofSize: 14)])
+                _ = try? Converter.textDocument(text, to: from, .docx)
+                Converter.convert(from, to: .pdf) { r in
+                    let pages = (try? r.get()).flatMap { CGPDFDocument($0 as CFURL) }?.numberOfPages ?? 0
+                    log += (pages > 1 ? "PASS" : "FAIL") + " a Word document becomes a PDF of \(pages) pages\n"
+                }
+                delay = 12
             case "convertall", "shelfkinds", "pomotest":
                 // From a timer: inside a main-queue block, the main queue can't deliver the results waited for.
                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
