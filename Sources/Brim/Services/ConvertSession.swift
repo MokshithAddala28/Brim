@@ -142,7 +142,7 @@ final class ConvertSession: ObservableObject, Identifiable {
             guard let kind = ConvertKind(url: url) else { return nil }
             let ext = url.pathExtension.lowercased()
             let same = ["jpeg": "jpg", "tif": "tiff", "htm": "html", "text": "txt", "aif": "aiff", "j2k": "jp2"][ext] ?? ext
-            let moving = kind == .image && Converter.frameCount(url) > 1 && ["gif", "png", "webp", "heics"].contains(ext)
+            let moving = kind == .image && Converter.isMoving(url)
             // Not the format it already is. (An M4A can hold either kind of sound, so Apple Lossless stays.)
             return File(url: url, kind: kind, targets: kind.targets(moving: moving).filter { $0.ext != same || $0 == .alac })
         }

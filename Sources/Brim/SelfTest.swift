@@ -188,6 +188,26 @@ enum SelfTest {
                     step(n + 1)
                 }
                 return
+            case "checkanimation": // a moving PNG, and a TIFF with pages, to GIF
+                for (name, type) in [("moving.png", "public.png"), ("pages.tiff", "public.tiff")] {
+                    let from = out.appendingPathComponent(name), to = out.appendingPathComponent(name + ".gif")
+                    let d = CGImageDestinationCreateWithURL(from as CFURL, type as CFString, 3, nil)!
+                    for c in [CGColor(red: 1, green: 0, blue: 0, alpha: 1), CGColor(red: 0, green: 1, blue: 0, alpha: 1), CGColor(red: 0, green: 0, blue: 1, alpha: 1)] {
+                        let g = CGContext(data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                        g.setFillColor(c); g.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+                        CGImageDestinationAddImage(d, g.makeImage()!, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 0.3]] as CFDictionary)
+                    }
+                    CGImageDestinationFinalize(d)
+                    let moving = type == "public.png"
+                    _ = try? Converter.image(from, to: to, .gif)
+                    let src = CGImageSourceCreateWithURL(to as CFURL, nil), n = src.map(CGImageSourceGetCount) ?? 0
+                    let gif = src.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+                    let shown = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0
+                    log += (n == (moving ? 3 : 1) ? "PASS" : "FAIL") + " \(name) as a GIF has \(n) frame(s)\n"
+                    if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+                    let says = Converter.loss(from, .image, to: .gif) ?? ""
+                    log += (says.contains("first frame") != moving ? "PASS" : "FAIL") + " \(name) warns: \(says)\n"
+                }
             case "convertstate":
                 log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
             case "battery":

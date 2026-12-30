@@ -79,7 +79,7 @@ enum Converter {
             if target.group == .video { return "colours get slightly softer" }
             guard target.group == .picture || target == .pdf else { return nil }
             let info = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
-            if frameCount(url) > 1, target != .gif { return "keeps only the first frame" }
+            if frameCount(url) > 1, target != .gif || !isMoving(url) { return "keeps only the first frame" }
             switch target {
             case .jpeg: return info[kCGImagePropertyHasAlpha] as? Bool == true ? "loses a little detail, clear areas turn white" : "loses a little detail"
             case .heic: return "loses a little detail"
@@ -208,7 +208,7 @@ enum Converter {
             try text.write(to: out, atomically: true, encoding: .utf8)
             return out
         }
-        try save(cg, orientation: turn, to: out, target)
+        if target == .gif, isMoving(url) { try animation(src, to: out) } else { try save(cg, orientation: turn, to: out, target) }
         return out
     }
 
@@ -247,6 +247,25 @@ enum Converter {
         }
         if icons.isEmpty { CGImageDestinationAddImage(dest, cg, options as CFDictionary) }
         guard CGImageDestinationFinalize(dest) else { throw ConvertError("Couldn't save the image.") }
+    }
+
+    /// Every frame, each for as long as it was shown.
+    private static func animation(_ src: CGImageSource, to out: URL) throws {
+        let n = CGImageSourceGetCount(src)
+        guard let dest = CGImageDestinationCreateWithURL(out as CFURL, UTType.gif.identifier as CFString, n, nil) else { throw ConvertError("Couldn't make the GIF.") }
+        CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for i in 0..<n {
+            autoreleasepool {
+                guard let cg = CGImageSourceCreateImageAtIndex(src, i, nil) else { return }
+                CGImageDestinationAddImage(dest, cg, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay(src, i)]] as CFDictionary)
+            }
+        }
+        guard CGImageDestinationFinalize(dest) else { throw ConvertError("Couldn't save the GIF.") }
+    }
+
+    /// A moving picture; other files with several pictures hold pages or sizes.
+    static func isMoving(_ url: URL) -> Bool {
+        ["gif", "png", "webp", "heics"].contains(url.pathExtension.lowercased()) && frameCount(url) > 1
     }
 
     static func frameCount(_ url: URL) -> Int { CGImageSourceCreateWithURL(url as CFURL, nil).map(CGImageSourceGetCount) ?? 0 }
