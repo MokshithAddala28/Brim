@@ -344,7 +344,8 @@ final class UpdateChecker: ObservableObject {
         let path = Bundle.main.bundleURL.path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", path]
+        // Opening it while the old one is still quitting does nothing, so wait until it's gone.
+        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"", "sh", String(getpid()), path]
         try? p.run()
         NSApp.terminate(nil)
     }
