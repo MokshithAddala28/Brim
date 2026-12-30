@@ -186,6 +186,17 @@ enum SelfTest {
                 log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
             case "battery":
                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging"); delay = 0.5
+            case "checkpictures": // two different pictures of one size, then the first again
+                let pb = NSPasteboard(name: .init("brim-selftest-\(getpid())"))
+                for c in [NSColor.systemRed, .systemBlue, .systemRed] {
+                    let i = NSImage(size: NSSize(width: 60, height: 40), flipped: false) { r in c.setFill(); r.fill(); return true }
+                    pb.clearContents()
+                    pb.setData(NSBitmapImageRep(data: i.tiffRepresentation!)!.representation(using: .png, properties: [:])!, forType: .png)
+                    vm.clipboard.read(pb)
+                }
+                pb.releaseGlobally()
+                let n = vm.clipboard.items.filter { $0.kind == .image }.count
+                log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
             case "pomo":
