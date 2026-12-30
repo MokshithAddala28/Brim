@@ -298,6 +298,13 @@ enum SelfTest {
             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
             case "size":
                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+            case "checkoverdue":
+                let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+                for (due, allDay, want, name) in [(day, true, false, "due today, no time"), (day.addingTimeInterval(-86400), true, true, "due yesterday, no time"),
+                                                  (day.addingTimeInterval(9 * 3600), false, true, "due at 9 this morning"), (day.addingTimeInterval(18 * 3600), false, false, "due at 6 tonight")] {
+                    let r = CalendarStore.Reminder(id: name, title: name, due: due, isAllDay: allDay, color: .orange)
+                    log += (r.isOverdue(at: noon) == want ? "PASS" : "FAIL") + " at noon, \(name): \(r.isOverdue(at: noon) ? "late" : "not late")\n"
+                }
             case "system":
                 vm.system.sample()
                 log += "system: cpu=\(String(format: "%.2f", vm.system.cpu)) gpu=\(vm.system.gpu.map { String(format: "%.2f", $0) } ?? "nil") mem=\(SystemMonitor.bytes(vm.system.memoryUsed))/\(SystemMonitor.bytes(vm.system.memoryTotal)) history=\(vm.system.cpuHistory.count) active=\(vm.system.isActive)\n"

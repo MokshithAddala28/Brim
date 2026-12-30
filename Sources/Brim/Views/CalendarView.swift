@@ -287,7 +287,7 @@ private struct ReminderRow: View {
             Spacer(minLength: 4)
             if let due = reminder.due {
                 Text(dueText(due)).font(.system(size: 9.5, weight: .medium))
-                    .foregroundColor(due < Date() ? .red : .white.opacity(0.45))
+                    .foregroundColor(reminder.isOverdue() ? .red : .white.opacity(0.45))
             }
         }
         .padding(.vertical, 2)
@@ -296,7 +296,7 @@ private struct ReminderRow: View {
     private func dueText(_ d: Date) -> String {
         let cal = Calendar.current
         let time = d.formatted(.dateTime.hour().minute())
-        if cal.isDateInToday(d) { return time }
+        if cal.isDateInToday(d) { return reminder.isAllDay ? "Today" : time }
         if cal.isDateInTomorrow(d) { return "Tomorrow" }
         return d.formatted(.dateTime.month(.abbreviated).day())
     }
