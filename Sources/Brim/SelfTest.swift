@@ -57,7 +57,7 @@ enum SelfTest {
             var delay = 0.15
             switch parts[0] {
             case "expand": vm.expand(); delay = 0.8
-            case "collapse": vm.collapse(); delay = 0.8
+            case "collapse": vm.collapse(); delay = parts.count > 1 ? Double(parts[1]) ?? 0.8 : 0.8
             case "tab": vm.tab = NotchTab(rawValue: parts[1]) ?? .home; delay = 0.5
             case "wait": delay = Double(parts[1]) ?? 1
             case "state":
@@ -274,6 +274,8 @@ enum SelfTest {
             case "week":
                 log += "week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day())) offset=\(Int(vm.calendar.pageOffset)) selected=\(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())) haptics=\(Haptic.fired)\n"
                 Haptic.fired = []
+            case "daybefore": vm.calendar.shiftDays(-1) // as if the date changed while the notch was closed
+            case "checktoday": log += (Calendar.current.isDateInToday(vm.calendar.selectedDay) == (parts[1] == "yes") ? "PASS" : "FAIL") + " \(parts.dropFirst(2).joined(separator: " "))\n"
             case "realswipe":
                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
                 let f = vm.calendar.stripFrame

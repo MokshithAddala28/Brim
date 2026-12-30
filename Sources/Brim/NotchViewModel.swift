@@ -200,8 +200,9 @@ final class NotchViewModel: ObservableObject {
 
     func expand() {
         guard !isExpanded else { return }
-        // Reopened before it finished closing: stay on the day being viewed.
-        calendarResetWork?.cancel(); calendarResetWork = nil
+        // Reopened before it finished closing: stay on the day being viewed. Otherwise start on
+        // today, which may have changed since it closed.
+        if let w = calendarResetWork { w.cancel(); calendarResetWork = nil } else { calendar.resetToToday() }
         if settings.startTab == .home && !isDragging { tab = .home }
         isExpanded = true
         Haptic.notchOpened()
@@ -222,7 +223,7 @@ final class NotchViewModel: ObservableObject {
         if let c = convert, !c.isWorking { convert = nil }
         // Browsed to another day? Open on today next time, but only switch once the
         // notch has finished closing, so the date doesn't visibly jump on the way out.
-        let work = DispatchWorkItem { [weak self] in self?.calendar.resetToToday() }
+        let work = DispatchWorkItem { [weak self] in self?.calendarResetWork = nil; self?.calendar.resetToToday() }
         calendarResetWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.closeDuration, execute: work)
     }
