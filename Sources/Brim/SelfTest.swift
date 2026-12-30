@@ -164,6 +164,10 @@ enum SelfTest {
                 let urls = parts.dropFirst(2).joined(separator: " ").split(separator: "|").map { URL(fileURLWithPath: String($0)) }
                 _ = vm.handleDrop(urls.map { NSItemProvider(contentsOf: $0)! }, zone: DropZone(rawValue: parts[1]) ?? .convert)
                 delay = 0.8
+            case "checkbusy": // checkbusy <name>: is that file's conversion still the one shown?
+                log += (vm.convert?.files.first?.lastPathComponent == parts[1] ? "PASS" : "FAIL") + " \(parts.dropFirst(2).joined(separator: " ")): \(vm.convert?.files.first?.lastPathComponent ?? "none")\n"
+            case "maketext": try? String(repeating: "Brim ", count: 200).write(to: out.appendingPathComponent(parts[1]), atomically: true, encoding: .utf8)
+            case "dropmade": _ = vm.handleDrop([NSItemProvider(contentsOf: out.appendingPathComponent(parts[1]))!], zone: .convert); delay = 0.4
             case "choose": parts[1].split(separator: ",").compactMap { ConvertTarget(rawValue: String($0)) }.forEach { vm.convert?.toggle($0) }
             case "convert": // convert [seconds]: press Convert
                 vm.convert?.start()

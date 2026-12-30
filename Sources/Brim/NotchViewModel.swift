@@ -527,6 +527,8 @@ final class NotchViewModel: ObservableObject {
         case .convert:
             let files = p.files + p.texts.compactMap { try? Shelf.saveText($0) }
             if files.isEmpty { showToast("Drop a file to convert it"); return }
+            // A new one would take its place, and with it the progress and where the files went.
+            if convert?.isWorking == true { showToast("Still converting. Try again when it's done"); return }
             guard let session = ConvertSession(urls: files) else { showToast("Brim can't convert that kind of file"); return }
             convert = session
         case .shelf:

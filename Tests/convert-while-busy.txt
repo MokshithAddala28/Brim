@@ -1,0 +1,8 @@
+maketext one.txt
+maketext two.txt
+dropmade one.txt
+choose pdf,docx,rtf,html,odt,doc
+# No waiting: the second file lands while the first is on its way.
+convert 0
+dropmade two.txt
+checkbusy one.txt a conversion on its way stays
