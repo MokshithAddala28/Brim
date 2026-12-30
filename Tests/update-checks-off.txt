@@ -1,0 +1,2 @@
+checkauto off
+checkauto on

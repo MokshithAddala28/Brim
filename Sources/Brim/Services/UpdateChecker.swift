@@ -99,13 +99,14 @@ final class UpdateChecker: ObservableObject {
 
     /// Check now, then every 6 hours.
     func startAutomaticChecks() {
-        guard isConfigured else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.check(userInitiated: false) }
-        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
-            self?.check(userInitiated: false)
-        }
+        guard isConfigured, timer == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.automaticCheck() }
+        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.automaticCheck() }
         timer?.tolerance = 600
     }
+
+    /// The setting may have been switched off since the timer started.
+    func automaticCheck() { if Settings.shared.autoCheckUpdates { check(userInitiated: false) } }
 
     func check(userInitiated: Bool = true, completion: (() -> Void)? = nil) {
         guard let feedURL else { state = .failed("Updates aren't set up in this copy of Brim."); completion?(); return }
