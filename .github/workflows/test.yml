@@ -1,0 +1,33 @@
+# Builds Brim once and tries it on Macs without a notch: macOS 15 and 26, Apple silicon and Intel.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh
+      - run: tar -cf Brim.tar Brim.app
+      - uses: actions/upload-artifact@v7
+        with: { name: Brim, path: Brim.tar, retention-days: 3 }
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: Brim }
+      - run: tar -xf Brim.tar && Tests/run.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: "results-${{ matrix.mac }}", path: dist/tests, retention-days: 7 }
