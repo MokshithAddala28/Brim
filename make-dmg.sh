@@ -18,6 +18,7 @@ For macOS 13 or newer, on Apple silicon and Intel Macs.
 2. Go to System Settings > Privacy & Security, scroll down and press
    "Open Anyway" next to Brim. You only do this once, ever.
 3. Brim offers to move itself to Applications. Press Move to Applications.
+4. A setup window opens. Press Allow next to the things you want to use.
 
 Easier: skip all of this and paste one line into Terminal. It's at
   https://github.com/MokshithAddala28/Brim#install
