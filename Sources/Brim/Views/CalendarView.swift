@@ -32,7 +32,7 @@ private struct AccessCard: View {
 
     private func content(icon: Bool) -> some View {
             VStack(spacing: icon ? 8 : 5) {
-                if icon { Sym(name: "calendar.badge.checkmark", size: 26, weight: .regular, color: .white.opacity(0.5)) }
+                if icon { Sym(name: "calendar", size: 26, weight: .regular, color: .white.opacity(0.5)) }
                 Text("See your calendar and reminders here").font(.system(size: 13, weight: .semibold))
                 Text(cal.needsRequest
                      ? "Brim reads your events and reminders on this Mac. Nothing is uploaded."
