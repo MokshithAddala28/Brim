@@ -20,7 +20,14 @@ final class CalendarStore: ObservableObject {
         let id: String
         let title: String
         let due: Date?
+        /// Due on a day, at no particular time.
+        var isAllDay = false
         let color: Color
+
+        func isOverdue(at now: Date = Date()) -> Bool {
+            guard let due else { return false }
+            return isAllDay ? due < Calendar.current.startOfDay(for: now) : due < now
+        }
     }
 
     enum Due: String, CaseIterable, Identifiable {
@@ -281,6 +288,7 @@ final class CalendarStore: ObservableObject {
                 let mapped: [Reminder] = (items ?? []).map {
                     Reminder(id: $0.calendarItemIdentifier, title: $0.title ?? "Untitled",
                              due: $0.dueDateComponents?.date ?? $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) },
+                             isAllDay: $0.dueDateComponents.map { $0.hour == nil } ?? false,
                              color: Color(nsColor: $0.calendar?.color ?? .systemOrange))
                 }
                 .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
