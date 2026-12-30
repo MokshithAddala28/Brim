@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 /// In-memory clipboard history: text, files and images. Never stores items that
 /// password managers mark as concealed or transient, and never writes anything to disk.
@@ -11,6 +12,8 @@ final class ClipboardHistory: ObservableObject {
         let text: String          // the text, or a label for files/images
         var urls: [URL] = []
         var image: NSImage?
+        /// Tells two pictures of the same size apart.
+        var digest: SHA256.Digest?
         let date: Date
 
         static func == (a: Item, b: Item) -> Bool { a.id == b.id }
@@ -47,12 +50,17 @@ final class ClipboardHistory: ObservableObject {
         guard pb.changeCount != changeCount else { return }
         changeCount = pb.changeCount
         if let types = pb.types, !Self.skipTypes.isDisjoint(with: types) { return }
+        read(pb)
+    }
+
+    func read(_ pb: NSPasteboard) {
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             insert(Self.filesItem(urls))
         } else if let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             insert(Item(kind: .text, text: s, date: Date()))
         } else if let img = NSImage(pasteboard: pb) {
-            insert(Item(kind: .image, text: "Image \(Int(img.size.width))×\(Int(img.size.height))", image: img, date: Date()))
+            insert(Item(kind: .image, text: "Image \(Int(img.size.width))×\(Int(img.size.height))", image: img,
+                        digest: (pb.data(forType: .png) ?? pb.data(forType: .tiff)).map { SHA256.hash(data: $0) }, date: Date()))
         }
     }
 
@@ -62,7 +70,8 @@ final class ClipboardHistory: ObservableObject {
     }
 
     private func insert(_ item: Item) {
-        items.removeAll { $0.kind == item.kind && $0.text == item.text && $0.urls == item.urls }
+        items.removeAll { $0.kind == item.kind && $0.text == item.text && $0.urls == item.urls
+            && (item.kind != .image || $0.image === item.image || ($0.digest != nil && $0.digest == item.digest)) }
         items.insert(item, at: 0)
         if items.count > limit { items.removeLast(items.count - limit) }
     }
@@ -77,7 +86,7 @@ final class ClipboardHistory: ObservableObject {
         case .image: if let img = item.image { pb.writeObjects([img]) }
         }
         changeCount = pb.changeCount
-        let fresh = Item(kind: item.kind, text: item.text, urls: item.urls, image: item.image, date: Date())
+        let fresh = Item(kind: item.kind, text: item.text, urls: item.urls, image: item.image, digest: item.digest, date: Date())
         insert(fresh)
         lastCopiedID = fresh.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
