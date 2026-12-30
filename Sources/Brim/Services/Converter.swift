@@ -661,6 +661,8 @@ final class OfficePDF: NSObject, WKNavigationDelegate {
     }
 
     @objc private func printed(_ op: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        // Up to macOS 15 this arrives on a thread of its own, where touching a window crashes.
+        guard Thread.isMainThread else { return DispatchQueue.main.async { self.printed(op, success: success, contextInfo: nil) } }
         // Read into memory, because the next sheet uses the same file.
         guard success, let d = try? Data(contentsOf: tmp.appendingPathComponent("part.pdf")), let doc = PDFDocument(data: d) else {
             return finish(.failure(ConvertError("Couldn't make the PDF.")))
