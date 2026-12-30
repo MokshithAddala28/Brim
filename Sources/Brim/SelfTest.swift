@@ -118,6 +118,21 @@ enum SelfTest {
                 }
                 log += "update: current=\(u.currentVersion) state=\(u.state) configured=\(u.isConfigured)\n"
             case "notes": log += "notes: \(SelfTest.notes)\n"; SelfTest.notes = []
+            case "checklimit": // the way round GitHub's limit, against the real site
+                UpdateChecker.latestFromPage("MokshithAddala28/Brim") { r in
+                    guard case .success(let release) = r, let dmg = release.dmg, let sig = release.signature else {
+                        DispatchQueue.main.async { log += "FAIL no release found: \(r)\n" }
+                        return
+                    }
+                    for u in [dmg, sig] {
+                        var q = URLRequest(url: u); q.httpMethod = "HEAD"
+                        URLSession.shared.dataTask(with: q) { _, a, _ in
+                            let ok = (a as? HTTPURLResponse)?.statusCode == 200
+                            DispatchQueue.main.async { log += (ok ? "PASS" : "FAIL") + " \(release.version): \(u.lastPathComponent) is there\n" }
+                        }.resume()
+                    }
+                }
+                delay = 8
             case "copytext":
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(parts.dropFirst().joined(separator: " "), forType: .string)
