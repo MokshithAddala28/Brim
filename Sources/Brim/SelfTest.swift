@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 
 /// Developer self-test: `Brim --selftest <script> <outdir>`.
@@ -393,6 +394,11 @@ enum SelfTest {
             case "system":
                 vm.system.sample()
                 log += "system: cpu=\(String(format: "%.2f", vm.system.cpu)) gpu=\(vm.system.gpu.map { String(format: "%.2f", $0) } ?? "nil") mem=\(SystemMonitor.bytes(vm.system.memoryUsed))/\(SystemMonitor.bytes(vm.system.memoryTotal)) history=\(vm.system.cpuHistory.count) active=\(vm.system.isActive)\n"
+            case "checkfinish": // a reminder in no list can't be saved, and touches nothing of the user's
+                let store = EKEventStore(), r = EKReminder(eventStore: store)
+                r.title = "Brim test"
+                let why = CalendarStore.finish(r, in: store)
+                log += (why != nil && !r.isCompleted ? "PASS" : "FAIL") + " a reminder that can't be saved stays, and says why: \(why ?? "nothing")\n"
             case "audio":
                 let a = vm.audio
                 log += "audio: out=\(a.output.current?.name ?? "nil") vol=\(a.output.volume.map { String(format: "%.2f", $0) } ?? "nil") muted=\(a.output.muted) outs=\(a.output.devices.map(\.name)) in=\(a.input.current?.name ?? "nil") invol=\(a.input.volume.map { String(format: "%.2f", $0) } ?? "nil") canMuteIn=\(a.input.canMute) apps=\(vm.appVolumes.apps.map(\.name)) access=\(vm.appVolumes.access) appsVisible=\(vm.appVolumes.isVisible)\n"

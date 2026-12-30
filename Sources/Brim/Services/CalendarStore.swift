@@ -401,9 +401,18 @@ final class CalendarStore: ObservableObject {
             return
         }
         guard let r = store.calendarItem(withIdentifier: reminder.id) as? EKReminder else { return }
-        r.isCompleted = true
-        try? store.save(r, commit: true)
+        lastError = Self.finish(r, in: store)
+        guard lastError == nil else { return }
         withAnimation { reminders.removeAll { $0.id == reminder.id } }
+    }
+
+    /// Ticks it off; if macOS won't save that, leaves it as it was and says why.
+    static func finish(_ r: EKReminder, in store: EKEventStore) -> String? {
+        r.isCompleted = true
+        do { try store.save(r, commit: true); return nil } catch {
+            r.isCompleted = false
+            return error.localizedDescription
+        }
     }
 
     func openCalendarApp() {
