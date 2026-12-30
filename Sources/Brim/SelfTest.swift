@@ -159,6 +159,12 @@ enum SelfTest {
             case "return": key("\r", code: 36); delay = 0.5
             case "keywindow":
                 log += "key=\(panel.isKeyWindow) firstResponder=\(panel.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")\n"
+            case "checknextfull":
+                for (h, m, want) in [(14, 20, 15), (14, 59, 15), (9, 0, 10), (0, 1, 1), (22, 30, 23)] {
+                    let t = Calendar.current.date(bySettingHour: h, minute: m, second: 7, of: Date())!
+                    let got = Calendar.current.dateComponents([.hour, .minute], from: CalendarStore.nextFullHour(after: t))
+                    log += (got.hour == want && got.minute == 0 ? "PASS" : "FAIL") + " a new event at \(h):\(m) starts at \(got.hour!):\(got.minute!)\n"
+                }
             case "reminders": log += "reminders: \(vm.calendar.reminders.map(\.title)) draft='\(vm.calendar.draft)' due=\(vm.calendar.draftDue.rawValue)\n"
             case "dropfiles": // dropfiles <zone> <path>|<path>…
                 let urls = parts.dropFirst(2).joined(separator: " ").split(separator: "|").map { URL(fileURLWithPath: String($0)) }

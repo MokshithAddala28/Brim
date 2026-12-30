@@ -298,8 +298,7 @@ final class CalendarStore: ObservableObject {
         let now = Date()
         if cal.isDate(selectedDay, inSameDayAs: now) {
             // Next full hour today.
-            let next = cal.date(byAdding: .hour, value: 1, to: now) ?? now
-            eventStart = cal.date(bySetting: .minute, value: 0, of: next) ?? next
+            eventStart = Self.nextFullHour(after: now)
             if !cal.isDate(eventStart, inSameDayAs: selectedDay) { eventStart = cal.date(bySettingHour: 23, minute: 0, second: 0, of: selectedDay) ?? now }
         } else {
             eventStart = cal.date(bySettingHour: 9, minute: 0, second: 0, of: selectedDay) ?? selectedDay
@@ -308,6 +307,10 @@ final class CalendarStore: ObservableObject {
         eventLength = .hour
         lastError = nil
         isAddingEvent = true
+    }
+
+    static func nextFullHour(after t: Date) -> Date {
+        Calendar.current.nextDate(after: t, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? t
     }
 
     func cancelAddEvent() { isAddingEvent = false }
