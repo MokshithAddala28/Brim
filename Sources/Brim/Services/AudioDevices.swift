@@ -225,15 +225,17 @@ final class AudioDevices: ObservableObject {
             CA.set(dev.id, kAudioDevicePropertyMute, dir.scope, UInt32(s.muted ? 0 : 1))
         } else if dir == .input, let v = s.volume {
             // Many built-in microphones have no mute switch: turn the level down and remember it.
-            if let saved = savedInputVolume, v < 0.001 {
-                CA.set(dev.id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, dir.scope, Float32(saved))
-                savedInputVolume = nil
-            } else {
-                savedInputVolume = v
-                CA.set(dev.id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, dir.scope, Float32(0))
-            }
+            let next = Self.pressMute(level: v, saved: savedInputVolume)
+            savedInputVolume = next.saved
+            CA.set(dev.id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, dir.scope, Float32(next.level))
         }
         refreshLevels()
+    }
+
+    /// The level after pressing the button. The one from before is unknown if Brim was restarted
+    /// or another microphone was used in between; it still has to come back on.
+    static func pressMute(level: Float, saved: Float?) -> (level: Float, saved: Float?) {
+        level < 0.001 ? (saved ?? 0.75, nil) : (0, level)
     }
 
     /// Shows as muted: the device's own mute, or a microphone turned all the way down.

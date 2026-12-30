@@ -410,6 +410,11 @@ enum SelfTest {
             case "audio":
                 let a = vm.audio
                 log += "audio: out=\(a.output.current?.name ?? "nil") vol=\(a.output.volume.map { String(format: "%.2f", $0) } ?? "nil") muted=\(a.output.muted) outs=\(a.output.devices.map(\.name)) in=\(a.input.current?.name ?? "nil") invol=\(a.input.volume.map { String(format: "%.2f", $0) } ?? "nil") canMuteIn=\(a.input.canMute) apps=\(vm.appVolumes.apps.map(\.name)) access=\(vm.appVolumes.access) appsVisible=\(vm.appVolumes.isVisible)\n"
+            case "checkmic":
+                let off = AudioDevices.pressMute(level: 0.4, saved: nil), on = AudioDevices.pressMute(level: off.level, saved: off.saved)
+                log += (off.level == 0 && on.level == 0.4 && on.saved == nil ? "PASS" : "FAIL") + " muting and unmuting gives the same level back: \(on.level)\n"
+                let after = AudioDevices.pressMute(level: 0, saved: nil).level
+                log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
             case "drives":
                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
             case "eject":
