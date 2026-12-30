@@ -295,6 +295,15 @@ enum SelfTest {
                 delay = 0.5
             case "events":
                 log += "events on \(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())): \(vm.calendar.eventsForSelectedDay.map { "\($0.title)@\($0.isAllDay ? "allday" : $0.start.formatted(.dateTime.hour().minute()))-\($0.end.formatted(.dateTime.hour().minute()))" }) adding=\(vm.calendar.isAddingEvent) start=\(vm.calendar.eventStart.formatted(.dateTime.hour().minute())) len=\(vm.calendar.eventLength.rawValue)\n"
+            case "checkauto": // checkauto off | on: does the timer still look for updates?
+                let u = UpdateChecker.shared, was = u.lastChecked
+                u.testFeedURL = URL(fileURLWithPath: "/dev/null")
+                Settings.shared.autoCheckUpdates = parts[1] == "on"
+                u.automaticCheck()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    log += ((u.lastChecked != was) == (parts[1] == "on") ? "PASS" : "FAIL") + " switched \(parts[1]): \(u.lastChecked == was ? "didn't look" : "looked") for updates\n"
+                }
+                delay = 1
             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
             case "size":
                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
