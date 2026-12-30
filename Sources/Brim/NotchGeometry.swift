@@ -24,7 +24,9 @@ struct NotchGeometry {
         }
     }
 
+    /// The first screen is the one with the menu bar in System Settings. `NSScreen.main` is
+    /// whichever has the keyboard right now, so the island would jump between monitors.
     static func preferredScreen() -> NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
     }
 }
