@@ -1,3 +1,4 @@
+import Combine
 import AppKit
 
 /// In-memory clipboard history: text, files and images. Never stores items that
@@ -29,6 +30,7 @@ final class ClipboardHistory: ObservableObject {
     private var limit: Int { Settings.shared.clipboardLimit }
     private var changeCount = NSPasteboard.general.changeCount
     private var timer: Timer?
+    private var limitChange: AnyCancellable?
 
     private static let skipTypes: Set<NSPasteboard.PasteboardType> = [
         .init("org.nspasteboard.ConcealedType"),
@@ -40,6 +42,11 @@ final class ClipboardHistory: ObservableObject {
     init() {
         timer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.poll() }
         timer?.tolerance = 0.3
+        // Keeping fewer from now on: let the oldest go right away.
+        limitChange = Settings.shared.$clipboardLimit.dropFirst().sink { [weak self] n in
+            guard let self, self.items.count > n else { return }
+            self.items.removeLast(self.items.count - n)
+        }
     }
 
     private func poll() {
@@ -47,6 +54,10 @@ final class ClipboardHistory: ObservableObject {
         guard pb.changeCount != changeCount else { return }
         changeCount = pb.changeCount
         if let types = pb.types, !Self.skipTypes.isDisjoint(with: types) { return }
+        read(pb)
+    }
+
+    func read(_ pb: NSPasteboard) {
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             insert(Self.filesItem(urls))
         } else if let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

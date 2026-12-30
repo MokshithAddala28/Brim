@@ -184,6 +184,14 @@ enum SelfTest {
                 return
             case "convertstate":
                 log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
+            case "checkkeep":
+                Settings.shared.clipboardLimit = 40
+                let pb = NSPasteboard(name: .init("brim-selftest-keep-\(getpid())"))
+                for i in 1...30 { pb.clearContents(); pb.setString("Text \(i)", forType: .string); vm.clipboard.read(pb) }
+                pb.releaseGlobally()
+                let had = vm.clipboard.items.count
+                Settings.shared.clipboardLimit = 20
+                log += (had == 30 && vm.clipboard.items.count == 20 && vm.clipboard.items.first?.text == "Text 30" ? "PASS" : "FAIL") + " choosing 20 leaves the newest 20 of \(had): \(vm.clipboard.items.count)\n"
             case "battery":
                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging"); delay = 0.5
             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
