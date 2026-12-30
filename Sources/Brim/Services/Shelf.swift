@@ -16,9 +16,27 @@ final class Shelf: ObservableObject {
 
     init() {
         let paths = UserDefaults.standard.stringArray(forKey: key) ?? []
-        urls = paths.map { URL(fileURLWithPath: $0) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        restore(paths)
+        // Plugged in again: its files are back.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, !self.away.isEmpty else { return }
+            self.restore(self.urls.map(\.path) + self.away)
+        }
         try? FileManager.default.removeItem(at: Self.arrivals)
+    }
+
+    /// Files on a drive that isn't plugged in: not shown, but not forgotten either.
+    private var away: [String] = []
+
+    private func restore(_ paths: [String]) {
+        let there = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        away = paths.filter { !there.contains($0) && Self.isOnMissingDrive($0) }
+        urls = there.map { URL(fileURLWithPath: $0) }
+    }
+
+    static func isOnMissingDrive(_ path: String) -> Bool {
+        let p = path.split(separator: "/")
+        return p.count > 2 && p[0] == "Volumes" && !FileManager.default.fileExists(atPath: "/Volumes/\(p[1])")
     }
 
     /// True for Brim's own copies, never for the user's files.
@@ -71,6 +89,7 @@ final class Shelf: ObservableObject {
     func clear() {
         let old = urls
         urls.removeAll()
+        away = []
         save()
         old.forEach(discard)
     }
@@ -86,7 +105,7 @@ final class Shelf: ObservableObject {
     }
 
     private func save() {
-        UserDefaults.standard.set(urls.map(\.path), forKey: key)
+        UserDefaults.standard.set(urls.map(\.path) + away, forKey: key)
     }
 
     // MARK: Links and text
