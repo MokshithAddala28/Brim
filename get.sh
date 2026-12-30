@@ -24,8 +24,11 @@ main() {
   TMP=$(mktemp -d)
   trap 'hdiutil detach "$TMP/disk" -force -quiet 2>/dev/null || true; rm -rf "$TMP"' EXIT
   echo "Downloading Brim..."
-  URL=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"browser_download_url": *"\([^"]*\.dmg\)".*/\1/p' | head -1)
-  [ -n "$URL" ] || fail "Couldn't find the latest Brim. Try again later."
+  # The web page forwards to the newest version. GitHub's API stops answering after 60 installs
+  # an hour from one school or office.
+  TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed -n 's#.*/releases/tag/##p')
+  [ -n "$TAG" ] || fail "Couldn't find the latest Brim. Try again later."
+  URL="https://github.com/$REPO/releases/download/$TAG/Brim-${TAG#v}.dmg"
   curl -fL --progress-bar -o "$TMP/Brim.dmg" "$URL" || fail "The download failed. Try again."
   mkdir "$TMP/disk"
   hdiutil attach "$TMP/Brim.dmg" -nobrowse -readonly -noautoopen -mountpoint "$TMP/disk" -quiet || fail "The download was damaged. Try again."
