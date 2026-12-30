@@ -115,7 +115,12 @@ final class UpdateChecker: ObservableObject {
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("Brim-Updater", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: req) { data, response, error in
-            let result = Self.parse(data: data, response: response, error: error)
+            if let http = response as? HTTPURLResponse, http.statusCode == 403 || http.statusCode == 429, let repo = self.repo {
+                Self.latestFromPage(repo, finish)
+            } else { finish(Self.parse(data: data, response: response, error: error)) }
+        }.resume()
+
+        func finish(_ result: ParseResult) {
             DispatchQueue.main.async {
                 self.lastChecked = Date()
                 switch result {
@@ -136,6 +141,23 @@ final class UpdateChecker: ObservableObject {
                 }
                 completion?()
             }
+        }
+    }
+
+    /// GitHub answers only 60 questions an hour for everyone behind one address, like a school or
+    /// an office. Its web page has no such limit: it forwards to the newest version, whose files
+    /// are always named the same way.
+    static func latestFromPage(_ repo: String, _ done: @escaping (ParseResult) -> Void) {
+        guard let page = URL(string: "https://github.com/\(repo)/releases/latest") else { return done(.failure("No releases found yet.")) }
+        var req = URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        req.httpMethod = "HEAD"
+        URLSession.shared.dataTask(with: req) { _, response, error in
+            guard error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let end = response?.url, end.path.contains("/releases/tag/") else {
+                return done(.failure("GitHub is busy. Try again later."))
+            }
+            let tag = end.lastPathComponent, version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+            let dmg = URL(string: "https://github.com/\(repo)/releases/download/\(tag)/Brim-\(version).dmg")
+            done(.success(Release(version: version, dmg: dmg, signature: dmg?.appendingPathExtension("sig"), page: end)))
         }.resume()
     }
 
