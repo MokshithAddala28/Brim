@@ -368,6 +368,10 @@ enum SelfTest {
                 NotchGeometry.testWithoutNotch = true
                 NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
                 delay = 0.5
+            case "screens":
+                log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+                let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+                log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
             case "awake": // what macOS itself says this Brim is holding
                 let p = Process(), pipe = Pipe()
