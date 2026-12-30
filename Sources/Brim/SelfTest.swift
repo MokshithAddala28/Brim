@@ -128,6 +128,14 @@ enum SelfTest {
                 log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
             case "fakecal": vm.calendar.loadSample()
             case "fakemusic": vm.nowPlaying.debugSample()
+            case "checkbusyapp": // checkbusyapp <app>: an app that has stopped answering
+                let from = Date()
+                NSAppleScript(source: Script.limited("tell application \"\(parts[1])\" to return name of window 1"))?.executeAndReturnError(nil)
+                let took = Date().timeIntervalSince(from)
+                log += (took < 6 ? "PASS" : "FAIL") + " a stuck app holds Brim up for \(String(format: "%.1f", took)) s\n"
+            case "checkscript":
+                let answer = NSAppleScript(source: Script.limited("tell me\nif 1 is 2 then return {\"\"}\nreturn {\"a\", 7}\nend tell"))?.executeAndReturnError(nil)
+                log += (answer?.atIndex(2)?.int32Value == 7 ? "PASS" : "FAIL") + " scripts still give their answer\n"
             case "petmood": vm.petTestMood = parts.count > 1 ? PetMood(rawValue: parts[1]) : nil; log += "pet: \(vm.petMood()?.rawValue ?? "hidden")\n"
             case "petframes": // petframes <mood> <count>: frames at 30 fps, 12x size, for a preview GIF
                 let mood = PetMood(rawValue: parts[1]) ?? .music
