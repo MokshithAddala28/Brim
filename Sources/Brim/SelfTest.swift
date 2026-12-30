@@ -123,6 +123,16 @@ enum SelfTest {
                 NSPasteboard.general.setString(parts.dropFirst().joined(separator: " "), forType: .string)
                 delay = 1.2
             case "shelfadd": vm.shelf.add(URL(fileURLWithPath: parts.dropFirst().joined(separator: " ")))
+            case "checkaway": // a file on a drive that isn't plugged in, one that was deleted, and one that's there
+                let key = "shelf.paths.selftest", here = args[0], gone = "/Volumes/Brim no such drive/a.txt"
+                UserDefaults.standard.set([gone, "/tmp/brim-deleted-\(getpid())", here], forKey: key)
+                let s = Shelf()
+                log += (s.urls.map(\.path) == [URL(fileURLWithPath: here).path] ? "PASS" : "FAIL") + " only files that are there are shown\n"
+                s.add(URL(fileURLWithPath: "/usr"))
+                let kept = UserDefaults.standard.stringArray(forKey: key) ?? []
+                log += (kept.contains(gone) && kept.count == 3 ? "PASS" : "FAIL") + " a file on an unplugged drive is remembered, a deleted one isn't\n"
+                s.clear()
+                log += (UserDefaults.standard.stringArray(forKey: key) == [] ? "PASS" : "FAIL") + " clearing the shelf forgets it too\n"
             case "pasteboard":
                 let files = (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.map(\.lastPathComponent) ?? []
                 log += "pasteboard: text=\(NSPasteboard.general.string(forType: .string) ?? "nil") files=\(files)\n"
