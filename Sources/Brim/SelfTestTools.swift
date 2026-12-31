@@ -64,7 +64,7 @@ enum SelfTestTools {
             let clean = SmartText.untracked(URL(string: "https://example.com/p?id=7&utm_source=x&fbclid=y")!)?.absoluteString
             var out = check("copied text is recognised", kinds == ["link", "link", "-", "email", "color", "-", "color", "-", "-", "-"], kinds)
             out += check("colours turn into each other", SmartText.rgb(c) == "rgb(255, 136, 0)" && SmartText.hex(SmartText.color("rgb(255, 136, 0)")!) == "#FF8800" && SmartText.hex(clear) == "#FF880080", [SmartText.rgb(c), SmartText.hex(clear)])
-            out += check("trackers go, the rest stays", clean == "https://example.com/p?id=7" && SmartText.untracked(URL(string: "https://example.com/p?id=7")!) == nil, clean ?? "nil")
+            out += check("trackers go, the rest stays", clean == "https://example.com/p?id=7" && SmartText.untracked(URL(string: "https://example.com/p?id=7&si=2")!) == nil && SmartText.untracked(URL(string: "https://youtu.be/abc?si=xyz")!)?.absoluteString == "https://youtu.be/abc", clean ?? "nil")
             return out
         case "pins":
             vm.pins.clear(); vm.clipboard.clear()

@@ -1,0 +1,8 @@
+set pet off
+set music off
+noicons
+fakemusic
+set size small
+expand
+wait 2
+checktoday yes Compact with a song draws

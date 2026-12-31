@@ -90,7 +90,7 @@ struct PetCanvas: View {
             tail = 0.55 + sin(t * tau * 5) * 0.15
             eyes = .wide
         case .proud:
-            hop = abs(sin(t * tau * 1.1)) * 2.6
+            hop = abs(sin(t * tau * 1.1)) * 2
             tail = sin(t * tau * 2.2) * 0.5
             headDy = 0
         }
@@ -202,7 +202,7 @@ struct PetCanvas: View {
                 c.opacity = 1 - f * 0.7
                 c.translateBy(x: 50.5 + Double(k * 7 % 9) + sin((f + Double(k)) * tau) * 0.8, y: 3 + f * 27)
                 c.rotate(by: .radians(f * 5 + Double(k)))
-                c.fill(Path(CGRect(x: -1.3, y: -0.8, width: 2.6, height: 1.6)), with: .color(color))
+                c.fill(Path(CGRect(x: -1.7, y: -1.1, width: 3.4, height: 2.2)), with: .color(color))
             }
         }
     }

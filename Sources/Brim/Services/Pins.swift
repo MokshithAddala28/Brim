@@ -146,8 +146,10 @@ enum SmartText: Equatable {
     /// The same link without the parts that only tell a website who shared it; nil if there are none.
     static func untracked(_ url: URL) -> URL? {
         guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false), let q = c.percentEncodedQueryItems else { return nil }
-        let exact: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "igshid", "igsh", "mc_cid", "mc_eid", "twclid", "ttclid", "yclid", "_hsenc", "_hsmi", "wt.mc_id", "gbraid", "wbraid", "si"]
-        let kept = q.filter { !$0.name.lowercased().hasPrefix("utm_") && !exact.contains($0.name.lowercased()) }
+        let exact: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "igshid", "igsh", "mc_cid", "mc_eid", "twclid", "ttclid", "yclid", "_hsenc", "_hsmi", "wt.mc_id", "gbraid", "wbraid"]
+        // Elsewhere "si" may mean something.
+        let shares = ["youtube.com", "youtu.be", "spotify.com"].contains { url.host == $0 || url.host?.hasSuffix("." + $0) == true }
+        let kept = q.filter { !$0.name.lowercased().hasPrefix("utm_") && !exact.contains($0.name.lowercased()) && !(shares && $0.name == "si") }
         guard kept.count < q.count else { return nil }
         c.percentEncodedQueryItems = kept.isEmpty ? nil : kept
         return c.url

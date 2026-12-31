@@ -1,0 +1,7 @@
+set pet off
+set music off
+noicons
+fakemusic
+expand
+wait 2
+checktoday yes Home with a song draws
