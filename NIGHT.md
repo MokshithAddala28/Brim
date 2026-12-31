@@ -91,6 +91,7 @@ licence keys. They are bloat, or need private or risky access.
 - Tests never control real music apps, real settings, or the network (feed them samples).
 - AppKit answers may arrive on background threads; go to the main thread before touching windows.
 - Idle cost matters: no polling where a notification exists, timers only while something is shown.
+- `Tests` that play the made-up song must stop it (`music quiet`) before `set reset`, or Brick comes back and gets drawn.
 - Known test-Mac quirks, not Brim bugs: on macos-15-intel SwiftUI's Canvas (the pet) crashes in Metal, and on
   macos-26-intel asking for file icons hangs. Keep tests away from both there.
 - If something can't be checked there (real sound, brightness, headphones, camera, permission windows), say so below
@@ -99,7 +100,10 @@ licence keys. They are bloat, or need private or risky access.
 - If the usage limit stops you, the next session goes on from the list below. Push before anything long.
 
 ## Progress
-Keep this short and honest. Newest first. "Built" = written and pushed; ticked = its test passes and its picture was looked at.
+Keep this short and honest. Newest first. Ticked = its test passes and its picture was looked at.
+
+**All 15 are built, plus four extras. The build and every test pass on all four test Macs** (macOS 15 and 26, Apple silicon
+and Intel) as of commit 7476bc5. What's left needs a person with a real Mac: see the list below. Nothing is half done.
 
 - [x] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab.
 - [x] 13 Next event and Join. `Services/NextEvent.swift`.
@@ -138,9 +142,10 @@ Keep this short and honest. Newest first. "Built" = written and pushed; ticked =
 
 ### To try on a real Mac
 For each finished feature: where it is, and how to try it in one line.
-- Lyrics: play a song, click its cover in the notch, press Turn On. **The live service couldn't be reached from the
-  cloud computer**, so its answers were written from memory of how it works: check that words really appear.
-- Player: drag the line under the song; click shuffle and repeat, and the heart or star in Apple Music. Try Spotify too.
+- To get it on your Mac: in the Brim folder run `git checkout 2.0 && git pull`, then `./install.sh`.
+- Lyrics: play a song, click its cover in the notch, press Show Lyrics. **The live service couldn't be reached from the
+  cloud computer**, so Brim's side was only tested with made-up answers: check that words really appear.
+- Player: drag the line under the song; click shuffle and repeat, and the heart in Apple Music. Try Spotify too.
 - Swipe the cover with two fingers, left and right.
 - Pop-ups: press the volume, mute and brightness keys with the notch closed.
 - Headphones: connect AirPods; their battery should follow within about 3 seconds.
@@ -159,6 +164,7 @@ For each finished feature: where it is, and how to try it in one line.
 - Zip: put two files on the shelf and press Zip.
 - Brick's confetti: finish a focus session (5 minutes is the shortest, in Settings) with the notch closed.
 - The setup window's Allow button for Apple Music.
+- macOS 13 and 14: Brim is built to run there, but no test Mac has them.
 
 ### Ideas for later
 - Text straight from the screen (needs the Screen Recording permission); a teleprompter under the camera; finished-download alerts.
