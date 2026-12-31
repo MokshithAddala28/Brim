@@ -103,7 +103,8 @@ licence keys. They are bloat, or need private or risky access.
 Keep this short and honest. Newest first. Ticked = its test passes and its picture was looked at.
 
 **All 15 are built, plus four extras. The build and every test pass on all four test Macs** (macOS 15 and 26, Apple silicon
-and Intel) as of commit 7476bc5. What's left needs a person with a real Mac: see the list below. Nothing is half done.
+and Intel) as of commit 7476bc5; only this file changed after that. If a later round says "abandoned", GitHub had no free Mac.
+What's left needs a person with a real Mac: see the list below. Nothing is half done.
 
 - [x] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab.
 - [x] 13 Next event and Join. `Services/NextEvent.swift`.
