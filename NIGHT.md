@@ -105,8 +105,16 @@ licence keys. They are bloat, or need private or risky access.
 Keep this short and honest. Newest first. Ticked = its test passes and its picture was looked at.
 
 **All 15 are built, plus four extras. The build and every test pass on all four test Macs** (macOS 15 and 26, Apple silicon
-and Intel) as of commit 7476bc5; only this file changed after that. If a later round says "abandoned", GitHub had no free Mac.
+and Intel) as of commit 834cfa1; only this file changed after that. If a later round says "abandoned", GitHub had no free Mac.
 What's left needs a person with a real Mac: see the list below. Nothing is half done.
+
+Second session: read all the new code again and looked at the pictures. No new features; these were fixed, with tests
+except where noted:
+- Timers and timed keep-awake ended late if the Mac slept in between (keep-awake: same fix, no test of its own).
+- Lyrics said "Couldn't reach lrclib.net" when it answered but refused the question; now Brim searches instead.
+- Pinned items never said "Copied", and copying a pinned picture filled up the history. Pinned text was found twice.
+- Sums on a Mac with a decimal comma: `1.5*2` gave 30.
+- The hidden line under a radio station could still be clicked (no test).
 
 - [x] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab.
 - [x] 13 Next event and Join. `Services/NextEvent.swift`.
@@ -158,6 +166,7 @@ For each finished feature: where it is, and how to try it in one line.
 - Colour picker: ⌃⌥B, `color`, Return, then click anywhere on the screen.
 - Notes and pins: Clipboard tab. Type in the field on top and press Return; the pin button is on each copied item.
 - Timer tab: the buttons switch between focus, timer, stopwatch and your week.
+- Timer and sleep: start a 2 minute timer, close the lid for 3 minutes, open it: it should say it's done right away.
 - Keep awake: System tab, turn it on, click the word beside the switch for 1, 2 or 4 hours.
 - Next event: make an event 5 minutes from now with a video call link in its notes; the closed notch counts down.
   Open it and press Join.
