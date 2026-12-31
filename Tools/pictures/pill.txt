@@ -1,0 +1,11 @@
+set reset
+set style pill
+wait 1
+snap closed
+fakemusic
+wait 1
+snap music
+expand
+snap home
+collapse
+set reset

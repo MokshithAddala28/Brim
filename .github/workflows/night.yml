@@ -1,0 +1,70 @@
+# Builds and tests every push to the 2.0 branch, takes pictures of the app, and puts everything on
+# the branch "2.0-results". Put [all macs] in the commit message to test on all four Macs.
+# Remove this file, Tools/pictures* and NIGHT.md before 2.0 goes to main.
+name: Night
+on:
+  push:
+    branches: ["2.0"]
+permissions:
+  contents: read
+concurrency:
+  group: night
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p out && set -o pipefail && ./build.sh 2>&1 | tee out/build.log
+        shell: bash
+      - run: Tests/run.sh 2>&1 | tee out/tests.txt
+      - run: Tools/pictures.sh 2>&1 | tee out/pictures.txt
+      - run: cp -R dist/pictures out/ && cp ~/Library/Logs/DiagnosticReports/Brim*.ips out/ || true
+        if: always()
+      - run: tar -cf Brim.tar Brim.app
+      - uses: actions/upload-artifact@v7
+        with: { name: Brim, path: Brim.tar, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: results-macos-26, path: out, retention-days: 7 }
+  others:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all macs]')
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: Brim }
+      - run: tar -xf Brim.tar && mkdir -p out && (Tests/run.sh 2>&1 | tee out/tests.txt)
+      - run: cp ~/Library/Logs/DiagnosticReports/Brim*.ips out/ || true
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "results-${{ matrix.mac }}", path: out, retention-days: 7 }
+  report:
+    needs: [build, others]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "results-*", path: results }
+        continue-on-error: true
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p results && cd results
+          echo "commit ${{ github.sha }}  build: ${{ needs.build.result }}  other Macs: ${{ needs.others.result }}" > RESULT.txt
+          for t in */tests.txt; do [ -f "$t" ] && { echo "== $t"; grep -E '✗|FAIL|no result|passed|failed' "$t"; } >> RESULT.txt; done
+          grep -hE 'error:' */build.log | sort -u | head -40 >> RESULT.txt || true
+          cat RESULT.txt
+          git init -q -b 2.0-results && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Results for ${{ github.sha }}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" 2.0-results

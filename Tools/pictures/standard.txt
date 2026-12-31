@@ -1,0 +1,24 @@
+set reset
+set style notch
+wait 1
+snap closed
+fakemusic
+fakecal
+wait 1
+snap music
+expand
+snap home
+tab calendar
+snap calendar
+tab timer
+snap timer
+tab sound
+snap sound
+tab clipboard
+snap clipboard
+tab shelf
+snap shelf
+tab system
+snap system
+collapse
+set reset
