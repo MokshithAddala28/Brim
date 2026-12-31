@@ -11,5 +11,5 @@ music swipecover 60 -1
 wait 0.5
 music swipecover 14 0
 collapse
+music quiet
 set reset
-set pet off

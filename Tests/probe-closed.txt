@@ -1,5 +1,0 @@
-set pet off
-noicons
-fakemusic
-wait 2
-checktoday yes the closed notch with music draws

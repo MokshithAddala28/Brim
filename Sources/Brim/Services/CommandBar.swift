@@ -24,7 +24,10 @@ final class CommandBar: ObservableObject {
     var find: (String) -> [Result] = { _ in [] }
     let apps = Apps()
 
+    private(set) var opened = Date.distantPast
+
     func open() {
+        opened = Date()
         apps.load { [weak self] in if self?.isOpen == true { self?.refresh() } }
         text = ""
         isOpen = true

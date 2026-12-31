@@ -86,7 +86,9 @@ final class NotchWindowController {
         }
         // Clicked into another window: the command bar isn't wanted any more.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { [weak self] n in
-            if let p = self?.panel, n.object as? NSPanel === p, vm.command.isOpen { vm.closeCommandBar() }
+            guard let p = self?.panel, n.object as? NSPanel === p, vm.command.isOpen else { return }
+            // Only just opened: that's the last time it was closed still echoing, not a click.
+            if Date().timeIntervalSince(vm.command.opened) < 1 { DispatchQueue.main.async { if vm.command.isOpen { p.makeKey() } } } else { vm.closeCommandBar() }
         }
         rebuild()
         // Panel size changed in Settings, or a tab came or went: resize the window to fit.
