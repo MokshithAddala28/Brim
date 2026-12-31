@@ -444,6 +444,8 @@ enum SelfTest {
                     w.orderOut(nil)
                 }
                 delay = 1.2
+            case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
+                log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
             case "face": log += SelfTestFace.run(parts, out: out)
             case "nonotch": // act as if this Mac had no notch
                 NotchGeometry.testWithoutNotch = true

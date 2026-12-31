@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         FaceUnlock.shared.startIfOn()
         if Settings.shared.autoCheckUpdates { UpdateChecker.shared.startAutomaticChecks() }
+        if Setup.isPending { openSetup() }
     }
 
     private func setupStatusItem() {
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         let settingsItem = menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
+        menu.addItem(withTitle: "Set Up Brim…", action: #selector(openSetup), keyEquivalent: "").target = self
         let upd = menu.addItem(withTitle: "Check for Updates…", action: #selector(updateAction), keyEquivalent: "")
         upd.target = self
         updateItem = upd
@@ -50,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func clearClipboard() { vm.clipboard.clear() }
     @objc private func clearShelf() { vm.shelf.clear() }
     @objc private func openSettings() { SettingsWindowController.shared.show() }
+    @objc private func openSetup() {
+        SetupWindowController.shared.show(vm) { [vm] in
+            Setup.finish()
+            vm.nowPlaying.resync() // it waited, so macOS didn't ask about Music over the window
+        }
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func updateAction() {

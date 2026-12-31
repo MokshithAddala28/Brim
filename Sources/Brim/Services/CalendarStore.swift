@@ -202,7 +202,7 @@ final class CalendarStore: ObservableObject {
 
     // MARK: Access
 
-    private static func access(for type: EKEntityType) -> Access {
+    static func access(for type: EKEntityType) -> Access {
         let s = EKEventStore.authorizationStatus(for: type)
         if s == .notDetermined { return .unknown }
         if #available(macOS 14.0, *) { return s == .fullAccess ? .granted : .denied }

@@ -35,7 +35,7 @@ main() {
   codesign --verify --deep --strict -R="$SIGNER" "$TMP/disk/Brim.app" 2>/dev/null || fail "This isn't a genuine copy of Brim, so it wasn't installed."
   ditto "$TMP/disk/Brim.app" "$DEST/Brim.app" || { rm -rf "$DEST/Brim.app"; fail "Couldn't copy Brim to $DEST."; }
   open "$DEST/Brim.app"
-  echo "Done. Brim is in your notch: move the pointer up to it."
+  echo "Done. Brim's setup window is open: allow what you want there, then move the pointer up to the notch."
 }
 
 main

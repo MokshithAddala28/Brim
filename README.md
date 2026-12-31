@@ -15,7 +15,8 @@ Open **Terminal** (press ⌘-Space and type "Terminal"), paste this line and pre
 curl -fsSL https://raw.githubusercontent.com/MokshithAddala28/Brim/main/get.sh | sh
 ```
 It downloads the latest Brim, checks it's genuine, puts it in Applications and opens it.
-After that Brim updates itself.
+A setup window then shows the permissions Brim can use, all in one place: press **Allow** next to the ones you want.
+After that Brim updates itself. To see the window again, choose **Set Up Brim…** from the menu-bar icon.
 
 **Without Terminal:** download the .dmg from [Releases](https://github.com/MokshithAddala28/Brim/releases/latest),
 open it and double-click Brim. macOS blocks it the first time, so press Done, go to
@@ -80,4 +81,4 @@ Releases must be tagged with the version (`v1.3.0`) and have both files attached
 certificate and an update key. Brim only installs updates signed with both. Back them up with
 `Tools/backup-signing.sh <folder>`: if they are lost, people have to install the next version by hand.
 
-The first time music plays, macOS asks to let Brim talk to Music/Spotify. Allow it.
+If you skip Music or Spotify in the setup window, macOS asks the first time one of them plays.

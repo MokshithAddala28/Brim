@@ -7,6 +7,7 @@ enum Script {
     @discardableResult
     static func run(_ source: String) -> NSAppleEventDescriptor? {
         if SelfTest.isActive { return nil } // tests never control the real music apps
+        if Setup.isPending { return nil } // the setup window asks first
         var error: NSDictionary?
         let result = NSAppleScript(source: limited(source))?.executeAndReturnError(&error)
         return error == nil ? result : nil
