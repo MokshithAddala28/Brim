@@ -164,7 +164,7 @@ struct NowPlayingCard: View {
     /// The playing app's icon, badged on the artwork.
     private var playerIcon: NSImage? {
         guard let id = np.player?.bundleID,
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+              !SelfTest.noIcons, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
         return NSWorkspace.shared.icon(forFile: url.path)
     }
 }

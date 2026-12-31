@@ -1,3 +1,6 @@
+# Two test Macs can't draw Brick or an app's icon.
+set pet off
+noicons
 music read
 music ask
 fakemusic
@@ -30,3 +33,4 @@ set lyrics off
 music expect idle 0 switched off
 collapse
 set reset
+set pet off

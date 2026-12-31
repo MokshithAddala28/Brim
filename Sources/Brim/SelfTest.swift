@@ -16,6 +16,8 @@ enum SelfTest {
     /// Screen point at the top centre of the notch.
     static var screenTop: (() -> NSPoint)?
     static var notes: [String] = []
+    /// One of the test Macs hangs when asked for an app's icon.
+    static var noIcons = false
     static func note(_ s: String) { notes.append(s) }
 
     static func run(vm: NotchViewModel, panel: NSPanel) {
@@ -452,6 +454,7 @@ enum SelfTest {
             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+            case "noicons": SelfTest.noIcons = true
             case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
                     log += parts[0] == "cal" ? SelfTestCalendar.run(Array(parts.dropFirst()), vm: vm) : SelfTestTools.run(Array(parts.dropFirst()), vm: vm)

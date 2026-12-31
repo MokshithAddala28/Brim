@@ -116,9 +116,9 @@ Keep this short and honest. Newest first. "Built" = written and pushed; ticked =
 - [x] 3 Swipe the cover to skip.
 - [x] 2 Scrub, shuffle, repeat, favorite.
 - [x] 1 Lyrics. `Services/Lyrics.swift`, `Views/LyricsView.swift`.
-- [ ] Extra: copy the text in a copied picture (Clipboard tab).
-- [ ] Extra: zip what's on the shelf.
-- [ ] Extra: Brick celebrates a finished focus session.
+- [x] Extra: copy the text in a copied picture (Clipboard tab).
+- [x] Extra: zip what's on the shelf.
+- [x] Extra: Brick celebrates a finished focus session.
 - [x] Extra: colour picker (in the command bar).
 - [x] Start: 1.11.1 plus the new setup window. Overnight build, tests and pictures.
 
