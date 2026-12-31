@@ -90,6 +90,8 @@ struct CollapsedView: View {
             ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.closedHeight - 10, 18), radius: 5)
         case .timer:
             Sym(name: vm.pomodoro.phase.symbol, size: 12, color: vm.pomodoro.phase.color)
+        case .countdown: Sym(name: "hourglass", size: 12, color: .countdown)
+        case .stopwatch: Sym(name: "stopwatch.fill", size: 12, color: .stopwatch)
         case .timerDone:
             Sym(name: "bell.fill", size: 13, color: (vm.pomodoro.justFinished ?? .focus).color)
                 .symbolEffectBounce()
@@ -110,6 +112,8 @@ struct CollapsedView: View {
             Text(TimeFormat.clock(vm.pomodoro.remaining))
                 .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundColor(vm.pomodoro.phase.color)
+        case .countdown: ticking(.countdown) { TimeFormat.clock(vm.countdown.remaining(at: $0)) }
+        case .stopwatch: ticking(.stopwatch) { TimeFormat.song(vm.stopwatch.elapsed(at: $0)) }
         case .timerDone:
             Text(vm.pomodoro.justFinished == .focus ? "Break" : "Focus")
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -131,6 +135,12 @@ struct CollapsedView: View {
         case nil:
             EmptyView()
         }
+    }
+}
+
+private func ticking(_ color: Color, _ text: @escaping (Date) -> String) -> some View {
+    TimelineView(.animation(minimumInterval: 0.5)) { ctx in
+        Text(text(ctx.date)).font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(color).lineLimit(1).fixedSize()
     }
 }
 

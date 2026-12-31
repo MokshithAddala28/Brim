@@ -451,6 +451,12 @@ enum SelfTest {
             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+            case "tool": // from a timer, like pomotest: some of these wait for real time to pass
+                Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
+                    log += SelfTestTools.run(Array(parts.dropFirst()), vm: vm)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { step(n + 1) }
+                }
+                return
             case "face": log += SelfTestFace.run(parts, out: out)
             case "nonotch": // act as if this Mac had no notch
                 NotchGeometry.testWithoutNotch = true

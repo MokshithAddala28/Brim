@@ -3,7 +3,7 @@ import SwiftUI
 /// A short message in the closed notch: volume, brightness, battery, headphones.
 /// One at a time, and a newer one takes over.
 final class Popups: ObservableObject {
-    enum Kind: Equatable { case volume, brightness, lowBattery, charged, headphones }
+    enum Kind: Equatable { case volume, brightness, lowBattery, charged, headphones, timer, color }
 
     struct Popup: Equatable {
         var kind: Kind

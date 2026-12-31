@@ -73,6 +73,21 @@ final class NotchWindowController {
         vm.$isExpanded
             .sink { [weak self] expanded in self?.panel?.ignoresMouseEvents = !expanded }
             .store(in: &bag)
+        vm.isPointerInside = { [weak self] in
+            guard let self else { return false }
+            return self.shapeRect(vm.expandedSize).insetBy(dx: -14, dy: -14).contains(self.lastPoint)
+        }
+        vm.releaseKeyboard = { [weak self] in
+            guard let p = self?.panel, p.isKeyWindow else { return }
+            // Going away for a moment hands the keyboard back to the window that had it.
+            p.makeFirstResponder(nil)
+            p.orderOut(nil)
+            p.orderFrontRegardless()
+        }
+        // Clicked into another window: the command bar isn't wanted any more.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { [weak self] n in
+            if let p = self?.panel, n.object as? NSPanel === p, vm.command.isOpen { vm.closeCommandBar() }
+        }
         rebuild()
         // Panel size changed in Settings, or a tab came or went: resize the window to fit.
         vm.objectWillChange
@@ -183,7 +198,8 @@ final class NotchWindowController {
                 let work = DispatchWorkItem { [weak self] in
                     guard let self else { return }
                     self.collapseWork = nil
-                    if self.isEditingText { return } // typing a reminder: stay open
+                    if self.isEditingText || self.vm.command.isOpen { return } // typing a reminder: stay open
+                    if self.vm.heldOpenUntil > Date() { return }
                     if !self.shapeRect(self.vm.expandedSize).insetBy(dx: -14, dy: -14).contains(self.lastPoint) {
                         self.vm.collapse()
                         self.panel?.makeFirstResponder(nil)

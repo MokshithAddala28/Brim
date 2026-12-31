@@ -25,11 +25,11 @@ enum SelfTestPopups {
             var steps: [Int] = []
             for p in stride(from: 30, to: 5, by: -1) where battery(p, p - 1) != nil { steps.append(p - 1) }
             var log = check("low battery is said twice, at 20 and 10", steps == [20, 10], steps)
-                + check("not while charging, nor at launch", battery(21, 20, plugged: true) == nil && battery(nil, 9) == nil)
-                + check("full is said once, when it gets there", battery(99, 100, plugged: true) == .charged && battery(100, 100, plugged: true) == nil && battery(100, 100, plugged: true, was: false) == nil)
-                + check("the same volume twice says nothing", Popups.sound(from: side(speakers, 0.5), to: side(speakers, 0.5)) == nil)
-                + check("a switch to speakers says nothing", Popups.sound(from: side(pods, 0.5), to: side(speakers, 0.9)) == nil)
-                + check("muting shows", Popups.sound(from: side(speakers, 0.5), to: side(speakers, 0.5, muted: true))?.text == "Muted")
+            log += check("not while charging, nor at launch", battery(21, 20, plugged: true) == nil && battery(nil, 9) == nil)
+            log += check("full is said once, when it gets there", battery(99, 100, plugged: true) == .charged && battery(100, 100, plugged: true) == nil && battery(100, 100, plugged: true, was: false) == nil)
+            log += check("the same volume twice says nothing", Popups.sound(from: side(speakers, 0.5), to: side(speakers, 0.5)) == nil)
+            log += check("a switch to speakers says nothing", Popups.sound(from: side(pods, 0.5), to: side(speakers, 0.9)) == nil)
+            log += check("muting shows", Popups.sound(from: side(speakers, 0.5), to: side(speakers, 0.5, muted: true))?.text == "Muted")
             let json = #"{"SPBluetoothDataType":[{"controller_properties":{},"device_connected":[{"A Mouse":{"device_batteryLevelMain":"50%"}},{"Sample Buds":{"device_batteryLevelCase":"10%","device_batteryLevelLeft":"82%","device_batteryLevelRight":"79%","device_minorType":"Headphones"}},{"Old Headset":{"device_minorType":"Headphones"}}],"device_not_connected":[{"Other Buds":{"device_batteryLevelLeft":"5%"}}]}]}"#
             func level(_ n: String) -> Int? { HeadphoneBattery.level(of: n, in: Data(json.utf8)) }
             log += check("headphone battery is the emptier side, without the case", level("Sample Buds") == 79 && level("A Mouse") == 50 && level("Old Headset") == nil && level("Other Buds") == nil)

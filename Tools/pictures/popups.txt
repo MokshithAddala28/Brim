@@ -7,17 +7,17 @@ popup volume 0.4 0.62 muted
 snap muted
 popup brightness 0.8
 snap brightness
-battery off off 30
-battery off off 20
+battery off 30
+battery off 20
 snap low
 battery charging 45
 wait 5
-battery off off 45
-battery charging off 45
+battery off 45
+battery charging 45
 snap charging
 wait 3.2
-battery charging off 99
-battery charging off 100
+battery charging 99
+battery charging 100
 snap full
 popup headphones
 snap headphones

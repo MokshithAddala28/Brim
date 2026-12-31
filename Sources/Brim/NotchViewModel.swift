@@ -63,7 +63,7 @@ enum DropZone: String, CaseIterable, Identifiable {
 
 /// What the collapsed island shows in its "wings" either side of the notch.
 enum LiveActivity: Equatable {
-    case popup(Popups.Kind), timerDone, timer, charging, music
+    case popup(Popups.Kind), timerDone, timer, countdown, stopwatch, charging, music
 }
 
 final class NotchViewModel: ObservableObject {
@@ -85,6 +85,17 @@ final class NotchViewModel: ObservableObject {
     let nowPlaying = NowPlaying()
     let lyrics = LyricsStore()
     let popups = Popups()
+    let command = CommandBar()
+    let pins = Pins()
+    let countdown = Countdown()
+    let stopwatch = Stopwatch()
+    let focusLog = FocusLog()
+    @Published var timerPage = TimerPage.focus
+    /// Set by the window controller: gives the keyboard back to the app in front, and says where the pointer is.
+    var releaseKeyboard: () -> Void = {}
+    var isPointerInside: () -> Bool = { true }
+    /// Opened from the keyboard: stays open this long even with the pointer somewhere else.
+    private(set) var heldOpenUntil = Date.distantPast
     private var brightness: BrightnessMonitor?
     /// When the sound last moved to another device: its own volume settling isn't worth a pop-up.
     private var outputSwitched = Date.distantPast
@@ -108,12 +119,14 @@ final class NotchViewModel: ObservableObject {
 
     /// Held while the Mac should stay awake. macOS drops it by itself if Brim quits.
     private var awake: NSObjectProtocol?
+    private var awakeEnds: Timer?
+    var canStayAwake: Bool { settings.showSystem && settings.showKeepAwake }
 
     private var bag = Set<AnyCancellable>()
 
     init() {
         let publishers: [ObservableObjectPublisher] = [
-            popups.objectWillChange, nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
+            popups.objectWillChange, countdown.objectWillChange, stopwatch.objectWillChange, nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
             drives.objectWillChange, UpdateChecker.shared.objectWillChange
         ]
         for p in publishers {
@@ -135,6 +148,7 @@ final class NotchViewModel: ObservableObject {
             .store(in: &bag)
         updateAwake()
         watchForPopups()
+        setUpTools()
         coverSwipe.skip = { [weak self] way in if way > 0 { self?.nowPlaying.next() } else { self?.nowPlaying.previous() } }
         // A new song, or lyrics switched on or off.
         Publishers.Merge(nowPlaying.objectWillChange, settings.objectWillChange)
@@ -188,6 +202,14 @@ final class NotchViewModel: ObservableObject {
 
     /// Stops the Mac going to sleep when nobody uses it. The screen still turns off as usual.
     private func updateAwake() {
+        awakeEnds?.invalidate(); awakeEnds = nil
+        if settings.staysAwake, settings.awakeUntil > 0 {
+            let end = Date(timeIntervalSinceReferenceDate: settings.awakeUntil)
+            if end <= Date() { settings.letSleep(); return }
+            let t = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in self?.settings.letSleep() }
+            RunLoop.main.add(t, forMode: .common)
+            awakeEnds = t
+        }
         if settings.staysAwake, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Keep awake is on in Brim")
         } else if !settings.staysAwake, let a = awake {
@@ -250,6 +272,57 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
+    // MARK: Command bar and clocks
+
+    private func setUpTools() {
+        command.find = { [weak self] in self?.commands(for: $0) ?? [] }
+        command.$isOpen.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        pomodoro.focusDone = { [weak self] in self?.focusLog.add(minutes: $0) }
+        countdown.finished = { [weak self] name in
+            guard let self else { return }
+            let words = name.isEmpty ? "Time's up" : "\(name): time's up"
+            if self.isExpanded { self.showToast(words) }
+            self.show(.init(kind: .timer, symbol: "bell.fill", text: "Done", title: words, tint: .countdown), for: 8)
+            Haptic.pomodoroPhaseEnded()
+            guard self.settings.pomodoroSound, !SelfTest.isActive else { return }
+            for i in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.4) { NSSound(named: PomodoroTimer.sounds[0])?.play() } }
+        }
+    }
+
+    /// The keyboard shortcut: opens the bar, or closes it again.
+    func toggleCommandBar() {
+        if command.isOpen { closeCommandBar(); return }
+        if !isExpanded { expand() }
+        withAnimation(.easeInOut(duration: 0.18)) { command.open() }
+    }
+
+    /// Return, or a click on a result.
+    func runCommand() {
+        guard command.run() else { return }
+        closeCommandBar(after: toast == nil ? 0 : 1)
+    }
+
+    func closeCommandBar(after wait: Double = 0) {
+        withAnimation(.easeInOut(duration: 0.18)) { command.close() }
+        releaseKeyboard()
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self, !self.command.isOpen, !self.isPointerInside() else { return }
+            self.collapse()
+        }
+    }
+
+    /// Goes to a tab from the keyboard, and stays long enough to look or to bring the pointer over.
+    func show(_ t: NotchTab) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { tab = t; command.close() }
+        releaseKeyboard()
+        if t == .calendar { calendar.reload() }
+        heldOpenUntil = Date().addingTimeInterval(5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.1) { [weak self] in
+            guard let self, Date() >= self.heldOpenUntil, !self.command.isOpen, !self.isPointerInside() else { return }
+            self.collapse()
+        }
+    }
+
     // MARK: Lyrics
 
     /// The words (or the question whether to look them up) take over Home.
@@ -291,6 +364,8 @@ final class NotchViewModel: ObservableObject {
         if settings.activityPomodoro {
             if pomodoro.justFinished != nil { return .timerDone }
             if pomodoro.isRunning { return .timer }
+            if countdown.isRunning { return .countdown }
+            if stopwatch.isRunning { return .stopwatch }
         }
         if settings.activityCharging && battery.flash { return .charging }
         if settings.activityMusic && nowPlaying.isPlaying { return .music }
@@ -319,6 +394,7 @@ final class NotchViewModel: ObservableObject {
         guard isExpanded else { return }
         isExpanded = false
         nowPlaying.isWatched = false
+        command.close()
         isDragging = false
         hoveredZone = nil
         // A finished or untouched conversion goes away; one still running stays.
@@ -391,7 +467,7 @@ final class NotchViewModel: ObservableObject {
         switch activity {
         case nil: forActivity = 0
         case .music: forActivity = max(notchSize.height + 6, 38)
-        case .popup, .timer, .timerDone, .charging: forActivity = 64
+        case .popup, .timer, .timerDone, .countdown, .stopwatch, .charging: forActivity = 64
         }
         return petMood() != nil ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
     }
@@ -654,7 +730,7 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
-    private func showToast(_ text: String) {
+    func showToast(_ text: String) {
         toast = text
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             if self?.toast == text { self?.toast = nil }

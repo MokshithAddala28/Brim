@@ -1,0 +1,72 @@
+set reset
+set style notch
+tool open
+wait 0.5
+snap command-empty
+tool type s
+snap command-s
+tool type 15% of 80
+snap command-sum
+tool type tea 4 min
+snap command-timer
+tool key
+wait 0.6
+tool samples
+tool note Buy oat milk and coffee
+tab clipboard
+expand
+snap clipboard
+hover 0 95
+snap clipboard-pointer
+set size small
+wait 0.4
+snap clipboard-compact
+set size standard
+tool clearpins
+wait 0.4
+snap clipboard-empty
+tab timer
+wait 0.3
+snap timer-focus
+tool pagetimer countdown
+wait 0.3
+snap timer-choose
+tool countdown 240 Tea
+wait 0.5
+snap timer-running
+tool pagetimer stopwatch
+tool stopwatch
+wait 1.5
+tool lap
+wait 0.8
+tool lap
+snap stopwatch
+tool pagetimer week
+tool week
+wait 0.3
+snap week
+set size small
+wait 0.4
+snap week-compact
+tool pagetimer countdown
+wait 0.3
+snap timer-running-compact
+collapse
+snap closed-timer
+tool countdown 1 Tea
+wait 1.3
+snap times-up
+tool stopclocks
+tool stopwatch
+wait 8
+snap closed-stopwatch
+tool stopclocks
+tool clearweek
+set reset
+set style notch
+set keepawake on
+tab system
+expand
+snap awake
+settingswindow commands
+set reset

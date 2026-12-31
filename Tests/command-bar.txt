@@ -1,0 +1,42 @@
+tool sums
+tool open
+tool type cal
+tool first Calendar
+tool type calc
+tool first Calculator
+tool type vsc
+tool first Visual Studio Code
+tool type cafe
+tool first Café Racer
+tool type 12*4
+tool first 48
+tool enter
+wait 1.2
+tool copied 48
+tool closed copying a sum closes it again
+tool open
+tool type 10 km in miles
+tool type tea 4 min
+tool first Tea, 4 min
+tool enter
+wait 0.5
+tool counting Tea
+tool stopclocks
+tool open
+tool type time
+tool first Timer
+tool enter
+wait 0.4
+tool tab timer
+collapse
+tool remember A very particular sentence
+tool open
+tool type particular
+tool first A very particular sentence
+tool type note Buy milk
+tool first Buy milk
+tool key
+wait 0.4
+tool closed the shortcut closes it too
+tool clearpins
+set reset

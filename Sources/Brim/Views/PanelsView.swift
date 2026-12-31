@@ -2,52 +2,6 @@ import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Clipboard
-
-struct ClipboardView: View {
-    @ObservedObject var clipboard: ClipboardHistory
-    private var copiedID: UUID? { clipboard.lastCopiedID }
-
-    var body: some View {
-        if clipboard.items.isEmpty {
-            EmptyState(symbol: "doc.on.clipboard", title: "Clipboard history is empty",
-                       detail: "Copy some text and it shows up here. Passwords from password managers are skipped.")
-        } else {
-            FadingScroll {
-                LazyVStack(spacing: 0) {
-                    ForEach(clipboard.items) { item in
-                        Button {
-                            clipboard.copy(item)
-                        } label: {
-                            HStack(spacing: 8) {
-                                Sym(name: item.symbol, size: 10, weight: .regular, color: .white.opacity(0.45))
-                                Text(item.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ⏎ "))
-                                    .font(.system(size: 12))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                Spacer(minLength: 8)
-                                Text(copiedID == item.id ? "Copied" : (Date().timeIntervalSince(item.date) < 10 ? "now" : item.date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow))))
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(copiedID == item.id ? .green : .white.opacity(0.4))
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(HoverRowStyle())
-                        .contextMenu {
-                            Button("Copy") { clipboard.copy(item) }
-                            Button("Remove") { clipboard.remove(item) }
-                            Divider()
-                            Button("Clear All") { clipboard.clear() }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Shelf
 
 struct ShelfView: View {

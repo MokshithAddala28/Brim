@@ -109,6 +109,19 @@ final class Settings: ObservableObject {
     /// Never on without a switch in the notch to see it and turn it off.
     var staysAwake: Bool { keepAwake && showKeepAwake && showSystem }
 
+    /// When keep awake ends by itself (seconds since 2001), or 0 for never.
+    @Published private(set) var awakeUntil: Double { didSet { save(awakeUntil, "awakeUntil") } }
+    /// Keep awake for a while, or until it's switched off.
+    func stayAwake(for seconds: TimeInterval?) {
+        awakeUntil = seconds.map { Date().addingTimeInterval($0).timeIntervalSinceReferenceDate } ?? 0
+        keepAwake = true
+    }
+    func letSleep() { keepAwake = false; awakeUntil = 0 }
+
+    // Command bar and notes
+    @Published var commandKey: HotKey.Choice { didSet { save(commandKey.rawValue, "commandKey") } }
+    @Published var showNotes: Bool { didSet { save(showNotes, "showNotes") } }
+
     // Sound
     /// Per-app volume (needs macOS 14.4 and the System Audio Recording permission). Off until turned on.
     @Published var appVolumes: Bool { didSet { save(appVolumes, "appVolumes") } }
@@ -164,6 +177,9 @@ final class Settings: ObservableObject {
         showDrives = b("showDrives", true)
         keepAwake = b("keepAwake", false)
         showKeepAwake = b("showKeepAwake", true)
+        awakeUntil = d.double(forKey: p + "awakeUntil")
+        commandKey = HotKey.Choice(rawValue: s("commandKey") ?? "") ?? .b
+        showNotes = b("showNotes", true)
         appVolumes = b("appVolumes", false)
         focusMinutes = i("focusMinutes", 25)
         shortBreakMinutes = i("shortBreakMinutes", 5)
@@ -212,7 +228,7 @@ final class Settings: ObservableObject {
         popupVolume = true; popupBrightness = true; popupBattery = true; popupHeadphones = true
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
-        keepAwake = false; showKeepAwake = true
+        letSleep(); showKeepAwake = true; commandKey = .b; showNotes = true
         focusMinutes = 25; shortBreakMinutes = 5; longBreakMinutes = 15; sessionsBeforeLongBreak = 4
         autoStartNext = false; pomodoroSound = true; clipboardLimit = 40
         autoCheckUpdates = true

@@ -41,6 +41,8 @@ final class PomodoroTimer: ObservableObject {
     /// When a focus session ends, and when a break ends.
     static let sounds = ["Glass", "Hero"]
     private let settings: Settings
+    /// A focus session was finished: how many minutes it had.
+    var focusDone: (Int) -> Void = { _ in }
 
     init(settings: Settings = .shared) {
         self.settings = settings
@@ -120,6 +122,7 @@ final class PomodoroTimer: ObservableObject {
         let ended = phase
         if settings.pomodoroSound { NSSound(named: Self.sounds[ended == .focus ? 0 : 1])?.play() }
         Haptic.pomodoroPhaseEnded()
+        if ended == .focus { focusDone(max(1, Int((loadedLength / 60).rounded()))) }
         advance(countFocus: true, autoStart: settings.autoStartNext)
         justFinished = ended
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in

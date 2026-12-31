@@ -15,17 +15,19 @@ struct ExpandedView: View {
             Group {
                 if vm.isDragging {
                     DropZonesView(vm: vm)
+                } else if vm.command.isOpen {
+                    CommandBarView(vm: vm, bar: vm.command)
                 } else if let c = vm.convert {
                     ConvertView(session: c) { withAnimation(.easeInOut(duration: 0.18)) { vm.convert = nil } }
                 } else {
                     switch vm.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
                     case .calendar: CalendarView(cal: vm.calendar)
-                    case .timer: TimerView(pomo: vm.pomodoro, settings: vm.settings)
+                    case .timer: TimerTab(vm: vm)
                     case .system: SystemView(system: vm.system, settings: vm.settings, size: vm.panelSize)
                     case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
                     case .drives: DrivesView(drives: vm.drives)
-                    case .clipboard: ClipboardView(clipboard: vm.clipboard)
+                    case .clipboard: ClipboardView(clipboard: vm.clipboard, pins: vm.pins, settings: vm.settings)
                     case .shelf: ShelfView(shelf: vm.shelf, targeted: false)
                     case .ai: AIUsageView(ai: vm.ai)
                     }
@@ -227,7 +229,7 @@ struct TabStrip: View {
         let titles = vm.showsTabTitles
         HStack(spacing: 0) {
             ForEach(visible) { t in
-                let selected = vm.tab == t
+                let selected = vm.tab == t && !vm.command.isOpen
                 Button { select(t) } label: {
                     HStack(spacing: 5) {
                         Sym(name: t.symbol, size: 11, color: selected ? .white : .white.opacity(0.55))
@@ -286,6 +288,7 @@ struct TabStrip: View {
     private func select(_ t: NotchTab) {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
             vm.tab = t
+            if vm.command.isOpen { vm.command.close(); vm.releaseKeyboard() }
             if let c = vm.convert, !c.isWorking { vm.convert = nil }
         }
         if t == .calendar { vm.calendar.reload() }

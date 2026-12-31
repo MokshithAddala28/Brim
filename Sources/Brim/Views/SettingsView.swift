@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The pages in the Settings sidebar.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, notch, tabs, music, sound, haptics, pomodoro, clipboard, faceUnlock, updates
+    case general, notch, tabs, commands, music, sound, haptics, pomodoro, clipboard, faceUnlock, updates
     var id: String { rawValue }
 
     var title: String {
@@ -11,6 +11,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .notch: return "Notch"
         case .tabs: return "Tabs"
+        case .commands: return "Command Bar"
         case .music: return "Music"
         case .sound: return "Sound"
         case .haptics: return "Haptics"
@@ -26,6 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .notch: return "rectangle.topthird.inset.filled"
         case .tabs: return "square.grid.2x2.fill"
+        case .commands: return "command"
         case .music: return "music.note"
         case .sound: return "speaker.wave.2.fill"
         case .haptics: return "hand.tap.fill"
@@ -42,6 +44,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return .gray
         case .notch: return .black
         case .tabs: return .blue
+        case .commands: return .teal
         case .music: return .cyan
         case .sound: return .pink
         case .haptics: return .purple
@@ -118,6 +121,7 @@ struct SettingsDetail: View {
             case .general: general
             case .notch: notch
             case .tabs: tabs
+            case .commands: commands
             case .music: music
             case .sound: sound
             case .haptics: haptics
@@ -203,7 +207,7 @@ struct SettingsDetail: View {
                 }
             }
             Toggle("Now playing", isOn: $settings.activityMusic)
-            Toggle("Pomodoro countdown", isOn: $settings.activityPomodoro)
+            Toggle("Focus, timer and stopwatch", isOn: $settings.activityPomodoro)
             Toggle("Charger connected", isOn: $settings.activityCharging)
         } header: { Text("Live activities in the closed notch") }
 
@@ -220,7 +224,7 @@ struct SettingsDetail: View {
     @ViewBuilder private var tabs: some View {
         Section {
             tabToggle(.calendar, $settings.showCalendar)
-            tabToggle(.timer, $settings.showTimer, detail: "Focus sessions and breaks")
+            tabToggle(.timer, $settings.showTimer, detail: "Focus sessions, a timer, a stopwatch and your week")
             tabToggle(.system, $settings.showSystem, detail: "CPU, GPU and memory, with a graph of the last minute")
             tabToggle(.sound, $settings.showSound, detail: "Output, microphone and each app's volume")
             tabToggle(.clipboard, $settings.showClipboard)
@@ -253,6 +257,22 @@ struct SettingsDetail: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var commands: some View {
+        Section {
+            Picker("Open with", selection: $settings.commandKey) {
+                ForEach(HotKey.Choice.allCases) { Text($0.rawValue).tag($0) }
+            }
+            note("Works in any app. Press it, type a few letters, press Return. Press it again or Esc to close. If nothing happens, another app uses the same keys: pick different ones.")
+        } header: { Text("Keyboard shortcut") }
+        Section {
+            ForEach([("tea 4 min", "Starts a timer called Tea"), ("15% of 80", "Works it out; Return copies it"), ("10 km in miles", "Turns one unit into another"),
+                     ("awake 2 hours", "Keeps your Mac from sleeping"), ("note Buy milk", "Jots it down on the Clipboard tab"), ("cal", "Goes to the Calendar tab"),
+                     ("safari", "Opens an app"), ("a word you copied", "Finds it in your clipboard history")], id: \.0) { ex in
+                LabeledContent(ex.0, value: ex.1)
+            }
+        } header: { Text("Things to type") }
     }
 
     @ViewBuilder private var music: some View {
@@ -354,6 +374,11 @@ struct SettingsDetail: View {
             }
         } header: { Text("Clipboard history") } footer: {
             note("History stays in memory only and is never saved to disk. Passwords from password managers are skipped.")
+        }
+        Section {
+            Toggle("Show the line for notes", isOn: $settings.showNotes)
+        } header: { Text("Notes and pins") } footer: {
+            note("Point at something you copied and press the pin to keep it. Notes and pins are saved on this Mac until you remove them.")
         }
     }
 

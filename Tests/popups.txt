@@ -7,8 +7,8 @@ popup headphones
 popup is headphones headphones connected
 popup volume 0.4 0.45
 popup is headphones their own volume settling doesn't take over
-battery off off 21
-battery off off 20
+battery off 21
+battery off 20
 popup is lowBattery the battery got low
 expand
 popup is none opening the notch clears it

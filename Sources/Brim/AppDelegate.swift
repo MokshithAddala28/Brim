@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -7,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var loginItem: NSMenuItem?
     private var updateItem: NSMenuItem?
+    private var hotKey: HotKey?
+    private var hotKeyChange: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !SelfTest.isActive, SelfInstaller.offer() { exit(0) }
@@ -14,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = NotchWindowController(vm: vm)
         if SelfTest.isActive, let panel = controller?.panel { SelfTest.run(vm: vm, panel: panel); return }
         setupStatusItem()
+        let key = HotKey { [weak self] in self?.vm.toggleCommandBar() }
+        hotKey = key
+        hotKeyChange = Settings.shared.$commandKey.removeDuplicates().sink { key.set($0) }
         FaceUnlock.shared.startIfOn()
         if Settings.shared.autoCheckUpdates { UpdateChecker.shared.startAutomaticChecks() }
         if Setup.isPending { openSetup() }
@@ -32,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shelf = menu.addItem(withTitle: "Clear Shelf", action: #selector(clearShelf), keyEquivalent: "")
         shelf.target = self
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Command Bar", action: #selector(openCommandBar), keyEquivalent: "").target = self
         let settingsItem = menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(withTitle: "Set Up Brim…", action: #selector(openSetup), keyEquivalent: "").target = self
@@ -50,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func clearClipboard() { vm.clipboard.clear() }
+    @objc private func openCommandBar() { if !vm.command.isOpen { vm.toggleCommandBar() } }
     @objc private func clearShelf() { vm.shelf.clear() }
     @objc private func openSettings() { SettingsWindowController.shared.show() }
     @objc private func openSetup() {

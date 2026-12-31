@@ -46,21 +46,23 @@ enum SelfTestMusic {
             let two = Lyrics.parse("[offset:+500]\n[00:10.00][00:20.00] Again\n[00:12.00] <00:12.00>Word <00:12.50>times\n[00:15.00] [Chorus] sing")
             let words = "I'll be there before the snow has settled on the rooftops of the town"
             let pieces = Lyrics.parts(words, most: 40)
-            return check("lyrics are read, with a pause for the intro", l.lines.count == 8 && l.lines[0].text.isEmpty && l.lines[0].time == 0 && l.lines[1].time == 8, t)
-                + check("the right line is lit", l.index(at: 14) == 2 && l.index(at: 7) == 0 && l.index(at: 500) == 7)
-                + check("a pause shows a note", l.caption(at: 19.5, most: 40) == "♪")
-                + check("a line sung twice, shifted times, word times, and [Chorus]", two.map(\.text) == ["", "Again", "Word times", "[Chorus] sing", "Again"] && two[1].time == 9.5, two)
-                + check("a long line is split at spaces", pieces.joined(separator: " ") == words && pieces.count == 2 && pieces.allSatisfy { $0.count <= 40 }, pieces)
-                + check("its first half comes first", l.caption(at: 26.2, most: 40) == pieces[0] && l.caption(at: 34, most: 40) == pieces[1])
-                + check("a file with no times gives nothing", Lyrics.parse("just words\nmore words").isEmpty)
+            var out = check("lyrics are read, with a pause for the intro", l.lines.count == 8 && l.lines[0].text.isEmpty && l.lines[0].time == 0 && l.lines[1].time == 8, t)
+            out += check("the right line is lit", l.index(at: 14) == 2 && l.index(at: 7) == 0 && l.index(at: 500) == 7)
+            out += check("a pause shows a note", l.caption(at: 19.5, most: 40) == "♪")
+            out += check("a line sung twice, shifted times, word times, and [Chorus]", two.map(\.text) == ["", "Again", "Word times", "[Chorus] sing", "Again"] && two[1].time == 9.5, two)
+            out += check("a long line is split at spaces", pieces.joined(separator: " ") == words && pieces.count == 2 && pieces.allSatisfy { $0.count <= 40 }, pieces)
+            out += check("its first half comes first", l.caption(at: 26.2, most: 40) == pieces[0] && l.caption(at: 34, most: 40) == pieces[1])
+            out += check("a file with no times gives nothing", Lyrics.parse("just words\nmore words").isEmpty)
+            return out
         case "ask":
             let u = LyricsStore.exact(.init(title: "Rock + Roll & More", artist: "AC/DC", album: "Über", seconds: 200))?.absoluteString ?? ""
             let titles = [("Song - 2011 Remaster", "Song"), ("Song (feat. Someone)", "Song"), ("Anti-Hero", "Anti-Hero"), ("Alive", "Alive"), ("Love (Sweet Love)", "Love (Sweet Love)")]
             let found = LyricsStore.best(data([json(sample, duration: 300), json(nil, plain: "words", duration: 213), json(sample, duration: 215)]), seconds: 214)
-            return check("only the song is sent", u == "https://lrclib.net/api/get?track_name=Rock%20%2B%20Roll%20%26%20More&artist_name=AC/DC&album_name=%C3%9Cber&duration=200", u)
-                + check("titles are tidied for the search", titles.allSatisfy { LyricsStore.plainTitle($0.0) == $0.1 }, titles.map { LyricsStore.plainTitle($0.0) })
-                + check("a search picks the same length, with times", found?.isSynced == true)
-                + check("nothing of the right length is no answer", LyricsStore.best(data([json(sample, duration: 300)]), seconds: 214) == nil)
+            var out = check("only the song is sent", u == "https://lrclib.net/api/get?track_name=Rock%20%2B%20Roll%20%26%20More&artist_name=AC/DC&album_name=%C3%9Cber&duration=200", u)
+            out += check("titles are tidied for the search", titles.allSatisfy { LyricsStore.plainTitle($0.0) == $0.1 }, titles.map { LyricsStore.plainTitle($0.0) })
+            out += check("a search picks the same length, with times", found?.isSynced == true)
+            out += check("nothing of the right length is no answer", LyricsStore.best(data([json(sample, duration: 300)]), seconds: 214) == nil)
+            return out
         case "expect": // expect <state> <asked how many times> [closed]
             let asked = SelfTest.notes.count; SelfTest.notes = []
             let is_: String

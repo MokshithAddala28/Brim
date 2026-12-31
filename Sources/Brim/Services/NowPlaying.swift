@@ -82,8 +82,11 @@ final class NowPlaying: ObservableObject {
 
     var hasTrack: Bool { player != nil && !title.isEmpty }
 
+    private var isSample = false
+
     /// Self-test only: show a made-up track.
     func debugSample() {
+        isSample = true
         player = .music; title = "Northern Lights"; artist = "The Sample Band"; album = "Quiet Hours"; isPlaying = true
         duration = 214; basePosition = 63; baseDate = Date()
         shuffle = false; repeats = .all; favorite = true
@@ -124,6 +127,7 @@ final class NowPlaying: ObservableObject {
 
     /// Re-read state from whichever players are running (never launches one).
     func resync() {
+        if isSample { return }
         if let p = player { refresh(p) } else {
             refresh(.spotify)
             if !isPlaying { refresh(.music) }

@@ -67,13 +67,18 @@ struct SystemView: View {
     /// Drawn by hand: a system switch turns grey in the notch, because its window is never the active one.
     private var keepAwake: some View {
         let on = settings.keepAwake
-        return Button { settings.keepAwake.toggle() } label: {
+        return Button { if on { settings.letSleep() } else { settings.stayAwake(for: nil) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: on ? "cup.and.saucer.fill" : "cup.and.saucer")
                     .font(.system(size: 10.5, weight: .semibold)).foregroundColor(on ? .orange : .white.opacity(0.6))
                 Text("Keep Mac awake").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(on ? 1 : 0.7))
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
+                if on {
+                    Button(awakeText) { nextAwakeTime() }
+                        .buttonStyle(FilledPillStyle(color: .orange.opacity(0.22), textColor: .orange, small: true))
+                        .help("How long: click to change").accessibilityLabel("Awake \(awakeText)")
+                }
                 Capsule().fill(on ? Color.orange : Color.white.opacity(0.18)).frame(width: 26, height: 15)
                     .overlay(alignment: on ? .trailing : .leading) { Circle().fill(Color.white).padding(2) }
             }
@@ -84,6 +89,17 @@ struct SystemView: View {
         .help("Your Mac won't go to sleep by itself. The screen still can.")
         .accessibilityLabel("Keep Mac awake")
         .accessibilityValue(on ? "on" : "off")
+    }
+
+    private var awakeText: String {
+        guard settings.awakeUntil > 0 else { return "always" }
+        return "until " + Date(timeIntervalSinceReferenceDate: settings.awakeUntil).formatted(date: .omitted, time: .shortened)
+    }
+
+    /// Always, 1 hour, 2 hours, 4 hours, and round again.
+    private func nextAwakeTime() {
+        let left = settings.awakeUntil - Date().timeIntervalSinceReferenceDate, hour = 3600.0
+        settings.stayAwake(for: settings.awakeUntil == 0 ? hour : left <= hour ? 2 * hour : left <= 2 * hour ? 4 * hour : nil)
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
