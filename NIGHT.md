@@ -6,7 +6,8 @@ and `.github/workflows/night.yml` before 2.0 goes to `main`.
 ## The goal
 Make Brim better for 2.0: bring in as many useful notch-app features as fit, redefine each one with Brim's own
 touch, and add a few new ideas. Native, fun, easy, and still **clean and simple: no bloat**. Take your time and
-make no mistakes. Ten features that feel great beat thirty half-finished ones.
+make no mistakes. **The owner wants about 15 features to try in the morning** (list below). Finish each one before
+starting the next: if time runs out, twelve that work are better than fifteen that don't.
 
 ## Hard limits
 - Work and push **only on the branch `2.0`** (if a push there is refused, on one branch starting with `claude/2.0`,
@@ -38,20 +39,38 @@ make no mistakes. Ten features that feel great beat thirty half-finished ones.
 - Every extra can be switched off, and the default Brim must look about as simple as today. Prefer putting a feature
   where people already are (a gesture, a small button, a passing pop-up) over adding another tab.
 
-## Features, in this order (the owner chose the four groups)
-1. **Music and lyrics:** lyrics that follow the song, scrubbing, shuffle and repeat, favorite (Apple Music), swipe the
-   cover to skip. Brim talks to Music and Spotify by AppleScript with a 2-second limit; see `Script.limited`.
-2. **Volume, brightness, battery:** Brim's own pop-ups in the closed notch for volume, brightness, mute, low battery,
-   fully charged, and headphones connecting (with battery where macOS gives it). Don't promise to hide Apple's own
-   pop-up unless it really works without breaking the keys.
-3. **Quick tools:** a command bar opened with a keyboard shortcut (go to a tab, start a timer, keep awake, find a
-   copied item, open an app, small sums), quick notes, pinned copied items, smart actions for copied links and colours.
-4. **Focus and day:** stopwatch, focus streaks and a small week chart, a countdown to the next event with a Join button
-   when it has a video link, weather, keep awake for a set time.
-5. **Then, only if 1-4 are really finished:** text from a picture or the screen, a colour picker, zip and unzip on the
-   shelf, a teleprompter under the camera, running Apple Shortcuts, finished-download alerts, camera/mic-in-use dot.
-6. **New ideas of our own:** small, delightful, in Brim's character. For example Brick reacting to finished focus
-   sessions. Write other ideas down here instead of building everything.
+## The 15 features, in this order
+The owner chose the four groups and asked for about 15. Tick them off under Progress.
+
+Music and lyrics. Brim talks to Music and Spotify by AppleScript with a 2-second limit; see `Script.limited`.
+1. Lyrics that follow the song (off until switched on).
+2. Better player: drag to scrub, shuffle, repeat, and favorite in Apple Music.
+3. Swipe the cover to skip.
+
+Volume, brightness, battery. Don't promise to hide Apple's own pop-up unless it really works without breaking the keys.
+4. Brim's own pop-up in the closed notch for volume, mute and brightness.
+5. Battery moments: low battery and fully charged.
+6. Headphones connecting, with battery where macOS gives it.
+
+Quick tools.
+7. A command bar opened with a keyboard shortcut: go to a tab, start a timer, keep awake, find a copied item, open an app.
+8. Small sums and unit conversions in that command bar.
+9. Quick notes.
+10. Pinned copied items, plus smart actions for copied links and colours.
+
+Focus and day.
+11. Stopwatch.
+12. Focus streak with a small week chart.
+13. Countdown to the next event, with a Join button when it has a video link.
+14. Keep awake for a set time.
+15. Weather (off until switched on).
+
+Only when those are really finished: text from a picture or the screen, a colour picker, zip and unzip on the shelf, a
+teleprompter under the camera, finished-download alerts, and one small delightful idea of our own in Brim's character
+(for example Brick celebrating a finished focus session). Write other ideas down here instead of building everything.
+If a feature turns out risky or doesn't fit, skip it, say why under Progress, and take one of these instead.
+
+Fifteen features must not make Brim look fuller: at most one new tab in total, and the first look stays as simple as today.
 
 Left out on purpose: stocks, terminal, window snapping, fan control, message mirroring, hiding menu bar icons,
 licence keys. They are bloat, or need private or risky access.
@@ -85,6 +104,7 @@ Keep this short and honest. Newest first.
 - [x] Start: 1.11.1 plus the new setup window. Overnight build, tests and pictures.
 
 ### To try on a real Mac
+For each finished feature: where it is, and how to try it in one line.
 - The setup window's Allow button for Apple Music.
 
 ### Ideas for later
