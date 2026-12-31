@@ -43,7 +43,7 @@ final class Pins: ObservableObject {
     func saveDraft() {
         let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let id = editing, let i = all.firstIndex(where: { $0.id == id }) {
-            if !t.isEmpty { all[i].text = t; save() }
+            if !t.isEmpty { items[id] = nil; all[i].text = t; save() }
         } else {
             note(t)
         }
@@ -73,12 +73,15 @@ final class Pins: ObservableObject {
             guard (try? png.write(to: folder.appendingPathComponent(name))) != nil else { return }
             p.picture = name
         }
+        // The same picture, so copying it doesn't add it to the history again.
+        if i.kind == .image { items[p.id] = .init(kind: .image, text: i.text, image: i.image, digest: i.digest, date: Date()) }
         all.insert(p, at: 0)
         save()
     }
 
     func remove(_ p: Pin) {
         all.removeAll { $0.id == p.id }
+        items[p.id] = nil
         if editing == p.id { stopEditing() }
         if let n = p.picture { try? FileManager.default.removeItem(at: folder.appendingPathComponent(n)) }
         save()
@@ -86,10 +89,16 @@ final class Pins: ObservableObject {
 
     func clear() { all.forEach(remove) }
 
+    /// Made once each: a row keeps its identity, and a picture is read from disk only once.
+    private var items: [UUID: ClipboardHistory.Item] = [:]
+
     /// Back as something that can be copied.
     func item(_ p: Pin) -> ClipboardHistory.Item {
+        if let had = items[p.id] { return had }
         let image = p.picture.flatMap { NSImage(contentsOf: folder.appendingPathComponent($0)) }
-        return .init(kind: image != nil ? .image : p.paths.isEmpty ? .text : .files, text: p.text, urls: p.paths.map { URL(fileURLWithPath: $0) }, image: image, date: Date())
+        let made = ClipboardHistory.Item(kind: image != nil ? .image : p.paths.isEmpty ? .text : .files, text: p.text, urls: p.paths.map { URL(fileURLWithPath: $0) }, image: image, date: Date())
+        items[p.id] = made
+        return made
     }
 }
 

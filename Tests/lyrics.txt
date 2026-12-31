@@ -23,6 +23,13 @@ music expect synced 0 nothing is asked while the words aren't shown
 music answer none
 music open on
 music expect none 2 a song nobody knows
+# A length it doesn't take (a long mix, a radio): the search may still know it.
+music answer refused
+music title Song Three and a Half
+music expect synced 2 it wouldn't look that one up
+music answer busy
+music title Song Three and Three Quarters
+music expect offline 1 too many questions
 music answer offline
 music title Song Four
 music expect offline 1 no internet

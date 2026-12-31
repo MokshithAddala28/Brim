@@ -10,7 +10,20 @@ final class Countdown: ObservableObject {
     private var end: Date?
     private var timer: Timer?
     private var onTime: NSObjectProtocol?
+    private var woke: NSObjectProtocol?
     var finished: (String) -> Void = { _ in }
+
+    init() {
+        // A timer stands still while the Mac sleeps; the clock doesn't.
+        woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            if self?.isRunning == true { self?.schedule() }
+        }
+    }
+
+    deinit { if let woke { NSWorkspace.shared.notificationCenter.removeObserver(woke) } }
+
+    /// Self-test only: as if the Mac had slept this long.
+    func debugSlept(_ seconds: TimeInterval) { end = end?.addingTimeInterval(-seconds) }
 
     var isActive: Bool { length > 0 }
 

@@ -30,6 +30,8 @@ final class ClipboardHistory: ObservableObject {
 
     @Published private(set) var items: [Item] = []
     @Published private(set) var lastCopiedID: UUID?
+    /// The row that was clicked. A pinned one stays where it is, while its copy joins the history.
+    @Published private(set) var copiedFrom: UUID?
     private var limit: Int { Settings.shared.clipboardLimit }
     private var changeCount = NSPasteboard.general.changeCount
     private var timer: Timer?
@@ -85,6 +87,7 @@ final class ClipboardHistory: ObservableObject {
 
     /// Put an item on the system clipboard (and at the top of the history).
     private func write(_ item: Item) {
+        copiedFrom = nil
         let pb = NSPasteboard.general
         pb.clearContents()
         switch item.kind {
@@ -97,11 +100,11 @@ final class ClipboardHistory: ObservableObject {
         insert(fresh)
         lastCopiedID = fresh.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
-            if self?.lastCopiedID == fresh.id { self?.lastCopiedID = nil }
+            if self?.lastCopiedID == fresh.id { self?.lastCopiedID = nil; self?.copiedFrom = nil }
         }
     }
 
-    func copy(_ item: Item) { write(item) }
+    func copy(_ item: Item) { write(item); copiedFrom = item.id }
 
     // Things dropped on the notch's Clipboard zone.
     func store(files urls: [URL]) { write(Self.filesItem(urls)) }

@@ -33,6 +33,8 @@ enum SelfTestMusic {
                 case "synced": done(data(json(sample)), 200)
                 case "plain": done(data(json(nil, plain: "First line\nSecond line\n\nAnother verse, with words that nobody put any times to\nThe end")), 200)
                 case "instrumental": done(data(json(nil, instrumental: true)), 200)
+                case "refused": search ? done(data([json(sample)]), 200) : done(nil, 400)
+                case "busy": done(nil, 429)
                 case "offline": done(nil, 0)
                 default: search ? done(data([Any]()), 200) : done(nil, 404)
                 }

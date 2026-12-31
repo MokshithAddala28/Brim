@@ -34,6 +34,7 @@ enum SelfTestTools {
         case "remember": vm.clipboard.store(text: rest) // onto the clipboard and into the history
         case "samples":
             ["Meeting moved to Thursday at ten", "https://example.com/story?utm_source=news&id=7", "#FF8A3D", "rgb(52, 120, 246)", "sam@example.com"].forEach { vm.clipboard.store(text: $0) }
+        case "copypin": if let p = vm.pins.all.first { vm.clipboard.copy(vm.pins.item(p)) }
         case "note": vm.pins.note(rest)
         case "clearpins": vm.pins.clear(); vm.clipboard.clear()
         case "week":
@@ -50,6 +51,10 @@ enum SelfTestTools {
             let times = [time("tea 4 min"), time("1h30"), time("90s"), time("1:30"), time("10", bare: true), time("10"), time("1.5 hours"), time("laundry 1 hr 5 min"), time("word")]
             var out = sums.map { s, want in check("\(s) = \(want)", !us || Sums.answer(s).map(Sums.plain) == want, Sums.answer(s) as Any) }.joined()
             out += check("a decimal comma works", Sums.answer("1,5*2", decimal: ",") == 3)
+            let comma = [Sums.answer("1.5*2", decimal: ","), Sums.answer("1.500*2", decimal: ","), Sums.answer("1.234.567,5+1", decimal: ","), Sums.answer("0.125*8", decimal: ",")]
+            out += check("and so does a point there", comma == [3, 3000, 1234568.5, 1], comma)
+            let far = Units.convert("1.500 km in m", decimal: ",")?.value ?? .nan
+            out += check("also between units", near(far, 1_500_000), far)
             out += check("these aren't sums", none.allSatisfy { Sums.answer($0) == nil }, none.filter { Sums.answer($0) != nil })
             out += check("units", near(to("10 km in miles"), 6.2137) && near(to("72 f to c"), 22.2222) && near(to("5 in cm"), 12.7) && near(to("10 cm in in"), 3.937) && near(to("70 kg"), 154.32) && near(to("60 mph"), 96.56) && near(to("90 min in hours"), 1.5), [to("10 km in miles"), to("72 f to c"), to("5 in cm"), to("10 cm in in"), to("70 kg"), to("60 mph"), to("90 min in hours")])
             out += check("no nonsense between units", Units.convert("5 kg in miles") == nil && Units.convert("4 min") == nil && Units.convert("km") == nil)
@@ -80,6 +85,13 @@ enum SelfTestTools {
             let red = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { r in NSColor.red.setFill(); r.fill(); return true }
             vm.clipboard.store(image: red); vm.pins.toggle(vm.clipboard.items[0])
             log += check("a picture can be pinned", vm.pins.all[0].picture != nil && Pins().item(vm.pins.all[0]).image != nil)
+            let pinned = vm.pins.all[0]
+            for _ in 0..<2 { vm.clipboard.copy(vm.pins.item(pinned)) }
+            log += check("copying it again doesn't fill the history", vm.clipboard.items.count == 1, vm.clipboard.items.map(\.text))
+            vm.clipboard.copy(vm.pins.item(vm.pins.all[2]))
+            log += check("a pinned row says it was copied", vm.clipboard.copiedFrom == vm.pins.item(vm.pins.all[2]).id && vm.clipboard.items.first?.text == "Keep me")
+            let twice = vm.commands(for: "Keep me").filter { $0.title == "Keep me" }.count
+            log += check("and is found once", twice == 1, twice)
             vm.pins.clear(); vm.clipboard.clear()
             return log + check("and removed", Pins().all.isEmpty)
         case "samplepicture": vm.clipboard.store(image: NSImage(size: NSSize(width: 640, height: 400), flipped: false) { r in NSColor.orange.setFill(); r.fill(); return true })
@@ -139,6 +151,9 @@ enum SelfTestTools {
             var log = check("a paused timer waits", done.isEmpty && t.remaining() == held && abs(held - 0.6) < 0.3, held)
             t.add(1); t.toggle(); wait(1); log += check("a longer one isn't done yet", done.isEmpty && t.isRunning)
             wait(1.2); log += check("and then it's done", done == "Tea" && !t.isActive, done)
+            done = ""; t.start(600, name: "Nap"); t.debugSlept(700)
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil); wait(0.5)
+            log += check("one that ended while the Mac slept is done at once", done == "Nap", done)
             let s = Stopwatch()
             s.toggle(); wait(0.5); s.lap(); s.toggle(); let at = s.elapsed(); wait(0.4)
             log += check("the stopwatch stops", s.elapsed() == at && abs(at - 0.5) < 0.3 && s.laps.count == 1, at)

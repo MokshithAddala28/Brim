@@ -111,7 +111,7 @@ private struct ClipRow: View {
     }
 
     @ViewBuilder private func trailing(_ smart: SmartText?) -> some View {
-        if clipboard.lastCopiedID == item.id {
+        if clipboard.lastCopiedID == item.id || (pin != nil && clipboard.copiedFrom == item.id) {
             Text("Copied").font(.system(size: 10, weight: .medium)).foregroundColor(.green).padding(.trailing, 4)
         } else if clipboard.wordless == item.id {
             Text("No text in it").font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.5)).padding(.trailing, 4)

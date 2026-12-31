@@ -204,7 +204,7 @@ extension NotchViewModel {
         out += ranked.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element.1)
 
         if text.count > 1 {
-            let items = pins.all.map(pins.item) + clipboard.items
+            let items = pins.all.filter { $0.picture == nil }.map(pins.item) + clipboard.items.filter { !pins.isPinned($0) }
             out += items.filter { $0.kind != .image && $0.text.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil }.prefix(6).map { i in
                 R(symbol: i.symbol, title: i.text.oneLine, hint: "Copy again") { [weak self] in self?.clipboard.copy(i); self?.showToast("Copied"); return .close }
             }

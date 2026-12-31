@@ -22,6 +22,10 @@ set size small
 wait 0.4
 snap clipboard-compact
 set size standard
+wait 0.4
+tool copypin
+wait 0.2
+snap clipboard-pin-copied
 tool clearpins
 wait 0.4
 snap clipboard-empty

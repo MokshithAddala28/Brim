@@ -132,14 +132,17 @@ final class LyricsStore: ObservableObject {
         state = .loading
         ask(Self.exact(s)) { [weak self] data, code in
             if code == 200, let l = Self.read(data) { self?.finish(s, .found(l)); return }
-            guard code == 200 || code == 404 else { self?.finish(s, .offline); return }
-            // Not under exactly this name (a remaster, a different album): search for it.
+            guard code == 200 || Self.isNo(code) else { self?.finish(s, .offline); return }
+            // Not under exactly this name (a remaster, a different album), or a length it won't take: search for it.
             self?.ask(Self.search(s)) { data, code in
-                guard code == 200 else { self?.finish(s, code == 404 ? .missing : .offline); return }
+                guard code == 200 else { self?.finish(s, Self.isNo(code) ? .missing : .offline); return }
                 self?.finish(s, Self.best(data, seconds: s.seconds).map(State.found) ?? .missing)
             }
         }
     }
+
+    /// It answered, just not with a song. "Too many questions" (429) is worth another try later.
+    private static func isNo(_ code: Int) -> Bool { (400..<500).contains(code) && code != 429 }
 
     func forget() {
         song = nil

@@ -149,6 +149,9 @@ final class NotchViewModel: ObservableObject {
             }
             .store(in: &bag)
         updateAwake()
+        // Its timer stood still while the Mac slept (with the lid closed, say).
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateAwake() }.store(in: &bag)
         watchForPopups()
         setUpTools()
         watchForEvents()

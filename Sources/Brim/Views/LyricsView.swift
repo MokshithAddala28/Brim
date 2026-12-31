@@ -241,6 +241,7 @@ struct SongScrubber: View {
         }
         .frame(height: 12)
         .opacity(np.duration > 0 ? 1 : 0) // radio has no end
+        .allowsHitTesting(np.duration > 0)
     }
 
     private func bar(_ at: Double) -> some View {

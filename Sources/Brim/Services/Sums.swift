@@ -5,13 +5,20 @@ enum Sums {
     static func answer(_ text: String, decimal: String = Locale.current.decimalSeparator ?? ".") -> Double? {
         var s = text.lowercased().replacingOccurrences(of: " of ", with: "*").replacingOccurrences(of: "=", with: "")
         s = String(s.filter { !$0.isWhitespace })
-        s = decimal == "," ? s.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") : s.replacingOccurrences(of: ",", with: "")
+        s = dotted(s, decimal: decimal)
         for (a, b) in [("×", "*"), ("x", "*"), ("÷", "/"), ("−", "-"), ("**", "^")] { s = s.replacingOccurrences(of: a, with: b) }
         // A lone number isn't a question.
         guard s.count < 200, s.contains(where: \.isNumber), s.dropFirst().contains(where: { "+-*/^%".contains($0) }) else { return nil }
         var p = Parser(Array(s))
         guard let v = p.sum(), p.isDone, v.value.isFinite else { return nil }
         return v.value
+    }
+
+    /// Numbers the way Swift reads them. With a decimal comma, "1.500" is fifteen hundred but "1.5" is still one and a half.
+    static func dotted(_ s: String, decimal: String) -> String {
+        guard decimal == "," else { return s.replacingOccurrences(of: ",", with: "") }
+        return s.replacingOccurrences(of: #"(?<=[1-9]|[1-9]\d|\d{3})\.(?=\d{3}(?!\d))"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: ",", with: ".")
     }
 
     /// For people: "1,234.5".
@@ -114,11 +121,10 @@ enum Units {
 
     private static func unit(_ name: String) -> Dimension? { all.first { $0.0.contains(name) }?.1 }
 
-    static func convert(_ text: String) -> Measurement<Dimension>? {
+    static func convert(_ text: String, decimal: String = Locale.current.decimalSeparator ?? ".") -> Measurement<Dimension>? {
         let s = text.lowercased().trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "fl oz", with: "floz")
         let number = s.prefix { $0.isNumber || ".,-".contains($0) }
-        let decimal = Locale.current.decimalSeparator == "," ? number.replacingOccurrences(of: ",", with: ".") : number.replacingOccurrences(of: ",", with: "")
-        guard let n = Double(decimal) else { return nil }
+        guard let n = Double(Sums.dotted(String(number), decimal: decimal)) else { return nil }
         var words = s.dropFirst(number.count).split(separator: " ").map(String.init)
         guard let first = words.first, let from = unit(first) else { return nil }
         words.removeFirst()
