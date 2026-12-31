@@ -266,7 +266,8 @@ enum SelfTest {
                 Settings.shared.clipboardLimit = 20
                 log += (had == 30 && vm.clipboard.items.count == 20 && vm.clipboard.items.first?.text == "Text 30" ? "PASS" : "FAIL") + " choosing 20 leaves the newest 20 of \(had): \(vm.clipboard.items.count)\n"
             case "battery":
-                vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging"); delay = 0.5
+                vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging", percent: parts.count > 2 ? Int(parts[2]) : nil); delay = 0.5
+            case "popup": log += SelfTestPopups.run(Array(parts.dropFirst()), vm: vm); delay = 0.5
             case "checkpictures": // two different pictures of one size, then the first again
                 let pb = NSPasteboard(name: .init("brim-selftest-\(getpid())"))
                 for c in [NSColor.systemRed, .systemBlue, .systemRed] {
@@ -300,6 +301,7 @@ enum SelfTest {
                 case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
                 case "lyrics": st.lyrics = Settings.LyricsChoice(rawValue: v) ?? .ask
                 case "lyricsclosed": st.lyricsWhenClosed = v == "on"
+                case "popups": st.popupVolume = v == "on"; st.popupBattery = v == "on"; st.popupHeadphones = v == "on"
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"
                 case "music": st.activityMusic = v == "on"

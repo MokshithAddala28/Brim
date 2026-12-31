@@ -42,6 +42,7 @@ struct NotchRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(brimSpring, value: vm.isExpanded)
         .animation(brimSpring, value: vm.activity)
+        .animation(brimSpring, value: vm.lipHeight)
         .animation(brimSpring, value: vm.style)
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome)
@@ -57,10 +58,7 @@ struct CollapsedView: View {
     var body: some View {
         VStack(spacing: 0) {
             wings
-            if vm.lyricsUnderNotch {
-                LyricCaption(vm: vm, store: vm.lyrics).frame(height: vm.lipHeight, alignment: .top)
-                    .transition(.opacity)
-            }
+            if vm.lipHeight > 0 { NotchLip(vm: vm) }
         }
     }
 
@@ -95,6 +93,8 @@ struct CollapsedView: View {
         case .timerDone:
             Sym(name: "bell.fill", size: 13, color: (vm.pomodoro.justFinished ?? .focus).color)
                 .symbolEffectBounce()
+        case .popup:
+            if let p = vm.popup { Sym(name: p.symbol, size: 13, color: p.kind == .volume ? .white : p.kind == .brightness ? .yellow : p.tint) }
         case .charging:
             Sym(name: "bolt.fill", size: 13, color: .green)
         case nil:
@@ -114,6 +114,16 @@ struct CollapsedView: View {
             Text(vm.pomodoro.justFinished == .focus ? "Break" : "Focus")
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundColor((vm.pomodoro.justFinished ?? .focus).color)
+        case .popup:
+            if let p = vm.popup {
+                if p.text.isEmpty {
+                    Sym(name: "checkmark.circle.fill", size: 13, color: p.tint)
+                } else {
+                    Text(p.text)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundColor(p.tint).lineLimit(1).fixedSize()
+                }
+            }
         case .charging:
             Text("\(vm.battery.percent ?? 0)%")
                 .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())

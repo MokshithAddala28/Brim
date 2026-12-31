@@ -208,7 +208,7 @@ struct LyricCaption: View {
 
     var body: some View {
         // About how many letters fit between the island's edges.
-        let most = max(12, Int((vm.collapsedSize.width - 2 * max(0, vm.topRadius) - 24) / 6.4))
+        let most = max(12, Int((vm.collapsedSize.width - 2 * max(0, vm.topRadius) - 32) / 6.4))
         TimelineView(.animation(minimumInterval: 0.25, paused: !vm.nowPlaying.isPlaying)) { ctx in
             let words = store.lyrics?.caption(at: vm.nowPlaying.position(at: ctx.date), most: most) ?? "♪"
             Text(words)
@@ -218,7 +218,6 @@ struct LyricCaption: View {
                 .frame(maxWidth: .infinity)
                 .animation(.easeInOut(duration: 0.2), value: words)
         }
-        .padding(.horizontal, 12)
     }
 }
 

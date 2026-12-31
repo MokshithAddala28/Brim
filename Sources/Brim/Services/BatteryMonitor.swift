@@ -8,6 +8,8 @@ final class BatteryMonitor: ObservableObject {
     @Published private(set) var isPluggedIn = false
     /// True for a few seconds after the charger is connected.
     @Published private(set) var flash = false
+    /// Before and after, whenever something changed.
+    var changed: (Popups.Battery, Popups.Battery) -> Void = { _, _ in }
     private var source: CFRunLoopSource?
     private var started = false
 
@@ -30,6 +32,8 @@ final class BatteryMonitor: ObservableObject {
             percent = nil
             return
         }
+        let before = reading
+        defer { if started, reading != before { changed(before, reading) } }
         var found = false
         for ps in list {
             guard let d = IOPSGetPowerSourceDescription(info, ps)?.takeUnretainedValue() as? [String: Any],
@@ -46,11 +50,16 @@ final class BatteryMonitor: ObservableObject {
         if !found { percent = nil }
     }
 
-    /// Self-test only: pretend the charger state changed.
-    func debugSet(plugged: Bool, charging: Bool) {
+    private var reading: Popups.Battery { .init(percent: percent, plugged: isPluggedIn) }
+
+    /// Self-test only: pretend the charger state or the charge changed.
+    func debugSet(plugged: Bool, charging: Bool, percent p: Int? = nil) {
+        let before = reading
         if plugged && !isPluggedIn { showFlash() }
         isPluggedIn = plugged
         isCharging = charging
+        if let p { percent = p }
+        if reading != before { changed(before, reading) }
     }
 
     private func showFlash() {

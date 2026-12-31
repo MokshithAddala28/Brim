@@ -1,0 +1,21 @@
+popup rules
+popup volume 0.4 0.5
+popup is volume the volume changed
+wait 1.6
+popup is none and it goes away
+popup headphones
+popup is headphones headphones connected
+popup volume 0.4 0.45
+popup is headphones their own volume settling doesn't take over
+battery off off 21
+battery off off 20
+popup is lowBattery the battery got low
+expand
+popup is none opening the notch clears it
+popup volume 0.4 0.6
+popup is none no pop-up while it's open
+collapse
+set popups off
+popup volume 0.1 0.2
+popup is none switched off
+set reset

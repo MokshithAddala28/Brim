@@ -81,6 +81,11 @@ final class Settings: ObservableObject {
     @Published var activityMusic: Bool { didSet { save(activityMusic, "activityMusic") } }
     @Published var activityPomodoro: Bool { didSet { save(activityPomodoro, "activityPomodoro") } }
     @Published var activityCharging: Bool { didSet { save(activityCharging, "activityCharging") } }
+    // Pop-ups in the closed notch
+    @Published var popupVolume: Bool { didSet { save(popupVolume, "popupVolume") } }
+    @Published var popupBrightness: Bool { didSet { save(popupBrightness, "popupBrightness") } }
+    @Published var popupBattery: Bool { didSet { save(popupBattery, "popupBattery") } }
+    @Published var popupHeadphones: Bool { didSet { save(popupHeadphones, "popupHeadphones") } }
     @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
 
     // Lyrics
@@ -142,6 +147,10 @@ final class Settings: ObservableObject {
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
+        popupVolume = b("popupVolume", true)
+        popupBrightness = b("popupBrightness", true)
+        popupBattery = b("popupBattery", true)
+        popupHeadphones = b("popupHeadphones", true)
         showPet = b("showPet", true)
         lyrics = LyricsChoice(rawValue: s("lyrics") ?? "") ?? .ask
         lyricsWhenClosed = b("lyricsWhenClosed", false)
@@ -200,6 +209,7 @@ final class Settings: ObservableObject {
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer; islandStyle = .halfPill
         activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
         lyrics = .ask; lyricsWhenClosed = false
+        popupVolume = true; popupBrightness = true; popupBattery = true; popupHeadphones = true
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         keepAwake = false; showKeepAwake = true

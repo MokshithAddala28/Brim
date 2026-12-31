@@ -181,7 +181,8 @@ final class LyricsStore: ObservableObject {
         var c = URLComponents(string: "https://lrclib.net/api/" + path)
         c?.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
         // A plus sign would arrive as a space.
-        c?.percentEncodedQuery = c?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        let encoded = c?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        c?.percentEncodedQuery = encoded
         return c?.url
     }
 

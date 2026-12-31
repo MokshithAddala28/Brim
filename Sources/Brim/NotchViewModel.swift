@@ -63,7 +63,7 @@ enum DropZone: String, CaseIterable, Identifiable {
 
 /// What the collapsed island shows in its "wings" either side of the notch.
 enum LiveActivity: Equatable {
-    case timerDone, timer, charging, music
+    case popup(Popups.Kind), timerDone, timer, charging, music
 }
 
 final class NotchViewModel: ObservableObject {
@@ -84,6 +84,10 @@ final class NotchViewModel: ObservableObject {
 
     let nowPlaying = NowPlaying()
     let lyrics = LyricsStore()
+    let popups = Popups()
+    private var brightness: BrightnessMonitor?
+    /// When the sound last moved to another device: its own volume settling isn't worth a pop-up.
+    private var outputSwitched = Date.distantPast
     let coverSwipe = CoverSwipe()
     /// The cover is turned over: Home shows the words.
     @Published private(set) var lyricsOpen = false
@@ -109,7 +113,7 @@ final class NotchViewModel: ObservableObject {
 
     init() {
         let publishers: [ObservableObjectPublisher] = [
-            nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
+            popups.objectWillChange, nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
             drives.objectWillChange, UpdateChecker.shared.objectWillChange
         ]
         for p in publishers {
@@ -130,6 +134,7 @@ final class NotchViewModel: ObservableObject {
             }
             .store(in: &bag)
         updateAwake()
+        watchForPopups()
         coverSwipe.skip = { [weak self] way in if way > 0 { self?.nowPlaying.next() } else { self?.nowPlaying.previous() } }
         // A new song, or lyrics switched on or off.
         Publishers.Merge(nowPlaying.objectWillChange, settings.objectWillChange)
@@ -195,6 +200,56 @@ final class NotchViewModel: ObservableObject {
         camera.isVisible = isExpanded && tab == .home && cameraOnHome && !lyricsShown
     }
 
+    // MARK: Pop-ups
+
+    var popup: Popups.Popup? { popups.current }
+
+    private func show(_ p: Popups.Popup, for seconds: Double = 1.6) {
+        if !isExpanded { popups.show(p, for: seconds) }
+    }
+
+    private func watchForPopups() {
+        audio.$output
+            .scan((AudioDevices.Side(), AudioDevices.Side())) { ($0.1, $1) }
+            .dropFirst() // how it was at launch
+            .sink { [weak self] old, new in self?.soundChanged(from: old, to: new) }
+            .store(in: &bag)
+        battery.changed = { [weak self] old, new in
+            guard let self, self.settings.popupBattery, let p = Popups.battery(from: old, to: new) else { return }
+            self.show(p, for: 5)
+        }
+        // Only listens while it's wanted.
+        settings.$popupBrightness
+            .sink { [weak self] on in
+                if !on { self?.brightness = nil; return }
+                guard self?.brightness == nil, !SelfTest.isActive else { return }
+                self?.brightness = BrightnessMonitor { [weak self] level in self?.show(Popups.brightness(level)) }
+            }
+            .store(in: &bag)
+    }
+
+    func soundChanged(from old: AudioDevices.Side, to new: AudioDevices.Side) {
+        if old.current?.uid != new.current?.uid { outputSwitched = Date() }
+        guard let p = Popups.sound(from: old, to: new) else { return }
+        if p.kind == .volume {
+            if settings.popupVolume, Date().timeIntervalSince(outputSwitched) > 2 { show(p) }
+            return
+        }
+        guard settings.popupHeadphones, let device = new.current else { return }
+        show(p, for: 5)
+        if SelfTest.isActive { return }
+        // They tell the Mac how full they are a moment after connecting.
+        for wait in [1.0, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard self?.popup?.kind == .headphones, self?.popup?.level == nil else { return }
+                HeadphoneBattery.read(device.name) { level in
+                    guard let self, let level, self.popup?.kind == .headphones, self.popup?.title == device.name else { return }
+                    self.show(Popups.headphones(device, battery: level), for: 3)
+                }
+            }
+        }
+    }
+
     // MARK: Lyrics
 
     /// The words (or the question whether to look them up) take over Home.
@@ -232,6 +287,7 @@ final class NotchViewModel: ObservableObject {
     var visibleTabs: [NotchTab] { NotchTab.allCases.filter(isVisible) }
 
     var activity: LiveActivity? {
+        if let p = popup { return .popup(p.kind) }
         if settings.activityPomodoro {
             if pomodoro.justFinished != nil { return .timerDone }
             if pomodoro.isRunning { return .timer }
@@ -250,6 +306,7 @@ final class NotchViewModel: ObservableObject {
         isExpanded = true
         Haptic.notchOpened()
         nowPlaying.isWatched = true
+        popups.clear()
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
         if tab == .calendar { calendar.reload() }
@@ -309,8 +366,12 @@ final class NotchViewModel: ObservableObject {
     }
     /// Only the pill floats: this far below the top of the screen.
     var topGap: CGFloat { style == .pill ? (isExpanded ? 6 : 2) : 0 }
-    /// What hangs under the closed island's row: the line being sung.
-    var lipHeight: CGFloat { lyricsUnderNotch ? 20 : 0 }
+    /// Room for what hangs under the closed island's row (see `NotchLip`).
+    var lipHeight: CGFloat {
+        if let p = popup { return (p.title == nil ? 0 : 18) + (p.level == nil ? 0 : 8) + (p.title != nil && p.level == nil ? 3 : 0) }
+        if activity == .charging, battery.percent != nil { return 8 }
+        return lyricsUnderNotch ? 20 : 0
+    }
     /// Height of what the closed island shows; with its gap the pill still fits the menu bar.
     var closedHeight: CGFloat { style == .pill ? notchSize.height - 2 : notchSize.height }
     /// The closed island's middle, between the wings. Without a camera to go round it can be short.
@@ -330,7 +391,7 @@ final class NotchViewModel: ObservableObject {
         switch activity {
         case nil: forActivity = 0
         case .music: forActivity = max(notchSize.height + 6, 38)
-        case .timer, .timerDone, .charging: forActivity = 64
+        case .popup, .timer, .timerDone, .charging: forActivity = 64
         }
         return petMood() != nil ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
     }

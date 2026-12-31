@@ -206,6 +206,15 @@ struct SettingsDetail: View {
             Toggle("Pomodoro countdown", isOn: $settings.activityPomodoro)
             Toggle("Charger connected", isOn: $settings.activityCharging)
         } header: { Text("Live activities in the closed notch") }
+
+        Section {
+            Toggle("Volume and mute", isOn: $settings.popupVolume)
+            Toggle("Screen brightness", isOn: $settings.popupBrightness)
+            Toggle("Battery low or fully charged", isOn: $settings.popupBattery)
+            Toggle("Headphones connected", isOn: $settings.popupHeadphones)
+        } header: { Text("Pop-ups in the closed notch") } footer: {
+            note("They show for a moment, then the notch goes back to normal. macOS still shows its own for volume and brightness.")
+        }
     }
 
     @ViewBuilder private var tabs: some View {
