@@ -41,9 +41,9 @@ Applications, and you never have to do that again.
 - **Keep Mac awake**: a switch on the System tab that stops your Mac going to sleep by itself; the screen still turns off. Closing a MacBook's lid still puts it to sleep. Click the word beside it to stop after 1, 2 or 4 hours. Hide the switch in Settings, under Tabs.
 - **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
 - **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.
-- **Clipboard history** (text, files and images, in memory only; skips password-manager items). Copied links, email addresses and colors get their own small button: open, copy without trackers, write, or switch between hex and rgb.
+- **Clipboard history** (text, files and images, in memory only; skips password-manager items). Copied links, email addresses and colors get their own small button: open, copy without trackers, write, or switch between hex and rgb. For a copied picture, one click copies the text in it.
 - **Notes and pins** on the Clipboard tab: type a quick note, or pin something you copied. They stay until you remove them, also after a restart, in Brim's own folder on your Mac.
-- **Shelf**: drag anything up to the notch (files, folders, photos, links, text), drag it out later, AirDrop it.
+- **Shelf**: drag anything up to the notch (files, folders, photos, links, text), drag it out later, AirDrop it, or pack it all into one zip.
   Your files stay where they are. Things that aren't files yet are saved in Brim's own folder until you remove them.
 - **AI usage**: Claude Code token usage for the last 5 hours and today, from local logs.
 - **Calendar**: week view of your events (two-finger swipe over the dates moves day by day, with a haptic tick per day; a flick coasts through several days; ‹ › jump a week), **+** to add an event (time, 30 min / 1 hr / 2 hr / All day), plus Reminders: add one (with No date / In 1 hr / Tonight / Tomorrow) and tick them off.

@@ -300,7 +300,7 @@ enum Converter {
     }
 
     /// The text in a picture, read on this Mac.
-    private static func words(in cg: CGImage, _ turn: CGImagePropertyOrientation = .up) throws -> String {
+    static func words(in cg: CGImage, _ turn: CGImagePropertyOrientation = .up) throws -> String {
         let ask = VNRecognizeTextRequest()
         ask.recognitionLevel = .accurate
         ask.automaticallyDetectsLanguage = true

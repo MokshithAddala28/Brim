@@ -288,9 +288,12 @@ private struct EventRow: View {
                 }
                 .buttonStyle(PressScaleStyle()).help("Open the video call").accessibilityLabel("Open the video call for \(event.title)")
             }
-            Text(event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()))
-                .font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
-                .fixedSize()
+            // Join says "now"; the title needs the room more than the time does.
+            if !event.canJoin() {
+                Text(event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()))
+                    .font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
+                    .fixedSize()
+            }
         }
         .padding(.vertical, event.canJoin() ? 1 : 2)
         .opacity(over ? 0.45 : 1)

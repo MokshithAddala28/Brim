@@ -75,9 +75,21 @@ expand
 snap awake-until
 settingswindow commands
 set reset
+collapse
 petmood proud
 wait 0.5
 snap brick-proud
 wait 0.4
 snap brick-proud-later
 petmood
+tab clipboard
+tool samplepicture
+expand
+hover 0 95
+snap picture-text
+tool clearpins
+tab shelf
+shelfadd README.md
+shelfadd Package.swift
+wait 1
+snap shelf-zip

@@ -226,12 +226,11 @@ final class Weather: ObservableObject {
 
     /// "46°" or "8°", as this Mac is set up.
     static func degrees(_ celsius: Double, locale: Locale = .current) -> String {
+        let c = Measurement(value: celsius, unit: UnitTemperature.celsius)
         let f = MeasurementFormatter()
         f.locale = locale
-        f.unitOptions = .temperatureWithoutUnit
-        f.numberFormatter.maximumFractionDigits = 0
-        let s = f.string(from: Measurement(value: celsius, unit: UnitTemperature.celsius))
-        return s == "-0°" ? "0°" : s
+        let shown = f.string(from: c).contains("F") ? c.converted(to: .fahrenheit).value : celsius
+        return "\(Int(shown.rounded()))°"
     }
 
     /// Self-test only.

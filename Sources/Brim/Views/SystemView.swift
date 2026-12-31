@@ -93,7 +93,9 @@ struct SystemView: View {
 
     private var awakeText: String {
         guard settings.awakeUntil > 0 else { return "always" }
-        return "until " + Date(timeIntervalSinceReferenceDate: settings.awakeUntil).formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+        // "4:30": there's no room for AM or PM, and it's never more than a few hours away.
+        return "till " + Date(timeIntervalSinceReferenceDate: settings.awakeUntil).formatted(date: .omitted, time: .shortened)
+            .replacingOccurrences(of: "[^0-9]*[AP]M$", with: "", options: .regularExpression)
     }
 
     /// Always, 1 hour, 2 hours, 4 hours, and round again.

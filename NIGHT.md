@@ -101,23 +101,25 @@ licence keys. They are bloat, or need private or risky access.
 ## Progress
 Keep this short and honest. Newest first. "Built" = written and pushed; ticked = its test passes and its picture was looked at.
 
-- [ ] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab. Built.
-- [ ] 13 Next event and Join. `Services/NextEvent.swift`. Built.
-- [ ] 14 Keep awake for a set time. System tab. Built.
-- [ ] 12 Focus streak and week chart. Timer tab, last button. Built.
-- [ ] 11 Stopwatch, and a plain timer. Timer tab. Built.
-- [ ] 10 Pins and smart buttons for links, emails and colours. Clipboard tab. Built.
-- [ ] 9 Quick notes. The field on top of the Clipboard tab. Built.
-- [ ] 8 Sums and units. `Services/Sums.swift`. Built.
-- [ ] 7 Command bar. `Services/CommandBar.swift`, `HotKey.swift`. Built.
-- [ ] 6 Headphones connecting. Built.
-- [ ] 5 Battery low and full. Built.
-- [ ] 4 Volume, mute, brightness. `Services/Popups.swift`, `Brightness.swift`. Built.
-- [ ] 3 Swipe the cover to skip. Built.
-- [ ] 2 Scrub, shuffle, repeat, favorite. Built.
-- [ ] 1 Lyrics. `Services/Lyrics.swift`, `Views/LyricsView.swift`. Built.
-- [ ] Extra: Brick celebrates a finished focus session. Built.
-- [ ] Extra: colour picker (in the command bar). Built.
+- [x] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab.
+- [x] 13 Next event and Join. `Services/NextEvent.swift`.
+- [x] 14 Keep awake for a set time. System tab.
+- [x] 12 Focus streak and week chart. Timer tab, last button.
+- [x] 11 Stopwatch, and a plain timer. Timer tab.
+- [x] 10 Pins and smart buttons for links, emails and colours. Clipboard tab.
+- [x] 9 Quick notes. The field on top of the Clipboard tab.
+- [x] 8 Sums and units. `Services/Sums.swift`.
+- [x] 7 Command bar. `Services/CommandBar.swift`, `HotKey.swift`.
+- [x] 6 Headphones connecting.
+- [x] 5 Battery low and full.
+- [x] 4 Volume, mute, brightness. `Services/Popups.swift`, `Brightness.swift`.
+- [x] 3 Swipe the cover to skip.
+- [x] 2 Scrub, shuffle, repeat, favorite.
+- [x] 1 Lyrics. `Services/Lyrics.swift`, `Views/LyricsView.swift`.
+- [ ] Extra: copy the text in a copied picture (Clipboard tab).
+- [ ] Extra: zip what's on the shelf.
+- [ ] Extra: Brick celebrates a finished focus session.
+- [x] Extra: colour picker (in the command bar).
 - [x] Start: 1.11.1 plus the new setup window. Overnight build, tests and pictures.
 
 ### Decided along the way
@@ -132,6 +134,7 @@ Keep this short and honest. Newest first. "Built" = written and pushed; ticked =
   notch lands on the Calendar tab. It uses the calendar access Brim already has, so there's no new question.
 - Weather: you type a city, Brim never asks for the Mac's location. Temperatures come with a hint ("Take an umbrella").
 - Today's finished events move to the end of the list and are dimmed.
+- Unzipping was left out: macOS does it with a double click, and also marks the files as downloaded, which Brim would lose.
 
 ### To try on a real Mac
 For each finished feature: where it is, and how to try it in one line.
@@ -152,9 +155,11 @@ For each finished feature: where it is, and how to try it in one line.
   Open it and press Join.
 - Weather: Settings, Tabs, Weather on, find your city, open the Calendar tab. **Also not tried against the live
   service yet**, for the same reason as lyrics.
+- Text in a picture: copy a screenshot (⌃⇧⌘4), open the Clipboard tab, click the small frame on its row.
+- Zip: put two files on the shelf and press Zip.
 - Brick's confetti: finish a focus session (5 minutes is the shortest, in Settings) with the notch closed.
 - The setup window's Allow button for Apple Music.
 
 ### Ideas for later
-- Text from a picture or the screen; zip and unzip on the shelf; a teleprompter under the camera; finished-download alerts.
+- Text straight from the screen (needs the Screen Recording permission); a teleprompter under the camera; finished-download alerts.
 - Replace Apple's volume pop-up instead of joining it (needs Accessibility access, so better asked about first).

@@ -91,7 +91,7 @@ struct CollapsedView: View {
         case .timer:
             Sym(name: vm.pomodoro.phase.symbol, size: 12, color: vm.pomodoro.phase.color)
         case .countdown: Sym(name: "hourglass", size: 12, color: .countdown)
-        case .stopwatch: Sym(name: "stopwatch.fill", size: 12, color: .stopwatch)
+        case .stopwatch: Sym(name: "stopwatch", size: 12, color: .stopwatch)
         case .timerDone:
             Sym(name: "bell.fill", size: 13, color: (vm.pomodoro.justFinished ?? .focus).color)
                 .symbolEffectBounce()
@@ -123,7 +123,7 @@ struct CollapsedView: View {
         case .popup:
             if let p = vm.popup {
                 if p.text.isEmpty {
-                    Sym(name: "checkmark.circle.fill", size: 13, color: p.tint)
+                    Sym(name: "checkmark", size: 13, color: p.tint)
                 } else {
                     Text(p.text)
                         .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())

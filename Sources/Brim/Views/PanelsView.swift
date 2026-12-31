@@ -33,6 +33,7 @@ struct ShelfView: View {
                     Text("\(shelf.urls.count) item\(shelf.urls.count == 1 ? "" : "s") · drag out to use")
                         .font(.system(size: 11)).foregroundColor(.white.opacity(0.5))
                     Spacer()
+                    smallButton(shelf.isZipping ? "Zipping…" : "Zip", "doc.zipper") { shelf.zip() }
                     smallButton("AirDrop", "airplayaudio") { shelf.airDrop() }
                     smallButton("Clear", "xmark") { shelf.clear() }
                 }
@@ -111,6 +112,7 @@ struct ShelfItem: View {
             Button("Open") { NSWorkspace.shared.open(url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("AirDrop") { shelf.airDrop([url]) }
+            Button("Zip") { shelf.zip([url]) }
             Divider()
             Button("Remove from Shelf") { shelf.remove(url) }
         }

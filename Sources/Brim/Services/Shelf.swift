@@ -104,6 +104,50 @@ final class Shelf: ObservableObject {
         NSSharingService(named: .sendViaAirDrop)?.perform(withItems: (items ?? urls).map { Self.link(in: $0) ?? $0 })
     }
 
+    // MARK: Zip
+
+    @Published private(set) var isZipping = false
+
+    /// Packs these (or everything) into one zip, which joins them on the shelf. The originals stay as they are.
+    func zip(_ items: [URL]? = nil) {
+        let items = items ?? urls
+        guard !items.isEmpty, !isZipping else { return }
+        isZipping = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = try? Self.makeZip(items)
+            DispatchQueue.main.async { [weak self] in
+                self?.isZipping = false
+                guard let made, self?.add(made) == true else { NSSound.beep(); return }
+                try? FileManager.default.removeItem(at: made.deletingLastPathComponent())
+            }
+        }
+    }
+
+    static func makeZip(_ items: [URL]) throws -> URL {
+        let fm = FileManager.default
+        let out = try arrival((items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : "\(items.count) items") + ".zip")
+        // Side by side in one folder first. On the same disk these copies take no time or space.
+        let together = out.deletingLastPathComponent().appendingPathComponent("together")
+        try fm.createDirectory(at: together, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: together) }
+        for u in items {
+            var to = together.appendingPathComponent(u.lastPathComponent), n = 2
+            while fm.fileExists(atPath: to.path) {
+                let name = u.deletingPathExtension().lastPathComponent + " \(n)"
+                to = together.appendingPathComponent(u.pathExtension.isEmpty ? name : name + "." + u.pathExtension)
+                n += 1
+            }
+            try fm.copyItem(at: u, to: to)
+        }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-c", "-k", "--sequesterRsrc", together.path, out.path]
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+        return out
+    }
+
     private func save() {
         UserDefaults.standard.set(urls.map(\.path) + away, forKey: key)
     }

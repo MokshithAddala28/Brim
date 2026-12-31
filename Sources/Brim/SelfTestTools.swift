@@ -82,6 +82,45 @@ enum SelfTestTools {
             log += check("a picture can be pinned", vm.pins.all[0].picture != nil && Pins().item(vm.pins.all[0]).image != nil)
             vm.pins.clear(); vm.clipboard.clear()
             return log + check("and removed", Pins().all.isEmpty)
+        case "samplepicture": vm.clipboard.store(image: NSImage(size: NSSize(width: 640, height: 400), flipped: false) { r in NSColor.orange.setFill(); r.fill(); return true })
+        case "picturetext":
+            func wait(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
+            func picture(_ words: String) -> NSImage {
+                NSImage(size: NSSize(width: 520, height: 120), flipped: false) { r in
+                    NSColor.white.setFill(); r.fill()
+                    (words as NSString).draw(at: NSPoint(x: 24, y: 36), withAttributes: [.font: NSFont.systemFont(ofSize: 40), .foregroundColor: NSColor.black])
+                    return true
+                }
+            }
+            vm.clipboard.clear()
+            vm.clipboard.store(image: picture("Hello notch 42")); vm.clipboard.copyText(in: vm.clipboard.items[0])
+            for _ in 0..<200 where vm.clipboard.reading != nil { wait(0.1) }
+            var log = check("the text in a picture", vm.clipboard.items.first?.text.contains("Hello notch") == true, vm.clipboard.items.map(\.text))
+            vm.clipboard.store(image: picture("")); vm.clipboard.copyText(in: vm.clipboard.items[0])
+            for _ in 0..<200 where vm.clipboard.reading != nil { wait(0.1) }
+            log += check("a picture without any says so", vm.clipboard.wordless != nil && vm.clipboard.items[0].kind == .image)
+            vm.clipboard.clear()
+            return log
+        case "zip":
+            func wait(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
+            let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("brim-zip-\(getpid())")
+            defer { try? fm.removeItem(at: dir) }
+            for d in ["a", "b", "c/in"] { try? fm.createDirectory(at: dir.appendingPathComponent(d), withIntermediateDirectories: true) }
+            let files = ["a/note.txt", "b/note.txt", "c/in/deep.txt"].map { dir.appendingPathComponent($0) }
+            for (i, f) in files.enumerated() { try? "file \(i)".write(to: f, atomically: true, encoding: .utf8) }
+            vm.shelf.clear()
+            [files[0], files[1], dir.appendingPathComponent("c")].forEach { vm.shelf.add($0) }
+            vm.shelf.zip()
+            for _ in 0..<100 where vm.shelf.isZipping { wait(0.1) }
+            let zip = vm.shelf.urls.last, back = dir.appendingPathComponent("back")
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip?.path ?? "", back.path]
+            try? p.run(); p.waitUntilExit()
+            let got = ["note.txt", "note 2.txt", "c/in/deep.txt"].map { (try? String(contentsOf: back.appendingPathComponent($0), encoding: .utf8)) ?? "-" }
+            var log = check("a zip joins the shelf", vm.shelf.urls.count == 4 && zip?.lastPathComponent == "3 items.zip" && zip.map(Shelf.owns) == true, vm.shelf.urls)
+            log += check("with everything in it", got == ["file 0", "file 1", "file 2"], got)
+            log += check("and leaves the originals", files.allSatisfy { fm.fileExists(atPath: $0.path) })
+            vm.shelf.clear()
+            return log
         case "streak":
             var cal = Calendar(identifier: .gregorian); cal.locale = Locale(identifier: "en_US")
             func day(_ d: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 3, day: d, hour: 12))! } // the 2nd is a Monday

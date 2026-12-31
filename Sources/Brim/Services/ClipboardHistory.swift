@@ -110,6 +110,26 @@ final class ClipboardHistory: ObservableObject {
         write(Item(kind: .image, text: "Image \(Int(image.size.width))×\(Int(image.size.height))", image: image, date: Date()))
     }
 
+    /// Which picture is being read for its text, and one that had none.
+    @Published private(set) var reading: UUID?
+    @Published private(set) var wordless: UUID?
+
+    /// Copies the text in a picture. It's read on this Mac.
+    func copyText(in item: Item) {
+        guard reading == nil, let cg = item.image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        reading = item.id
+        DispatchQueue.global(qos: .userInitiated).async {
+            let text = ((try? Converter.words(in: cg)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.reading = nil
+                if !text.isEmpty { self.store(text: text); return }
+                self.wordless = item.id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in if self?.wordless == item.id { self?.wordless = nil } }
+            }
+        }
+    }
+
     func remove(_ item: Item) { items.removeAll { $0.id == item.id } }
     func clear() { items.removeAll() }
 }

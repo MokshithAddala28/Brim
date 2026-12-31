@@ -113,7 +113,13 @@ private struct ClipRow: View {
     @ViewBuilder private func trailing(_ smart: SmartText?) -> some View {
         if clipboard.lastCopiedID == item.id {
             Text("Copied").font(.system(size: 10, weight: .medium)).foregroundColor(.green).padding(.trailing, 4)
+        } else if clipboard.wordless == item.id {
+            Text("No text in it").font(.system(size: 10, weight: .medium)).foregroundColor(.white.opacity(0.5)).padding(.trailing, 4)
         } else {
+            if item.kind == .image {
+                action("text.viewfinder", "Copy the text in the picture") { clipboard.copyText(in: item) }
+                    .opacity(clipboard.reading == item.id ? 0.4 : 1)
+            }
             switch smart {
             case .link(let u):
                 if let clean = SmartText.untracked(u) {

@@ -127,7 +127,7 @@ extension NotchViewModel {
         // Nothing typed yet: a call that's starting, then examples.
         if text.isEmpty {
             let soon = nextEvent.current.map { [$0] } ?? []
-            return soon.filter { $0.link != nil }.map { e in R(symbol: "video.fill", title: e.title, hint: "Join") { [weak self] in self?.join(e); return .close } } + [("hourglass", "tea 4 min", "A timer"), ("equal.circle.fill", "15% of 80", "A sum"), ("arrow.left.arrow.right", "10 km in miles", "Other units"),
+            return soon.filter { $0.link != nil }.map { e in R(symbol: "video.fill", title: e.title, hint: "Join") { [weak self] in self?.join(e); return .close } } + [("hourglass", "tea 4 min", "A timer"), ("equal", "15% of 80", "A sum"), ("arrow.left.arrow.right", "10 km in miles", "Other units"),
                     ("cup.and.saucer.fill", "awake 2 hours", "Don't sleep"), ("note.text", "note Buy milk", "Jot it down")]
                 .map { ex in R(symbol: ex.0, title: ex.1, hint: ex.2) { .fill(ex.1) } }
         }
@@ -140,7 +140,7 @@ extension NotchViewModel {
             if !words.isEmpty { return [R(symbol: "note.text", title: words, hint: "Save note") { [weak self] in self?.pins.note(words); self?.showToast("Noted"); return .close }] }
         }
         if let a = Sums.answer(text) {
-            out.append(R(symbol: "equal.circle.fill", title: Sums.shown(a), hint: "Copy", run: copy(Sums.plain(a))))
+            out.append(R(symbol: "equal", title: Sums.shown(a), hint: "Copy", run: copy(Sums.plain(a))))
         } else if let m = Units.convert(text) {
             out.append(R(symbol: "arrow.left.arrow.right", title: Units.shown(m), hint: "Copy", run: copy(Units.shown(m))))
         }
@@ -184,7 +184,7 @@ extension NotchViewModel {
             act("backward.end.fill", "Previous Song") { np.previous() }
         }
         act(pomodoro.phase.symbol, pomodoro.isRunning ? "Pause \(pomodoro.phase.rawValue)" : "Start \(pomodoro.phase.rawValue)", also: ["pomodoro", "focus"]) { [weak self] in self?.pomodoro.toggle() }
-        act("stopwatch.fill", stopwatch.isRunning ? "Stop the Stopwatch" : "Start the Stopwatch", also: ["stopwatch"]) { [weak self] in self?.stopwatch.toggle() }
+        act("stopwatch", stopwatch.isRunning ? "Stop the Stopwatch" : "Start the Stopwatch", also: ["stopwatch"]) { [weak self] in self?.stopwatch.toggle() }
         if countdown.isActive { act("hourglass", "Cancel Timer", also: ["timer", "stop timer"]) { [weak self] in self?.countdown.cancel() } }
         if canStayAwake {
             let on = settings.keepAwake
