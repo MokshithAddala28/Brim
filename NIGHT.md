@@ -9,7 +9,8 @@ touch, and add a few new ideas. Native, fun, easy, and still **clean and simple:
 make no mistakes. Ten features that feel great beat thirty half-finished ones.
 
 ## Hard limits
-- Work and push **only on the branch `2.0`**. Never push to `main`, never merge, never open a pull request, never
+- Work and push **only on the branch `2.0`** (if a push there is refused, on one branch starting with `claude/2.0`,
+  which gets built the same way; note it under Progress). Never push to `main`, never merge, never open a pull request, never
   tag, release or publish, never touch `2.0-results` by hand. The owner checks everything first.
 - `VERSION` stays as it is. `get.sh`, the update code, signing and `UPDATE_KEY.pub` stay as they are.
 - This repository is public: no personal details, keys or tokens in code, commits or this file.
