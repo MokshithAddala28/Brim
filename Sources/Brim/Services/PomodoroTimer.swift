@@ -2,6 +2,9 @@ import AppKit
 import SwiftUI
 
 enum TimeFormat {
+    /// How far into a song: 1:03, rounded down.
+    static func song(_ t: Double) -> String { clock(max(0, t).rounded(.down)) }
+
     /// 4:05, or 1:02:03 past an hour.
     static func clock(_ t: TimeInterval) -> String {
         let s = Int(t.rounded(.up))

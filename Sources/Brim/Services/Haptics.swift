@@ -22,6 +22,9 @@ enum Haptic {
         perform("day")
     }
 
+    /// The cover is pulled far enough: letting go skips the song.
+    static func coverSkips() { perform("cover") }
+
     /// Lets Settings preview the chosen strength.
     static func preview() { perform("preview") }
 

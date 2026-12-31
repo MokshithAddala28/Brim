@@ -1,0 +1,11 @@
+music scripts
+fakemusic
+expand
+music buttons
+music swipecover -60 1
+wait 0.5
+music swipecover 60 -1
+wait 0.5
+music swipecover 14 0
+collapse
+set reset

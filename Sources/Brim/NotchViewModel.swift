@@ -83,6 +83,10 @@ final class NotchViewModel: ObservableObject {
     @Published private(set) var notchSize = CGSize(width: 190, height: 32)
 
     let nowPlaying = NowPlaying()
+    let lyrics = LyricsStore()
+    let coverSwipe = CoverSwipe()
+    /// The cover is turned over: Home shows the words.
+    @Published private(set) var lyricsOpen = false
     let clipboard = ClipboardHistory()
     let shelf = Shelf()
     let pomodoro = PomodoroTimer()
@@ -126,6 +130,16 @@ final class NotchViewModel: ObservableObject {
             }
             .store(in: &bag)
         updateAwake()
+        coverSwipe.skip = { [weak self] way in if way > 0 { self?.nowPlaying.next() } else { self?.nowPlaying.previous() } }
+        // A new song, or lyrics switched on or off.
+        Publishers.Merge(nowPlaying.objectWillChange, settings.objectWillChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.updateLyrics(); self?.updateCamera() }
+            .store(in: &bag)
+        // The closed island grows once the words are there.
+        lyrics.$state.receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in withAnimation(brimSpring) { self?.objectWillChange.send() } }
+            .store(in: &bag)
         // The last drive was ejected while the Drives tab was open: go home.
         drives.$drives
             .receive(on: DispatchQueue.main)
@@ -178,7 +192,36 @@ final class NotchViewModel: ObservableObject {
     }
 
     private func updateCamera() {
-        camera.isVisible = isExpanded && tab == .home && cameraOnHome
+        camera.isVisible = isExpanded && tab == .home && cameraOnHome && !lyricsShown
+    }
+
+    // MARK: Lyrics
+
+    /// The words (or the question whether to look them up) take over Home.
+    var lyricsShown: Bool { lyricsOpen && nowPlaying.hasTrack }
+
+    /// The line being sung is shown under the closed notch.
+    var lyricsUnderNotch: Bool {
+        activity == .music && settings.lyrics == .on && settings.lyricsWhenClosed && lyrics.lyrics?.isSynced == true
+    }
+
+    func coverClicked() {
+        if settings.lyrics == .off { nowPlaying.openPlayer() } else { setLyricsOpen(!lyricsShown) }
+    }
+
+    func setLyricsOpen(_ open: Bool) {
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { lyricsOpen = open }
+        updateLyrics()
+        updateCamera()
+    }
+
+    /// Looks the words up only when they're about to be seen.
+    private func updateLyrics() {
+        let np = nowPlaying
+        if settings.lyrics == .off, lyricsOpen { lyricsOpen = false }
+        guard settings.lyrics == .on, np.hasTrack else { lyrics.forget(); return }
+        guard lyricsShown || (settings.lyricsWhenClosed && np.isPlaying) else { return }
+        lyrics.load(.init(title: np.title, artist: np.artist, album: np.album, seconds: Int(np.duration.rounded())))
     }
 
     /// Tabs shown in the strip. Drives only appears while there's something to eject.
@@ -206,6 +249,7 @@ final class NotchViewModel: ObservableObject {
         if settings.startTab == .home && !isDragging { tab = .home }
         isExpanded = true
         Haptic.notchOpened()
+        nowPlaying.isWatched = true
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
         if tab == .calendar { calendar.reload() }
@@ -217,6 +261,7 @@ final class NotchViewModel: ObservableObject {
     func collapse() {
         guard isExpanded else { return }
         isExpanded = false
+        nowPlaying.isWatched = false
         isDragging = false
         hoveredZone = nil
         // A finished or untouched conversion goes away; one still running stays.
@@ -264,6 +309,8 @@ final class NotchViewModel: ObservableObject {
     }
     /// Only the pill floats: this far below the top of the screen.
     var topGap: CGFloat { style == .pill ? (isExpanded ? 6 : 2) : 0 }
+    /// What hangs under the closed island's row: the line being sung.
+    var lipHeight: CGFloat { lyricsUnderNotch ? 20 : 0 }
     /// Height of what the closed island shows; with its gap the pill still fits the menu bar.
     var closedHeight: CGFloat { style == .pill ? notchSize.height - 2 : notchSize.height }
     /// The closed island's middle, between the wings. Without a camera to go round it can be short.
@@ -296,7 +343,7 @@ final class NotchViewModel: ObservableObject {
         switch style {
         case .indent where isIdle: height = 9
         case .hidden where isIdle: height = 0
-        default: height = closedHeight
+        default: height = closedHeight + lipHeight
         }
         return CGSize(width: closedBody + 2 * wingWidth + 2 * max(0, closedTopRadius), height: height)
     }
@@ -372,6 +419,11 @@ final class NotchViewModel: ObservableObject {
     /// day, a flick keeps coasting, and it always comes to rest exactly on a day.
     /// Returns true if the event was used.
     func handleScroll(at point: CGPoint, deltaX: CGFloat, deltaY: CGFloat, began: Bool, ended: Bool, momentum: Bool) -> Bool {
+        if began { coverSwipe.begin(at: point, allowed: isExpanded && tab == .home && nowPlaying.hasTrack && !isDragging && convert == nil) }
+        if coverSwipe.isActive {
+            if ended { coverSwipe.letGo() } else if !momentum { coverSwipe.move(by: deltaX) }
+            return true
+        }
         let cal = calendar
         if began {
             snapWork?.cancel(); snapWork = nil

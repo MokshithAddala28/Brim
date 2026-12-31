@@ -55,6 +55,16 @@ struct CollapsedView: View {
     @ObservedObject var vm: NotchViewModel
 
     var body: some View {
+        VStack(spacing: 0) {
+            wings
+            if vm.lyricsUnderNotch {
+                LyricCaption(vm: vm, store: vm.lyrics).frame(height: vm.lipHeight, alignment: .top)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var wings: some View {
         HStack(spacing: 0) {
             leading
                 .frame(width: vm.wingWidth, alignment: .leading)

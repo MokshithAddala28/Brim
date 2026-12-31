@@ -298,6 +298,8 @@ enum SelfTest {
                 case "starttab": st.startTab = v == "home" ? .home : .last
                 case "pet": st.showPet = v == "on"
                 case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
+                case "lyrics": st.lyrics = Settings.LyricsChoice(rawValue: v) ?? .ask
+                case "lyricsclosed": st.lyricsWhenClosed = v == "on"
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"
                 case "music": st.activityMusic = v == "on"
@@ -446,6 +448,7 @@ enum SelfTest {
                 delay = 1.2
             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
+            case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
             case "face": log += SelfTestFace.run(parts, out: out)
             case "nonotch": // act as if this Mac had no notch
                 NotchGeometry.testWithoutNotch = true

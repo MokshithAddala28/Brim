@@ -9,19 +9,21 @@ struct HomeView: View {
         case .small:
             // One short row: the whole island stays small.
             HStack(spacing: 10) {
-                NowPlayingCard(np: vm.nowPlaying, mini: true)
-                Hairline()
-                if settings.compactCard == .camera {
-                    CameraCard(camera: vm.camera).frame(width: 112)
-                } else {
-                    MiniTimerCard(pomo: vm.pomodoro).frame(width: 98)
+                NowPlayingCard(vm: vm, np: vm.nowPlaying, mini: true)
+                if !vm.lyricsShown {
+                    Hairline()
+                    if settings.compactCard == .camera {
+                        CameraCard(camera: vm.camera).frame(width: 112)
+                    } else {
+                        MiniTimerCard(pomo: vm.pomodoro).frame(width: 98)
+                    }
                 }
             }
         case .medium:
             // Music and a square camera mirror; the calendar has its own tab.
             HStack(spacing: 16) {
-                NowPlayingCard(np: vm.nowPlaying)
-                CameraCard(camera: vm.camera).frame(width: 100, height: 100)
+                NowPlayingCard(vm: vm, np: vm.nowPlaying)
+                if !vm.lyricsShown { CameraCard(camera: vm.camera).frame(width: 100, height: 100) }
             }
         }
     }
@@ -43,63 +45,33 @@ struct MiniTimerCard: View {
 }
 
 struct NowPlayingCard: View {
+    @ObservedObject var vm: NotchViewModel
     @ObservedObject var np: NowPlaying
     /// Compact page: one row with a thin progress bar.
     var mini = false
 
     var body: some View {
         Card {
-            if np.hasTrack && mini {
-                HStack(spacing: 9) {
-                    ArtworkView(image: np.artwork, size: 64, radius: NotchViewModel.innerRadius)
-                        .shadow(color: .black.opacity(0.4), radius: 5, y: 2)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                        Text(np.artist).font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
-                        progress
-                    }
-                    HStack(spacing: 2) {
-                        IconButton(symbol: "backward.end.fill", size: 11) { np.previous() }
-                        IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 14) { np.playPause() }
-                        IconButton(symbol: "forward.end.fill", size: 11) { np.next() }
+            if np.hasTrack {
+                HStack(spacing: mini ? 9 : 12) {
+                    CoverView(vm: vm, swipe: vm.coverSwipe, size: mini ? 64 : 80, badge: mini ? nil : playerIcon)
+                    if vm.lyricsShown {
+                        LyricsView(vm: vm, store: vm.lyrics).padding(.leading, 4)
+                    } else if mini {
+                        miniDetails
+                    } else {
+                        details
                     }
                 }
                 .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .contextMenu { menu }
             } else if mini {
                 HStack(spacing: 8) {
                     Sym(name: "music.note.list", size: 15, weight: .regular, color: .white.opacity(0.4))
                     Text("Nothing playing").font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.7))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            } else if np.hasTrack {
-                HStack(spacing: 12) {
-                    ZStack(alignment: .bottomTrailing) {
-                        ArtworkView(image: np.artwork, size: 80, radius: NotchViewModel.innerRadius)
-                            .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
-                        if let icon = playerIcon {
-                            Image(nsImage: icon).resizable().frame(width: 24, height: 24)
-                                .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                                .offset(x: 6, y: 6)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(2)
-                        Text(np.artist).font(.system(size: 11.5, weight: .medium)).foregroundColor(.white.opacity(0.75)).lineLimit(1)
-                            .padding(.top, 1)
-                        if !np.album.isEmpty {
-                            Text(np.album).font(.system(size: 11.5)).foregroundColor(.white.opacity(0.45)).lineLimit(1)
-                        }
-                        Spacer(minLength: 2)
-                        HStack(spacing: 8) {
-                            IconButton(symbol: "backward.end.fill", size: 11) { np.previous() }
-                            IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 14) { np.playPause() }
-                            IconButton(symbol: "forward.end.fill", size: 11) { np.next() }
-                        }
-                        .padding(.leading, -6)
-                    }
-                    .padding(.vertical, 1)
-                }
-                .frame(maxHeight: .infinity)
             } else {
                 VStack(spacing: 5) {
                     Sym(name: "music.note.list", size: 18, weight: .regular, color: .white.opacity(0.4))
@@ -112,27 +84,88 @@ struct NowPlayingCard: View {
         }
     }
 
+    private var miniDetails: some View {
+        Group {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                Text(np.artist).font(.system(size: 11, weight: .medium)).foregroundColor(.white.opacity(0.6)).lineLimit(1)
+                SongScrubber(np: np)
+            }
+            HStack(spacing: 2) { transport }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A long title gets a second line where the album would be.
+            ViewThatFits(in: .vertical) {
+                names(titleLines: 1, album: true)
+                names(titleLines: 2, album: false)
+                names(titleLines: 1, album: false)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            SongScrubber(np: np, showsTimes: true)
+            HStack(spacing: 0) {
+                IconButton(symbol: "shuffle", size: 10, color: tint(np.shuffle == true)) { np.toggleShuffle() }
+                    .help("Shuffle").accessibilityLabel("Shuffle").accessibilityValue(np.shuffle == true ? "on" : "off")
+                Spacer(minLength: 0)
+                transport
+                Spacer(minLength: 0)
+                IconButton(symbol: np.repeats == .one ? "repeat.1" : "repeat", size: 10, color: tint((np.repeats ?? .off) != .off)) { np.cycleRepeat() }
+                    .help(repeatText).accessibilityLabel(repeatText)
+                if let f = np.favorite {
+                    IconButton(symbol: f ? "heart.fill" : "heart", size: 10, color: f ? .pink : .white.opacity(0.45)) { np.toggleFavorite() }
+                        .help(f ? "One of your favorites" : "Add to your favorites").accessibilityLabel("Favorite").accessibilityValue(f ? "yes" : "no")
+                }
+            }
+            .padding(.horizontal, -7)
+        }
+        .padding(.vertical, 1)
+    }
+
+    /// Fixed heights, so `ViewThatFits` picks by what the title needs.
+    private func names(titleLines: Int, album: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(np.title).font(.system(size: 13, weight: .bold)).lineLimit(titleLines)
+            Text(np.artist).font(.system(size: 11.5, weight: .medium)).foregroundColor(.white.opacity(0.75)).lineLimit(1)
+            if album, !np.album.isEmpty {
+                Text(np.album).font(.system(size: 11)).foregroundColor(.white.opacity(0.45)).lineLimit(1)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var transport: some View {
+        IconButton(symbol: "backward.end.fill", size: 11) { np.previous() }.accessibilityLabel("Previous song")
+        IconButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 14) { np.playPause() }.accessibilityLabel(np.isPlaying ? "Pause" : "Play")
+        IconButton(symbol: "forward.end.fill", size: 11) { np.next() }.accessibilityLabel("Next song")
+    }
+
+    private func tint(_ on: Bool) -> Color { on ? .pink : .white.opacity(0.45) }
+
+    private var repeatText: String {
+        switch np.repeats ?? .off {
+        case .off: return "Repeat is off"
+        case .all: return "Repeating everything"
+        case .one: return "Repeating this song"
+        }
+    }
+
+    /// Everything the buttons do, also in Compact, where there's no room for them all.
+    @ViewBuilder private var menu: some View {
+        Button(np.shuffle == true ? "Turn Off Shuffle" : "Shuffle") { np.toggleShuffle() }
+        Button(repeatText) { np.cycleRepeat() }
+        if let f = np.favorite { Button(f ? "Remove from Favorites" : "Add to Favorites") { np.toggleFavorite() } }
+        Divider()
+        if vm.settings.lyrics != .off { Button(vm.lyricsShown ? "Hide Lyrics" : "Show Lyrics") { vm.setLyricsOpen(!vm.lyricsShown) } }
+        Button("Open \(np.player?.rawValue ?? "Music")") { np.openPlayer() }
+    }
+
     /// The playing app's icon, badged on the artwork.
     private var playerIcon: NSImage? {
         guard let id = np.player?.bundleID,
               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
         return NSWorkspace.shared.icon(forFile: url.path)
-    }
-
-    private var progress: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let pos = np.position(at: ctx.date)
-            VStack(spacing: 3) {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.18))
-                        Capsule().fill(Color.white)
-                            .frame(width: np.duration > 0 ? g.size.width * pos / np.duration : 0)
-                    }
-                }
-                .frame(height: 4)
-            }
-        }
     }
 }
 

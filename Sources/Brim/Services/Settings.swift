@@ -59,6 +59,9 @@ final class Settings: ObservableObject {
         var id: String { rawValue }
     }
 
+    /// Lyrics go online, so Brim asks first: once, when someone turns over a song's cover.
+    enum LyricsChoice: String { case ask, on, off }
+
     private let d = UserDefaults.standard
     private let prefix = SelfTest.isActive ? "selftest." : ""
 
@@ -79,6 +82,11 @@ final class Settings: ObservableObject {
     @Published var activityPomodoro: Bool { didSet { save(activityPomodoro, "activityPomodoro") } }
     @Published var activityCharging: Bool { didSet { save(activityCharging, "activityCharging") } }
     @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
+
+    // Lyrics
+    @Published var lyrics: LyricsChoice { didSet { save(lyrics.rawValue, "lyrics") } }
+    /// Also the line being sung, under the closed notch.
+    @Published var lyricsWhenClosed: Bool { didSet { save(lyricsWhenClosed, "lyricsWhenClosed") } }
 
     // Tabs and Home cards
     @Published var showCalendar: Bool { didSet { save(showCalendar, "showCalendar") } }
@@ -135,6 +143,8 @@ final class Settings: ObservableObject {
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
         showPet = b("showPet", true)
+        lyrics = LyricsChoice(rawValue: s("lyrics") ?? "") ?? .ask
+        lyricsWhenClosed = b("lyricsWhenClosed", false)
         showCalendar = b("showCalendar", true)
         showTimer = b("showTimer", true)
         showClipboard = b("showClipboard", true)
@@ -189,6 +199,7 @@ final class Settings: ObservableObject {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer; islandStyle = .halfPill
         activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
+        lyrics = .ask; lyricsWhenClosed = false
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         keepAwake = false; showKeepAwake = true

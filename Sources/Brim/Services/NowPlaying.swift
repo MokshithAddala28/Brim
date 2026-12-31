@@ -14,6 +14,41 @@ enum Script {
     }
 }
 
+/// What Brim says to the music apps beyond play and skip.
+enum PlayerScript {
+    /// Shuffle, repeat, and whether the song is a favorite ("" if it can't be one).
+    /// Apple renamed "loved" to "favorited" in macOS 14, and a script with a word the app doesn't know won't run at all.
+    static func extras(_ p: NowPlaying.Player, favorite word: String) -> String {
+        switch p {
+        case .music:
+            return """
+            tell application "Music"
+                set f to ""
+                try
+                    set f to (\(word) of current track) as string
+                end try
+                return {shuffle enabled, (song repeat as string), f}
+            end tell
+            """
+        case .spotify:
+            return "tell application \"Spotify\" to return {shuffling, repeating}"
+        }
+    }
+
+    static func shuffle(_ p: NowPlaying.Player, _ on: Bool) -> String {
+        "set \(p == .music ? "shuffle enabled" : "shuffling") to \(on)"
+    }
+
+    static func repeats(_ p: NowPlaying.Player, _ r: NowPlaying.Repeat) -> String {
+        p == .music ? "set song repeat to \(r.rawValue)" : "set repeating to \(r != .off)"
+    }
+
+    static func favorite(_ on: Bool, word: String) -> String { "set \(word) of current track to \(on)" }
+
+    /// In thousandths, so no Mac's decimal comma gets in the way.
+    static func seek(_ seconds: Double) -> String { "set player position to (\(Int(max(0, seconds) * 1000)) / 1000)" }
+}
+
 /// Tracks Apple Music and Spotify. Updates are event-driven: both apps post a
 /// distributed notification when playback changes, so nothing polls.
 final class NowPlaying: ObservableObject {
@@ -33,15 +68,36 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var baseDate = Date()
     private var artworkKey = ""
 
+    enum Repeat: String { case off, all, one }
+    /// nil until the player has said. Only read while the notch is open.
+    @Published private(set) var shuffle: Bool?
+    @Published private(set) var repeats: Repeat?
+    /// Apple Music only; nil for a song that can't be a favorite.
+    @Published private(set) var favorite: Bool?
+    private var favoriteWord = "favorited"
+    /// Set by the view model while the notch is open.
+    var isWatched = false {
+        didSet { if isWatched, !oldValue { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.refreshExtras() } } }
+    }
+
     var hasTrack: Bool { player != nil && !title.isEmpty }
 
     /// Self-test only: show a made-up track.
     func debugSample() {
         player = .music; title = "Northern Lights"; artist = "The Sample Band"; album = "Quiet Hours"; isPlaying = true
         duration = 214; basePosition = 63; baseDate = Date()
+        shuffle = false; repeats = .all; favorite = true
         artwork = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in
             NSGradient(colors: [.systemTeal, .systemIndigo])?.draw(in: r, angle: -45); return true
         }
+    }
+
+    /// Self-test only.
+    func debugSet(title: String? = nil, album: String? = nil, position: Double? = nil, playing: Bool? = nil) {
+        if let title { self.title = title }
+        if let album { self.album = album }
+        if let position { basePosition = position; baseDate = Date() }
+        if let playing { isPlaying = playing }
     }
 
     init() {
@@ -109,8 +165,28 @@ final class NowPlaying: ObservableObject {
         if key != artworkKey {
             artworkKey = key
             artwork = nil
+            favorite = nil
             loadArtwork(p, key: key)
         }
+        if isWatched { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.refreshExtras() } }
+    }
+
+    private func refreshExtras() {
+        guard isWatched, let p = player, isRunning(p) else { return }
+        var d = Script.run(PlayerScript.extras(p, favorite: favoriteWord))
+        if d == nil, p == .music {
+            let other = favoriteWord == "favorited" ? "loved" : "favorited"
+            d = Script.run(PlayerScript.extras(p, favorite: other))
+            if d != nil { favoriteWord = other }
+        }
+        guard let d, d.numberOfItems >= 2 else { return }
+        // Only what changed, so the island isn't drawn again for nothing.
+        let s = d.atIndex(1)?.booleanValue
+        let r: Repeat? = p == .music ? d.atIndex(2)?.stringValue.flatMap { Repeat(rawValue: $0) } : d.atIndex(2)?.booleanValue == true ? .all : .off
+        let f: Bool? = p == .music ? d.atIndex(3)?.stringValue.flatMap { Bool($0) } : nil
+        if shuffle != s { shuffle = s }
+        if repeats != r { repeats = r }
+        if favorite != f { favorite = f }
     }
 
     private func loadArtwork(_ p: Player, key: String) {
@@ -139,6 +215,7 @@ final class NowPlaying: ObservableObject {
     private func clear() {
         player = nil; title = ""; artist = ""; album = ""; isPlaying = false
         artwork = nil; artworkKey = ""; duration = 0; basePosition = 0
+        shuffle = nil; repeats = nil; favorite = nil
     }
 
     // MARK: Controls
@@ -152,4 +229,42 @@ final class NowPlaying: ObservableObject {
     func playPause() { send("playpause") }
     func next() { send("next track") }
     func previous() { send("previous track") }
+
+    // These show the new state right away; the player's own answer follows.
+
+    func seek(to seconds: Double) {
+        basePosition = min(max(0, seconds), duration); baseDate = Date()
+        send(PlayerScript.seek(basePosition))
+    }
+
+    func toggleShuffle() {
+        guard let p = player else { return }
+        let on = !(shuffle ?? false)
+        shuffle = on
+        send(PlayerScript.shuffle(p, on))
+    }
+
+    /// Off, all, one. Spotify only knows on and off.
+    func cycleRepeat() {
+        guard let p = player else { return }
+        let next: Repeat
+        switch repeats ?? .off {
+        case .off: next = .all
+        case .all: next = p == .music ? .one : .off
+        case .one: next = .off
+        }
+        repeats = next
+        send(PlayerScript.repeats(p, next))
+    }
+
+    func toggleFavorite() {
+        guard player == .music, let f = favorite else { return }
+        favorite = !f
+        send(PlayerScript.favorite(!f, word: favoriteWord))
+    }
+
+    func openPlayer() {
+        guard let id = player?.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
 }

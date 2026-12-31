@@ -1,0 +1,49 @@
+set reset
+set style notch
+fakemusic
+music answer synced
+expand
+snap home
+music title Northern Lights Over the Harbour at Midnight
+wait 0.5
+snap long-title
+music title Northern Lights
+music open on
+wait 0.8
+snap question
+set lyrics on
+music at 22 paused
+wait 1
+snap lyrics
+music at 27 paused
+wait 1
+snap lyrics-long-line
+music answer none
+music title Unknown
+wait 1
+snap no-lyrics
+set size small
+wait 0.5
+music answer synced
+music title Small One
+music at 22 paused
+wait 1
+snap compact-lyrics
+music open off
+wait 0.8
+snap compact
+collapse
+set lyricsclosed on
+music at 21.5
+wait 0.5
+snap closed-lyrics
+set style halfPill
+music at 27
+wait 0.3
+snap closed-lyrics-halfpill
+set style pill
+music at 36
+wait 0.3
+snap closed-lyrics-pill
+settingswindow music
+set reset

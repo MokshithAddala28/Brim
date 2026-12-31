@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The pages in the Settings sidebar.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, notch, tabs, sound, haptics, pomodoro, clipboard, faceUnlock, updates
+    case general, notch, tabs, music, sound, haptics, pomodoro, clipboard, faceUnlock, updates
     var id: String { rawValue }
 
     var title: String {
@@ -11,6 +11,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .notch: return "Notch"
         case .tabs: return "Tabs"
+        case .music: return "Music"
         case .sound: return "Sound"
         case .haptics: return "Haptics"
         case .pomodoro: return "Pomodoro"
@@ -25,6 +26,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .notch: return "rectangle.topthird.inset.filled"
         case .tabs: return "square.grid.2x2.fill"
+        case .music: return "music.note"
         case .sound: return "speaker.wave.2.fill"
         case .haptics: return "hand.tap.fill"
         case .pomodoro: return "timer"
@@ -40,6 +42,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return .gray
         case .notch: return .black
         case .tabs: return .blue
+        case .music: return .cyan
         case .sound: return .pink
         case .haptics: return .purple
         case .pomodoro: return .red
@@ -115,6 +118,7 @@ struct SettingsDetail: View {
             case .general: general
             case .notch: notch
             case .tabs: tabs
+            case .music: music
             case .sound: sound
             case .haptics: haptics
             case .pomodoro: pomodoro
@@ -240,6 +244,29 @@ struct SettingsDetail: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var music: some View {
+        Section {
+            Toggle(isOn: Binding(get: { settings.lyrics == .on }, set: { settings.lyrics = $0 ? .on : .off })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Lyrics")
+                    Text("Click the song's cover in the notch to turn it over and read along. Click a line to jump to it.").font(.caption).foregroundColor(.secondary)
+                }
+            }
+            Toggle(isOn: $settings.lyricsWhenClosed) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Also under the closed notch")
+                    Text("Just the line being sung.").font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .disabled(settings.lyrics != .on)
+        } header: { Text("Lyrics") } footer: {
+            note("While this is on, Brim looks up the song you're reading along with at lrclib.net, a free lyrics library. It sends the song's name, artist, album and length. Nothing else is sent, and nothing at all while this is off.")
+        }
+        Section {
+            note("Swipe the cover with two fingers to skip a song. Drag the line under the song to move through it. Right-click the song for shuffle, repeat and favorites.")
+        } header: { Text("Good to know") }
     }
 
     @ViewBuilder private var sound: some View {

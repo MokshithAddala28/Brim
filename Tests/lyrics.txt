@@ -1,0 +1,32 @@
+music read
+music ask
+fakemusic
+music answer synced
+expand
+music camera on
+# Nothing is looked up before someone says yes.
+music open on
+music expect idle 0 before saying yes
+music camera off
+set lyrics on
+music expect synced 1 after saying yes
+music title Another Song
+music expect synced 1 the next song
+music open off
+music camera on
+music title A Third Song
+music expect synced 0 nothing is asked while the words aren't shown
+# Found under no name: one more try with a search, then it says so.
+music answer none
+music open on
+music expect none 2 a song nobody knows
+music answer offline
+music title Song Four
+music expect offline 1 no internet
+music answer plain
+music title Song Five
+music expect plain 1 words without times
+set lyrics off
+music expect idle 0 switched off
+collapse
+set reset

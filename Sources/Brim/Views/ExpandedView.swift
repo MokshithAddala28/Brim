@@ -155,10 +155,11 @@ struct Card<Content: View>: View {
 struct IconButton: View {
     var symbol: String
     var size: CGFloat = 14
+    var color: Color = .white
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Sym(name: symbol, size: size)
+            Sym(name: symbol, size: size, color: color)
                 .frame(width: size + 16, height: size + 16)
                 .contentShape(Circle())
         }
