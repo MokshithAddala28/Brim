@@ -2,17 +2,19 @@ import SwiftUI
 
 /// What Brick, the notch pet, is up to.
 enum PetMood: String, CaseIterable {
-    case music, charging, busy
+    case music, charging, busy, proud
 }
 
 extension NotchViewModel {
-    /// Brick only comes out for music and the charger; nil hides him.
+    /// Brick only comes out for music, the charger and a finished focus session; nil hides him.
     func petMood() -> PetMood? {
         guard settings.showPet else { return nil }
         if let m = petTestMood { return m }
         switch activity {
         case .charging: return .charging
         case .music: return system.cpu > 0.8 ? .busy : .music
+        // A finished focus session deserves a little party.
+        case .timerDone where pomodoro.justFinished == .focus: return .proud
         default: return nil
         }
     }
@@ -42,6 +44,7 @@ extension PetMood {
         case .music: return "dancing to your music"
         case .charging: return "enjoying the charger"
         case .busy: return "running to keep up"
+        case .proud: return "celebrating your finished focus session"
         }
     }
 }
@@ -72,7 +75,7 @@ struct PetCanvas: View {
 
         // How each mood moves.
         var headDy = sin(t * tau / 3.2) * 0.35, tail = 0.0
-        var legs = 0.0, jitter = 0.0
+        var legs = 0.0, jitter = 0.0, hop = 0.0
         var eyes = Eyes.happy
         switch mood {
         case .music:
@@ -86,10 +89,14 @@ struct PetCanvas: View {
             jitter = sin(t * tau * 9) * 0.35
             tail = 0.55 + sin(t * tau * 5) * 0.15
             eyes = .wide
+        case .proud:
+            hop = abs(sin(t * tau * 1.1)) * 2.6
+            tail = sin(t * tau * 2.2) * 0.5
+            headDy = 0
         }
 
         var p = g
-        p.translateBy(x: jitter, y: 0)
+        p.translateBy(x: jitter, y: -hop)
 
         // Tail: curls up behind, with a brush tip.
         var tg = p
@@ -156,6 +163,8 @@ struct PetCanvas: View {
         }
         // Mouth.
         switch mood {
+        case .proud:
+            face.move(to: CGPoint(x: 35, y: 16)); face.addQuadCurve(to: CGPoint(x: 39, y: 16), control: CGPoint(x: 37, y: 19))
         case .busy:
             face.move(to: CGPoint(x: 35, y: 16.8))
             face.addCurve(to: CGPoint(x: 39.4, y: 16.8), control1: CGPoint(x: 36.4, y: 15.4), control2: CGPoint(x: 38, y: 18.2))
@@ -185,6 +194,16 @@ struct PetCanvas: View {
             drop.addQuadCurve(to: CGPoint(x: c.x, y: c.y + 1), control: CGPoint(x: c.x - 2.2, y: c.y + 1))
             drop.addQuadCurve(to: CGPoint(x: c.x, y: c.y - 2.2), control: CGPoint(x: c.x + 2.2, y: c.y + 1))
             d.fill(drop, with: .color(Color(red: 0.45, green: 0.8, blue: 1)))
+        case .proud: // confetti
+            let colors: [Color] = [.yellow, .pink, .mint, .orange, .cyan]
+            for (k, color) in colors.enumerated() {
+                let f = (t / 1.5 + Double(k) * 0.37).truncatingRemainder(dividingBy: 1)
+                var c = g
+                c.opacity = 1 - f * 0.7
+                c.translateBy(x: 50.5 + Double(k * 7 % 9) + sin((f + Double(k)) * tau) * 0.8, y: 3 + f * 27)
+                c.rotate(by: .radians(f * 5 + Double(k)))
+                c.fill(Path(CGRect(x: -1.3, y: -0.8, width: 2.6, height: 1.6)), with: .color(color))
+            }
         }
     }
 

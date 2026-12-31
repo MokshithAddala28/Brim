@@ -17,6 +17,11 @@ enum SelfTestTools {
         case "enter": vm.runCommand()
         case "first": // first <text>: what's on top
             return check("“\(vm.command.text)” offers \(rest)", titles().first == rest, titles())
+        case "shown": // the field is on screen and has the keyboard
+            let w = NSApp.windows.first { $0 is NotchPanel }
+            func field(_ v: NSView) -> NSTextField? { (v as? NSTextField) ?? v.subviews.lazy.compactMap(field).first }
+            let f = w?.contentView.flatMap(field)
+            return check("the command bar is on screen and ready to type in", vm.command.isOpen && f?.currentEditor() != nil, "open \(vm.command.isOpen) field \(f != nil) key \(w?.isKeyWindow ?? false)")
         case "closed": return check(rest, !vm.command.isOpen && !vm.isExpanded, "open \(vm.command.isOpen) expanded \(vm.isExpanded)")
         case "tab": return check("on the \(rest) tab", vm.tab.rawValue == rest && !vm.command.isOpen, vm.tab)
         case "pagetimer": vm.timerPage = TimerPage(rawValue: rest) ?? .focus

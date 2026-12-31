@@ -1,0 +1,7 @@
+cal forecast
+cal weather
+wait 0.5
+cal noweather
+wait 0.5
+cal noforecast
+set reset

@@ -1,0 +1,31 @@
+set style notch
+fakecal
+cal event 480 Design review with Priya
+wait 0.6
+snap event-popup
+wait 6
+snap event-closed
+expand
+snap event-join
+cal weather
+wait 0.4
+snap weather
+set size small
+wait 0.4
+snap weather-compact
+set size standard
+wait 0.4
+snap weather-again
+collapse
+cal noevents
+cal noweather
+set style pill
+cal event 300 Call with Sam
+wait 6.5
+snap event-pill
+cal noevents
+set reset
+cal weather
+settingswindow tabs
+cal noweather
+set reset

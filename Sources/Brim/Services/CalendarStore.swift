@@ -7,13 +7,18 @@ import SwiftUI
 final class CalendarStore: ObservableObject {
     enum Access { case unknown, granted, denied }
 
-    struct Event: Identifiable {
+    struct Event: Identifiable, Equatable {
         let id: String
         let title: String
         let start: Date
         let end: Date
         let isAllDay: Bool
         let color: Color
+        /// The video call it happens in.
+        var link: URL?
+
+        /// Time to join: from a little before it starts until it ends.
+        func canJoin(at now: Date = Date()) -> Bool { link != nil && now > start.addingTimeInterval(-NextEvent.before) && now < end }
     }
 
     struct Reminder: Identifiable {
@@ -188,11 +193,14 @@ final class CalendarStore: ObservableObject {
         (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: weekStart) }
     }
 
+    /// The day's events: what's still to come first, today's finished ones after that.
     var eventsForSelectedDay: [Event] {
-        let cal = Calendar.current
+        let cal = Calendar.current, now = Date()
+        let isToday = cal.isDate(selectedDay, inSameDayAs: now)
+        func order(_ e: Event) -> Int { isToday && e.end <= now ? 2 : e.isAllDay ? 0 : 1 }
         let dayEnd = cal.date(byAdding: .day, value: 1, to: selectedDay) ?? selectedDay
         return events.filter { $0.start < dayEnd && $0.end > selectedDay }
-            .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
+            .sorted { (order($0), $0.start) < (order($1), $1.start) }
     }
 
     func hasEvents(on day: Date) -> Bool {
@@ -268,17 +276,34 @@ final class CalendarStore: ObservableObject {
             let start = cal.date(byAdding: .day, value: -7, to: weekStart) ?? weekStart
             let end = cal.date(byAdding: .day, value: 14, to: weekStart) ?? weekStart
             let pred = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-            events = store.events(matching: pred).map {
-                Event(id: $0.eventIdentifier ?? UUID().uuidString, title: $0.title ?? "Untitled",
-                      start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay,
-                      color: Color(nsColor: $0.calendar?.color ?? .systemBlue))
-            }
+            events = store.events(matching: pred).map(Self.event)
         } else {
             events = []
         }
     }
 
+    private static func event(_ e: EKEvent) -> Event {
+        Event(id: e.eventIdentifier ?? UUID().uuidString, title: e.title ?? "Untitled",
+              start: e.startDate, end: e.endDate, isAllDay: e.isAllDay,
+              color: Color(nsColor: e.calendar?.color ?? .systemBlue),
+              link: MeetingLink.find(in: [e.url?.absoluteString, e.location, e.notes]))
+    }
+
+    /// The next day's events that are really going to happen: not cancelled, and not turned down.
+    func upcoming(from now: Date = Date()) -> [Event] {
+        if sampleMode { return events.filter { $0.link != nil && $0.end > now } }
+        guard eventAccess == .granted else { return [] }
+        let pred = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(24 * 3600), calendars: nil)
+        return store.events(matching: pred).filter { e in
+            e.status != .canceled && !(e.attendees ?? []).contains { $0.isCurrentUser && $0.participantStatus == .declined }
+        }.map(Self.event)
+    }
+
+    /// Told when the calendar changed, or access to it did.
+    var changed: () -> Void = {}
+
     func reload() {
+        defer { changed() }
         guard !sampleMode else { return }
         updateStatus()
         reloadEvents()
@@ -420,6 +445,14 @@ final class CalendarStore: ObservableObject {
     }
 
     // MARK: Self-test
+
+    /// Self-test only: an event with a video call, starting this many seconds from now.
+    func addSample(_ title: String, in seconds: TimeInterval) {
+        let start = Date().addingTimeInterval(seconds)
+        events.append(Event(id: title, title: title, start: start, end: start.addingTimeInterval(1800), isAllDay: false, color: .orange,
+                            link: URL(string: "https://zoom.us/j/123456789")))
+        changed()
+    }
 
     func loadSample() {
         sampleMode = true

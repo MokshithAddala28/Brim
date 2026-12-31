@@ -71,7 +71,7 @@ struct SystemView: View {
             HStack(spacing: 6) {
                 Image(systemName: on ? "cup.and.saucer.fill" : "cup.and.saucer")
                     .font(.system(size: 10.5, weight: .semibold)).foregroundColor(on ? .orange : .white.opacity(0.6))
-                Text("Keep Mac awake").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(on ? 1 : 0.7))
+                Text(on ? "Awake" : "Keep Mac awake").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(on ? 1 : 0.7))
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
                 if on {
@@ -93,7 +93,7 @@ struct SystemView: View {
 
     private var awakeText: String {
         guard settings.awakeUntil > 0 else { return "always" }
-        return "until " + Date(timeIntervalSinceReferenceDate: settings.awakeUntil).formatted(date: .omitted, time: .shortened)
+        return "until " + Date(timeIntervalSinceReferenceDate: settings.awakeUntil).formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
     }
 
     /// Always, 1 hour, 2 hours, 4 hours, and round again.

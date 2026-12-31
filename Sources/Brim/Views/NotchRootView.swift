@@ -97,6 +97,8 @@ struct CollapsedView: View {
                 .symbolEffectBounce()
         case .popup:
             if let p = vm.popup { Sym(name: p.symbol, size: 13, color: p.kind == .volume ? .white : p.kind == .brightness ? .yellow : p.tint) }
+        case .event:
+            if let e = vm.nextEvent.current { Sym(name: e.link == nil ? "calendar" : "video.fill", size: 12, color: e.color) }
         case .charging:
             Sym(name: "bolt.fill", size: 13, color: .green)
         case nil:
@@ -128,6 +130,8 @@ struct CollapsedView: View {
                         .foregroundColor(p.tint).lineLimit(1).fixedSize()
                 }
             }
+        case .event:
+            if let e = vm.nextEvent.current { ticking(e.color, every: 5) { NextEvent.countdown(to: e.start, at: $0) } }
         case .charging:
             Text("\(vm.battery.percent ?? 0)%")
                 .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
@@ -138,8 +142,8 @@ struct CollapsedView: View {
     }
 }
 
-private func ticking(_ color: Color, _ text: @escaping (Date) -> String) -> some View {
-    TimelineView(.animation(minimumInterval: 0.5)) { ctx in
+private func ticking(_ color: Color, every seconds: Double = 0.5, _ text: @escaping (Date) -> String) -> some View {
+    TimelineView(.animation(minimumInterval: seconds)) { ctx in
         Text(text(ctx.date)).font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(color).lineLimit(1).fixedSize()
     }
 }

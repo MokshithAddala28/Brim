@@ -202,13 +202,21 @@ struct SettingsDetail: View {
             Toggle(isOn: $settings.showPet) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Brick, the notch pet")
-                    Text("Pops up beside the camera while music plays (and sweats if the CPU is busy) or when you plug in the charger.")
+                    Text("Pops up beside the camera while music plays (and sweats if the CPU is busy) or when you plug in the charger, and celebrates when you finish a focus session.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
             Toggle("Now playing", isOn: $settings.activityMusic)
             Toggle("Focus, timer and stopwatch", isOn: $settings.activityPomodoro)
             Toggle("Charger connected", isOn: $settings.activityCharging)
+            Toggle(isOn: $settings.activityEvents) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next event")
+                    Text("Counts down the last 10 minutes. Opening the notch then shows your calendar, with a Join button for video calls.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .disabled(!settings.showCalendar)
         } header: { Text("Live activities in the closed notch") }
 
         Section {
@@ -233,6 +241,11 @@ struct SettingsDetail: View {
             tabToggle(.drives, $settings.showDrives, detail: "Only appears while a drive or disk image is connected")
         } header: { Text("Tabs in the notch") } footer: {
             note("Turning tabs off makes the notch narrower.")
+        }
+        Section {
+            WeatherSettings(settings: settings, weather: Weather.shared)
+        } header: { Text("Calendar tab") } footer: {
+            note("While weather is on, Brim asks open-meteo.com, a free weather service, for your city's forecast when you open the Calendar tab. It sends the city's position, rounded to about a kilometer, and nothing else. Searching sends the name you type. Brim never asks where your Mac is, and sends nothing at all while this is off.")
         }
         Section {
             Toggle(isOn: $settings.showKeepAwake) {
@@ -542,3 +555,48 @@ final class SettingsWindowController {
         window?.makeKeyAndOrderFront(nil)
     }
 }
+
+/// Weather on or off, and the city it's for.
+private struct WeatherSettings: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var weather: Weather
+    @StateObject private var typed = TypedText()
+
+    var body: some View {
+        Toggle(isOn: $settings.weather) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Weather")
+                Text("The forecast for the day you're looking at, under the week.").font(.caption).foregroundColor(.secondary)
+            }
+        }
+        if settings.weather {
+            if let c = settings.weatherCity {
+                HStack {
+                    Text("City")
+                    Spacer()
+                    Text(c.full).foregroundColor(.secondary)
+                    Button("Change") { settings.weatherCity = nil; weather.forgetSearch() }
+                }
+            } else {
+                HStack {
+                    TextField("City", text: $typed.text, prompt: Text("Type a city")).onSubmit { weather.search(typed.text) }
+                    Button("Find") { weather.search(typed.text) }.disabled(weather.isSearching || typed.text.trimmingCharacters(in: .whitespaces).count < 2)
+                }
+                if weather.failed {
+                    Text("Couldn't reach open-meteo.com. Check your internet and try again.").font(.caption).foregroundColor(.secondary)
+                } else if let all = weather.found {
+                    if all.isEmpty { Text("No city found with that name.").font(.caption).foregroundColor(.secondary) }
+                    ForEach(all) { c in
+                        Button { settings.weatherCity = c; typed.text = ""; weather.forgetSearch() } label: {
+                            HStack { Text(c.name); Text(c.region).foregroundColor(.secondary); Spacer() }.contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!).font(.caption)
+        }
+    }
+}
+
+private final class TypedText: ObservableObject { @Published var text = "" }

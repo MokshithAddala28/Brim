@@ -1,0 +1,18 @@
+cal links
+cal picking
+fakecal
+cal quiet nothing coming up, nothing shown
+cal event 480 Team call
+cal popup Team call
+cal soon Team call
+wait 5.5
+cal soon Team call
+expand
+cal tab calendar
+cal join
+cal noevents
+cal quiet the event is gone again
+set events off
+cal event 300 Hidden call
+cal quiet switched off
+set reset

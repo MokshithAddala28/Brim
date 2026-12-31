@@ -64,9 +64,20 @@ tool stopclocks
 tool clearweek
 set reset
 set style notch
-set keepawake on
 tab system
+set keepawake on
 expand
 snap awake
+tool type awake 2 hours
+tool enter
+wait 0.3
+expand
+snap awake-until
 settingswindow commands
 set reset
+petmood proud
+wait 0.5
+snap brick-proud
+wait 0.4
+snap brick-proud-later
+petmood

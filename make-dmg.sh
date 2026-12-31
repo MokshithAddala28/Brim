@@ -30,7 +30,9 @@ Privacy: everything Brim shows (clipboard, calendar, reminders, camera, files)
 stays on your Mac. Brim doesn't collect or send any of your data. It only goes
 online to check for a newer version of itself, to load album covers for songs
 playing in Spotify and, if you set up face unlock, to download its face model
-once.
+once. Two extras are off until you switch them on: lyrics (the song's name,
+artist, album and length go to lrclib.net) and weather (your city's position,
+rounded, goes to open-meteo.com, and the name you type when you search for it).
 
 Face unlock (beta) is off until you set it up. It needs macOS 14. No pictures
 are saved, and your password is kept in your keychain on this Mac. It's less

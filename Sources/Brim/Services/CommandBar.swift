@@ -124,9 +124,10 @@ extension NotchViewModel {
             }
         }
 
-        // Nothing typed yet: show by example.
+        // Nothing typed yet: a call that's starting, then examples.
         if text.isEmpty {
-            return [("hourglass", "tea 4 min", "A timer"), ("equal.circle.fill", "15% of 80", "A sum"), ("arrow.left.arrow.right", "10 km in miles", "Other units"),
+            let soon = nextEvent.current.map { [$0] } ?? []
+            return soon.filter { $0.link != nil }.map { e in R(symbol: "video.fill", title: e.title, hint: "Join") { [weak self] in self?.join(e); return .close } } + [("hourglass", "tea 4 min", "A timer"), ("equal.circle.fill", "15% of 80", "A sum"), ("arrow.left.arrow.right", "10 km in miles", "Other units"),
                     ("cup.and.saucer.fill", "awake 2 hours", "Don't sleep"), ("note.text", "note Buy milk", "Jot it down")]
                 .map { ex in R(symbol: ex.0, title: ex.1, hint: ex.2) { .fill(ex.1) } }
         }
@@ -173,6 +174,9 @@ extension NotchViewModel {
         for t in visibleTabs {
             offer([t.title], R(symbol: t.symbol, title: t.title, hint: "Go to tab") { [weak self] in self?.show(t); return .stay })
         }
+        if let e = nextEvent.coming.first(where: { $0.link != nil && !$0.isAllDay }) {
+            act("video.fill", "Join \(e.title)", also: ["join", e.title], hint: "Video call") { [weak self] in self?.join(e) }
+        }
         if nowPlaying.hasTrack {
             let np = nowPlaying
             act(np.isPlaying ? "pause.fill" : "play.fill", np.isPlaying ? "Pause Music" : "Play Music", also: ["play", "pause"]) { np.playPause() }
@@ -187,7 +191,7 @@ extension NotchViewModel {
             act("cup.and.saucer.fill", on ? "Let Mac Sleep" : "Keep Mac Awake", also: ["awake", "sleep", "coffee"]) { [weak self] in if on { self?.settings.letSleep() } else { self?.settings.stayAwake(for: nil) } }
         }
         if audio.output.canMute { act("speaker.slash.fill", audio.output.muted ? "Unmute Sound" : "Mute Sound", also: ["mute"]) { [weak self] in self?.audio.toggleMute(.output) } }
-        act("eyedropper", "Pick a Colour", also: ["pick a color", "color picker", "colour picker", "eyedropper"], hint: "From the screen") { [weak self] in self?.pickColor() }
+        act("eyedropper", "Pick a Color", also: ["pick a colour", "color picker", "colour picker", "eyedropper"], hint: "From the screen") { [weak self] in self?.pickColor() }
         act("gearshape.fill", "Brim Settings", also: ["settings", "preferences"], hint: "Open") { [weak self] in self?.openSettings() }
         for a in command.apps.all {
             offer([a.name], R(symbol: "app.fill", title: a.name, hint: "Open", app: a.url) {

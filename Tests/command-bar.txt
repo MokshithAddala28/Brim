@@ -1,5 +1,7 @@
 tool sums
 tool open
+wait 0.4
+tool shown
 tool type cal
 tool first Calendar
 tool type calc

@@ -25,33 +25,45 @@ Applications, and you never have to do that again.
 
 ## Features
 - **Hover the notch** to expand it; move away to collapse. On a screen without a notch, pick a style in Settings, under Notch: Half pill, Pill, Notch, Small indent or Hidden.
-- **Live activities** in the collapsed notch: now playing (artwork + equalizer), Pomodoro countdown, "charger connected".
-- **Brick, the notch pet**: a little boxy line-art cat that pops up beside the camera while music plays (bobbing along, sweating if the CPU is busy) and when you plug in the charger. Turn him off in Settings, under Notch.
-- **Now Playing**: Apple Music and Spotify: artwork, progress, play/pause/next/previous.
-- **Pomodoro**: focus / short break / long break cycle with Start, Pause, Skip, Reset and session dots, in its own Timer tab; lengths in Settings.
+- **Live activities** in the collapsed notch: now playing (artwork + equalizer), the focus session, timer or stopwatch that's running, "charger connected", and the last 10 minutes before your next event.
+- **Pop-ups** in the collapsed notch, with a thin line along its brim that fills up: volume, mute and brightness, battery low or full, and headphones connecting (with their battery, if macOS knows it). Each one can be turned off in Settings, under Notch.
+- **Command bar**: press ⌃⌥B anywhere (or pick another shortcut in Settings) and type. Go to a tab, start a timer (`tea 4 min`), work out a sum (`15% of 80`), turn one unit into another (`10 km in miles`), keep the Mac awake (`awake 2 hours`), jot down a note, pick a color from the screen, find something you copied, or open an app.
+- **Brick, the notch pet**: a little boxy line-art cat that pops up beside the camera while music plays (bobbing along, sweating if the CPU is busy) and when you plug in the charger. He throws a little confetti when you finish a focus session. Turn him off in Settings, under Notch.
+- **Now Playing**: Apple Music and Spotify: artwork, play/pause/next/previous. Drag the line under the song to move through it, swipe the cover with two fingers to skip, and use shuffle, repeat and (in Apple Music) favorite.
+- **Lyrics** (off until you turn them on): click the cover to turn it over and read along. Click a line to jump to it. The line being sung can also show under the closed notch.
+- **Timer tab**: focus sessions (focus / short break / long break, with lengths in Settings), a plain timer, a stopwatch with laps, and your week: a small chart of focused minutes and how many days in a row you've kept it up. Weekends off don't break the streak.
 - **Home** (Standard): the playing song with its album and app, beside a square camera mirror. Your calendar and timer have their own tabs.
 - **Camera mirror** on Home: a live, mirrored preview you turn on yourself. It runs only while the notch is open on Home.
 - **Face unlock (beta):** off until you set it up in Settings. At the lock screen, Brim recognises you and types your password for you. It asks for a blink only when it isn't sure you're really there. Everything stays on your Mac: no pictures are saved, and the password is kept in your keychain. It's less secure than Touch ID, because a good photo or video of you might get through. Needs macOS 14. Turn it off before deleting Brim, so the password is removed too.
 - **Tabs**: click an icon, or press and slide across the strip to flick through the pages.
 - **Two sizes**: Compact (music plus a timer or the camera mirror) or Standard (music and the camera mirror). Both open as a small island that curves out of the menu bar. Turning tabs off makes the notch narrower.
 - **System**: CPU, GPU and memory gauges with a graph of the last minute. Reads take about 0.04 ms, every 2 seconds in the background and every second while you look.
-- **Keep Mac awake**: a switch on the System tab that stops your Mac going to sleep by itself; the screen still turns off. Closing a MacBook's lid still puts it to sleep. Hide the switch in Settings, under Tabs.
+- **Keep Mac awake**: a switch on the System tab that stops your Mac going to sleep by itself; the screen still turns off. Closing a MacBook's lid still puts it to sleep. Click the word beside it to stop after 1, 2 or 4 hours. Hide the switch in Settings, under Tabs.
 - **Sound**: output and microphone volume, mute, and switching devices. **Volume for each app** (macOS 14.4+, off until you turn it on): turn one app down without touching the rest. It needs the System Audio Recording permission; apps left at 100% are never touched, sound is never recorded or saved, and if Brim quits every app is back at full volume.
 - **Drives**: eject USB drives, SD cards, disk images and network shares (or all at once). The tab only appears while one is connected.
-- **Clipboard history** (text, files and images, in memory only; skips password-manager items).
+- **Clipboard history** (text, files and images, in memory only; skips password-manager items). Copied links, email addresses and colors get their own small button: open, copy without trackers, write, or switch between hex and rgb.
+- **Notes and pins** on the Clipboard tab: type a quick note, or pin something you copied. They stay until you remove them, also after a restart, in Brim's own folder on your Mac.
 - **Shelf**: drag anything up to the notch (files, folders, photos, links, text), drag it out later, AirDrop it.
   Your files stay where they are. Things that aren't files yet are saved in Brim's own folder until you remove them.
 - **AI usage**: Claude Code token usage for the last 5 hours and today, from local logs.
 - **Calendar**: week view of your events (two-finger swipe over the dates moves day by day, with a haptic tick per day; a flick coasts through several days; ‹ › jump a week), **+** to add an event (time, 30 min / 1 hr / 2 hr / All day), plus Reminders: add one (with No date / In 1 hr / Tonight / Tomorrow) and tick them off.
-  It goes back to today after the notch closes.
+  It goes back to today after the notch closes. Events with a video call get a **Join** button.
+- **Weather** (off until you turn it on in Settings, under Tabs): the forecast for the day you're looking at, for a city you type in. Weather data by [Open-Meteo.com](https://open-meteo.com/).
 - **Drag to the notch**: a chooser appears. Drop on AirDrop, Convert or Shelf.
 - **Convert files**: drop any mix of files on Convert, pick as many formats as you like, and get them all at once.
   Pictures (including OCR to text), PDFs, Word, Excel, PowerPoint, text, video and sound go in; about 30 formats
   come out. Brim tells you first if a format would lose quality. New files are saved next to the originals, which
   are left alone. Everything is converted on your Mac. (macOS can read MP3 but not write it, so MP3 isn't offered.)
 - **Haptic** on the trackpad when the pointer reaches the notch and it opens (strength in Settings).
-- **Settings** (gear in the notch, or the menu-bar icon, ⌘,): a System Settings-style window with pages for General, Notch (size, opening, live activities), Tabs, Sound, Haptics, Pomodoro, Clipboard, Face Unlock and Updates.
+- **Settings** (gear in the notch, or the menu-bar icon, ⌘,): a System Settings-style window with pages for General, Notch (size, opening, live activities, pop-ups), Tabs, Command Bar, Music, Sound, Haptics, Pomodoro, Clipboard, Face Unlock and Updates.
 - Menu-bar icon: clear clipboard/shelf, Settings, Launch at Login, Quit.
+
+## Privacy
+Everything Brim shows stays on your Mac: no account, no tracking. It only goes online to look for a newer Brim, to load
+album covers for Spotify songs, to download the face model once if you set up face unlock, and, only if you turn them on, for these two:
+- **Lyrics**: the song's name, artist, album and length go to [lrclib.net](https://lrclib.net), a free lyrics library.
+- **Weather**: your city's position, rounded to about a kilometre, goes to [open-meteo.com](https://open-meteo.com), a free weather
+  service. Searching for the city sends the name you type. Brim never asks for your Mac's location.
 
 ## Self-test
 `Brim.app/Contents/MacOS/Brim --selftest <script> <outdir>` drives the real panel with clicks,

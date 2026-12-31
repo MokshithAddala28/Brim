@@ -99,12 +99,62 @@ licence keys. They are bloat, or need private or risky access.
 - If the usage limit stops you, the next session goes on from the list below. Push before anything long.
 
 ## Progress
-Keep this short and honest. Newest first.
+Keep this short and honest. Newest first. "Built" = written and pushed; ticked = its test passes and its picture was looked at.
 
+- [ ] 15 Weather. `Services/Weather.swift`, a line under the week in the Calendar tab. Built.
+- [ ] 13 Next event and Join. `Services/NextEvent.swift`. Built.
+- [ ] 14 Keep awake for a set time. System tab. Built.
+- [ ] 12 Focus streak and week chart. Timer tab, last button. Built.
+- [ ] 11 Stopwatch, and a plain timer. Timer tab. Built.
+- [ ] 10 Pins and smart buttons for links, emails and colours. Clipboard tab. Built.
+- [ ] 9 Quick notes. The field on top of the Clipboard tab. Built.
+- [ ] 8 Sums and units. `Services/Sums.swift`. Built.
+- [ ] 7 Command bar. `Services/CommandBar.swift`, `HotKey.swift`. Built.
+- [ ] 6 Headphones connecting. Built.
+- [ ] 5 Battery low and full. Built.
+- [ ] 4 Volume, mute, brightness. `Services/Popups.swift`, `Brightness.swift`. Built.
+- [ ] 3 Swipe the cover to skip. Built.
+- [ ] 2 Scrub, shuffle, repeat, favorite. Built.
+- [ ] 1 Lyrics. `Services/Lyrics.swift`, `Views/LyricsView.swift`. Built.
+- [ ] Extra: Brick celebrates a finished focus session. Built.
+- [ ] Extra: colour picker (in the command bar). Built.
 - [x] Start: 1.11.1 plus the new setup window. Overnight build, tests and pictures.
+
+### Decided along the way
+- No new tab at all. Lyrics are on the back of the cover (click it), timers share the Timer tab, notes and pins share
+  the Clipboard tab, weather is one line in the Calendar tab.
+- Brim's signature: a thin line along the notch's brim that fills up, used by every pop-up.
+- Pop-ups are on by default and show next to Apple's own; Brim doesn't try to hide Apple's.
+- Brightness uses a private macOS function, looked up while running. If it isn't there, that pop-up just never shows.
+- The command bar's shortcut is ⌃⌥B. It needs no permission. Other shortcuts are in Settings.
+- Focus streak: a weekend off doesn't break it, and today only counts once you've done a session.
+- The next event shows for its last 10 minutes and goes away 2 minutes after the start. While it shows, opening the
+  notch lands on the Calendar tab. It uses the calendar access Brim already has, so there's no new question.
+- Weather: you type a city, Brim never asks for the Mac's location. Temperatures come with a hint ("Take an umbrella").
+- Today's finished events move to the end of the list and are dimmed.
 
 ### To try on a real Mac
 For each finished feature: where it is, and how to try it in one line.
+- Lyrics: play a song, click its cover in the notch, press Turn On. **The live service couldn't be reached from the
+  cloud computer**, so its answers were written from memory of how it works: check that words really appear.
+- Player: drag the line under the song; click shuffle and repeat, and the heart or star in Apple Music. Try Spotify too.
+- Swipe the cover with two fingers, left and right.
+- Pop-ups: press the volume, mute and brightness keys with the notch closed.
+- Headphones: connect AirPods; their battery should follow within about 3 seconds.
+- Battery: shows by itself at 20% and 10%, and when full.
+- Command bar: ⌃⌥B, type `tea 4 min`, Return. Then ⌃⌥B, `15% of 80`, Return, and paste. After it closes, typing should
+  go to the app you were in.
+- Colour picker: ⌃⌥B, `color`, Return, then click anywhere on the screen.
+- Notes and pins: Clipboard tab. Type in the field on top and press Return; the pin button is on each copied item.
+- Timer tab: the buttons switch between focus, timer, stopwatch and your week.
+- Keep awake: System tab, turn it on, click the word beside the switch for 1, 2 or 4 hours.
+- Next event: make an event 5 minutes from now with a video call link in its notes; the closed notch counts down.
+  Open it and press Join.
+- Weather: Settings, Tabs, Weather on, find your city, open the Calendar tab. **Also not tried against the live
+  service yet**, for the same reason as lyrics.
+- Brick's confetti: finish a focus session (5 minutes is the shortest, in Settings) with the notch closed.
 - The setup window's Allow button for Apple Music.
 
 ### Ideas for later
+- Text from a picture or the screen; zip and unzip on the shelf; a teleprompter under the camera; finished-download alerts.
+- Replace Apple's volume pop-up instead of joining it (needs Accessibility access, so better asked about first).

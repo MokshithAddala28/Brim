@@ -22,7 +22,7 @@ struct ExpandedView: View {
                 } else {
                     switch vm.isVisible(vm.tab) ? vm.tab : .home {
                     case .home: HomeView(vm: vm)
-                    case .calendar: CalendarView(cal: vm.calendar)
+                    case .calendar: CalendarView(cal: vm.calendar, weather: vm.weather) { vm.join($0) }
                     case .timer: TimerTab(vm: vm)
                     case .system: SystemView(system: vm.system, settings: vm.settings, size: vm.panelSize)
                     case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
@@ -291,7 +291,7 @@ struct TabStrip: View {
             if vm.command.isOpen { vm.command.close(); vm.releaseKeyboard() }
             if let c = vm.convert, !c.isWorking { vm.convert = nil }
         }
-        if t == .calendar { vm.calendar.reload() }
+        if t == .calendar { vm.calendarOpened() }
     }
 }
 

@@ -1,1 +1,4 @@
+# Brick would celebrate, and drawing him crashes one of the test Macs.
+set pet off
 pomotest
+set reset

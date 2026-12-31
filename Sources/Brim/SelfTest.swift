@@ -302,6 +302,7 @@ enum SelfTest {
                 case "lyrics": st.lyrics = Settings.LyricsChoice(rawValue: v) ?? .ask
                 case "lyricsclosed": st.lyricsWhenClosed = v == "on"
                 case "popups": st.popupVolume = v == "on"; st.popupBattery = v == "on"; st.popupHeadphones = v == "on"
+                case "events": st.activityEvents = v == "on"
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"
                 case "music": st.activityMusic = v == "on"
@@ -451,9 +452,9 @@ enum SelfTest {
             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
-            case "tool": // from a timer, like pomotest: some of these wait for real time to pass
+            case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
-                    log += SelfTestTools.run(Array(parts.dropFirst()), vm: vm)
+                    log += parts[0] == "cal" ? SelfTestCalendar.run(Array(parts.dropFirst()), vm: vm) : SelfTestTools.run(Array(parts.dropFirst()), vm: vm)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { step(n + 1) }
                 }
                 return

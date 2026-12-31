@@ -2,6 +2,8 @@ import SwiftUI
 
 struct CalendarView: View {
     @ObservedObject var cal: CalendarStore
+    @ObservedObject var weather: Weather
+    var join: (CalendarStore.Event) -> Void
     /// The week on the left, one list of the day's events and reminders on the right.
     var body: some View {
         if !cal.hasAnyAccess {
@@ -10,8 +12,8 @@ struct CalendarView: View {
             NewEventForm(cal: cal, compact: true).frame(maxHeight: .infinity)
         } else {
             HStack(spacing: 14) {
-                AgendaCard(cal: cal)
-                DayList(cal: cal).frame(width: 178)
+                AgendaCard(cal: cal, weather: weather)
+                DayList(cal: cal, join: join).frame(width: 178)
             }
         }
     }
@@ -49,6 +51,7 @@ private struct AccessCard: View {
 /// The Calendar tab's left side: month, buttons and the week; the day's events are in `DayList`.
 private struct AgendaCard: View {
     @ObservedObject var cal: CalendarStore
+    @ObservedObject var weather: Weather
 
     var body: some View {
         Card {
@@ -68,6 +71,7 @@ private struct AgendaCard: View {
                     smallIcon("chevron.right") { cal.page(by: 1) }
                 }
                 WeekStrip(cal: cal)
+                if let d = weather.day(cal.selectedDay) { WeatherLine(day: d).padding(.leading, 4) }
             }
         }
     }
@@ -209,6 +213,7 @@ private struct NewEventForm: View {
 /// Compact: the selected day's events, then reminders, in one list under an add field.
 private struct DayList: View {
     @ObservedObject var cal: CalendarStore
+    var join: (CalendarStore.Event) -> Void
     private let all0 = CalendarStore.Due.allCases[0]
 
     var body: some View {
@@ -250,15 +255,7 @@ private struct DayList: View {
                 FadingScroll {
                     VStack(spacing: 0) {
                         ForEach(events) { e in
-                            HStack(spacing: 7) {
-                                RoundedRectangle(cornerRadius: 1.5).fill(e.color).frame(width: 3, height: 13)
-                                    .frame(width: 18)
-                                Text(e.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
-                                Spacer(minLength: 4)
-                                Text(e.isAllDay ? "All day" : e.start.formatted(.dateTime.hour().minute()))
-                                    .font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
-                            }
-                            .padding(.vertical, 2)
+                            EventRow(event: e) { join(e) }
                         }
                         ForEach(reminders) { r in ReminderRow(reminder: r) { cal.complete(r) } }
                     }
@@ -269,6 +266,52 @@ private struct DayList: View {
             }
         }
         .padding(.vertical, 2)
+    }
+}
+
+private struct EventRow: View {
+    let event: CalendarStore.Event
+    let onJoin: () -> Void
+    var body: some View {
+        let over = event.end <= Date()
+        HStack(spacing: 7) {
+            RoundedRectangle(cornerRadius: 1.5).fill(event.color).frame(width: 3, height: 13)
+                .frame(width: 18)
+            Text(event.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            if event.canJoin() {
+                Button("Join", action: onJoin).buttonStyle(FilledPillStyle(color: .blue, small: true))
+                    .help("Open the video call").accessibilityLabel("Join \(event.title)")
+            } else if event.link != nil, !over {
+                Button(action: onJoin) {
+                    Sym(name: "video.fill", size: 9.5, color: .white.opacity(0.5)).frame(width: 18, height: 14).contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleStyle()).help("Open the video call").accessibilityLabel("Open the video call for \(event.title)")
+            }
+            Text(event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()))
+                .font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.5))
+                .fixedSize()
+        }
+        .padding(.vertical, event.canJoin() ? 1 : 2)
+        .opacity(over ? 0.45 : 1)
+    }
+}
+
+private struct WeatherLine: View {
+    let day: Weather.Day
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: day.sky.symbol).symbolRenderingMode(.multicolor).font(.system(size: 12))
+                .frame(width: 18)
+            Text(Weather.degrees(day.now ?? day.high)).font(.system(size: 12, weight: .bold).monospacedDigit())
+            Text(day.now == nil ? Weather.degrees(day.low) : "\(Weather.degrees(day.high)) / \(Weather.degrees(day.low))")
+                .font(.system(size: 10.5, weight: .medium).monospacedDigit()).foregroundColor(.white.opacity(0.45))
+            Text(day.advice).font(.system(size: 10.5, weight: .medium)).foregroundColor(.white.opacity(0.7))
+                .lineLimit(1).padding(.leading, 2)
+        }
+        .frame(height: 16)
+        .accessibilityElement(children: .combine)
+        .help("\(day.sky.words). Weather data by Open-Meteo.com")
     }
 }
 

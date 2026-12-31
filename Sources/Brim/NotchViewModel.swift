@@ -63,7 +63,7 @@ enum DropZone: String, CaseIterable, Identifiable {
 
 /// What the collapsed island shows in its "wings" either side of the notch.
 enum LiveActivity: Equatable {
-    case popup(Popups.Kind), timerDone, timer, countdown, stopwatch, charging, music
+    case popup(Popups.Kind), timerDone, timer, countdown, stopwatch, charging, event, music
 }
 
 final class NotchViewModel: ObservableObject {
@@ -90,6 +90,8 @@ final class NotchViewModel: ObservableObject {
     let countdown = Countdown()
     let stopwatch = Stopwatch()
     let focusLog = FocusLog()
+    let nextEvent = NextEvent()
+    let weather = Weather.shared
     @Published var timerPage = TimerPage.focus
     /// Set by the window controller: gives the keyboard back to the app in front, and says where the pointer is.
     var releaseKeyboard: () -> Void = {}
@@ -126,7 +128,7 @@ final class NotchViewModel: ObservableObject {
 
     init() {
         let publishers: [ObservableObjectPublisher] = [
-            popups.objectWillChange, countdown.objectWillChange, stopwatch.objectWillChange, nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
+            popups.objectWillChange, countdown.objectWillChange, stopwatch.objectWillChange, nextEvent.objectWillChange, nowPlaying.objectWillChange, pomodoro.objectWillChange, battery.objectWillChange, settings.objectWillChange,
             drives.objectWillChange, UpdateChecker.shared.objectWillChange
         ]
         for p in publishers {
@@ -149,6 +151,7 @@ final class NotchViewModel: ObservableObject {
         updateAwake()
         watchForPopups()
         setUpTools()
+        watchForEvents()
         coverSwipe.skip = { [weak self] way in if way > 0 { self?.nowPlaying.next() } else { self?.nowPlaying.previous() } }
         // A new song, or lyrics switched on or off.
         Publishers.Merge(nowPlaying.objectWillChange, settings.objectWillChange)
@@ -276,7 +279,9 @@ final class NotchViewModel: ObservableObject {
 
     private func setUpTools() {
         command.find = { [weak self] in self?.commands(for: $0) ?? [] }
-        command.$isOpen.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        // Once it has really changed: the page underneath has to make way.
+        command.$isOpen.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in withAnimation(.easeInOut(duration: 0.18)) { self?.objectWillChange.send() } }.store(in: &bag)
         pomodoro.focusDone = { [weak self] in self?.focusLog.add(minutes: $0) }
         countdown.finished = { [weak self] name in
             guard let self else { return }
@@ -287,6 +292,40 @@ final class NotchViewModel: ObservableObject {
             guard self.settings.pomodoroSound, !SelfTest.isActive else { return }
             for i in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.4) { NSSound(named: PomodoroTimer.sounds[0])?.play() } }
         }
+    }
+
+    private func watchForEvents() {
+        nextEvent.upcoming = { [weak self] in
+            guard let self, self.settings.activityEvents, self.settings.showCalendar else { return [] }
+            return self.calendar.upcoming()
+        }
+        nextEvent.announce = { [weak self] e, isComing in
+            guard let self else { return }
+            self.show(.init(kind: .event, symbol: e.link == nil ? "calendar" : "video.fill", text: isComing ? NextEvent.countdown(to: e.start, at: Date()) : "Now",
+                            title: e.title, tint: e.color), for: isComing ? 5 : 8)
+        }
+        calendar.changed = { [weak self] in self?.nextEvent.look() }
+        nextEvent.look()
+        settings.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in self?.refreshWeather() }.store(in: &bag)
+        settings.$activityEvents.merge(with: settings.$showCalendar).dropFirst(2).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.nextEvent.look() }.store(in: &bag)
+    }
+
+    /// The Calendar tab came into view.
+    func calendarOpened() {
+        calendar.reload()
+        refreshWeather()
+    }
+
+    /// Goes online only while weather is on, a city is chosen, and the Calendar tab is open.
+    private func refreshWeather() {
+        if !settings.weather || settings.weatherCity == nil { weather.refresh(nil) } else if isExpanded, tab == .calendar { weather.refresh(settings.weatherCity) }
+    }
+
+    func join(_ e: CalendarStore.Event) {
+        guard let link = e.link else { return }
+        if SelfTest.isActive { SelfTest.note("join \(link.absoluteString)") } else { NSWorkspace.shared.open(link) }
+        collapse()
     }
 
     /// The keyboard shortcut: opens the bar, or closes it again.
@@ -315,7 +354,7 @@ final class NotchViewModel: ObservableObject {
     func show(_ t: NotchTab) {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { tab = t; command.close() }
         releaseKeyboard()
-        if t == .calendar { calendar.reload() }
+        if t == .calendar { calendarOpened() }
         heldOpenUntil = Date().addingTimeInterval(5)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.1) { [weak self] in
             guard let self, Date() >= self.heldOpenUntil, !self.command.isOpen, !self.isPointerInside() else { return }
@@ -368,6 +407,7 @@ final class NotchViewModel: ObservableObject {
             if stopwatch.isRunning { return .stopwatch }
         }
         if settings.activityCharging && battery.flash { return .charging }
+        if nextEvent.current != nil { return .event }
         if settings.activityMusic && nowPlaying.isPlaying { return .music }
         return nil
     }
@@ -378,13 +418,15 @@ final class NotchViewModel: ObservableObject {
         // today, which may have changed since it closed.
         if let w = calendarResetWork { w.cancel(); calendarResetWork = nil } else { calendar.resetToToday() }
         if settings.startTab == .home && !isDragging { tab = .home }
+        // Counting down to an event: show it, with its Join button.
+        if nextEvent.current != nil && !isDragging { tab = .calendar }
         isExpanded = true
         Haptic.notchOpened()
         nowPlaying.isWatched = true
         popups.clear()
         nowPlaying.resync()
         if tab == .ai { ai.refresh() }
-        if tab == .calendar { calendar.reload() }
+        if tab == .calendar { calendarOpened() }
         if tab == .sound { audio.reload(); appVolumes.recheckAccess() }
         if tab == .drives { drives.reload() }
         camera.refreshAccess()
@@ -467,7 +509,7 @@ final class NotchViewModel: ObservableObject {
         switch activity {
         case nil: forActivity = 0
         case .music: forActivity = max(notchSize.height + 6, 38)
-        case .popup, .timer, .timerDone, .countdown, .stopwatch, .charging: forActivity = 64
+        case .popup, .timer, .timerDone, .countdown, .stopwatch, .charging, .event: forActivity = 64
         }
         return petMood() != nil ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
     }

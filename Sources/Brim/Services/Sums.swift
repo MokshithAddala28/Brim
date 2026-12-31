@@ -163,7 +163,7 @@ enum Durations {
             found = true
             rest.replaceSubrange(r, with: size == 3600 ? " " : "")
             // "1h30": what's left after the hours is minutes.
-            if size == 3600, let m = rest.range(of: #"(?<= )\d{1,2}(?= )"#, options: .regularExpression) {
+            if size == 3600, let m = rest.range(of: #"(?<= )\d{1,2}(?= (?!(m|mins?|minutes?|s|secs?|seconds?) ))"#, options: .regularExpression) {
                 total += (Double(rest[m]) ?? 0) * 60
                 rest.removeSubrange(m)
             }

@@ -81,6 +81,8 @@ final class Settings: ObservableObject {
     @Published var activityMusic: Bool { didSet { save(activityMusic, "activityMusic") } }
     @Published var activityPomodoro: Bool { didSet { save(activityPomodoro, "activityPomodoro") } }
     @Published var activityCharging: Bool { didSet { save(activityCharging, "activityCharging") } }
+    /// Counts down to the next calendar event.
+    @Published var activityEvents: Bool { didSet { save(activityEvents, "activityEvents") } }
     // Pop-ups in the closed notch
     @Published var popupVolume: Bool { didSet { save(popupVolume, "popupVolume") } }
     @Published var popupBrightness: Bool { didSet { save(popupBrightness, "popupBrightness") } }
@@ -92,6 +94,10 @@ final class Settings: ObservableObject {
     @Published var lyrics: LyricsChoice { didSet { save(lyrics.rawValue, "lyrics") } }
     /// Also the line being sung, under the closed notch.
     @Published var lyricsWhenClosed: Bool { didSet { save(lyricsWhenClosed, "lyricsWhenClosed") } }
+
+    // Weather
+    @Published var weather: Bool { didSet { save(weather, "weather") } }
+    @Published var weatherCity: Weather.City? { didSet { save(weatherCity.flatMap { try? JSONEncoder().encode($0) } ?? Data(), "weatherCity") } }
 
     // Tabs and Home cards
     @Published var showCalendar: Bool { didSet { save(showCalendar, "showCalendar") } }
@@ -160,6 +166,7 @@ final class Settings: ObservableObject {
         activityMusic = b("activityMusic", true)
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
+        activityEvents = b("activityEvents", true)
         popupVolume = b("popupVolume", true)
         popupBrightness = b("popupBrightness", true)
         popupBattery = b("popupBattery", true)
@@ -167,6 +174,8 @@ final class Settings: ObservableObject {
         showPet = b("showPet", true)
         lyrics = LyricsChoice(rawValue: s("lyrics") ?? "") ?? .ask
         lyricsWhenClosed = b("lyricsWhenClosed", false)
+        weather = b("weather", false)
+        weatherCity = d.data(forKey: p + "weatherCity").flatMap { try? JSONDecoder().decode(Weather.City.self, from: $0) }
         showCalendar = b("showCalendar", true)
         showTimer = b("showTimer", true)
         showClipboard = b("showClipboard", true)
@@ -223,8 +232,8 @@ final class Settings: ObservableObject {
     func resetToDefaults() {
         hapticStrength = .strong; hapticOnPomodoro = false; hapticOnScroll = true
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer; islandStyle = .halfPill
-        activityMusic = true; activityPomodoro = true; activityCharging = true; showPet = true
-        lyrics = .ask; lyricsWhenClosed = false
+        activityMusic = true; activityPomodoro = true; activityCharging = true; activityEvents = true; showPet = true
+        lyrics = .ask; lyricsWhenClosed = false; weather = false; weatherCity = nil
         popupVolume = true; popupBrightness = true; popupBattery = true; popupHeadphones = true
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
