@@ -14,7 +14,7 @@ P
   (cd "$D" && swift build -c release --triple arm64-apple-macosx13.0 2>&1 | grep -E 'error:|Compiling|Build' | tail -1
    cp "$(swift build -c release --triple arm64-apple-macosx13.0 --show-bin-path)/Brim" "$OUT/bin/$1")
 }
-build 1-installed d485104; build 2-yesterday 4f41282; build 3-now
+build installed d485104; build now
 say() { f="$OUT/scripts/$1.txt"; shift; printf 'set reset\nnoicons\nset music off\n' > "$f"; printf '%s\n' "$@" onstage 'wait 19' quit >> "$f"; }
 say idle
 say music 'set music on' fakemusic 'music at 64'
@@ -26,7 +26,7 @@ say timer 'tab timer' 'pomo start' expand
 secs() { ps -o cputime= -p "$1" | awk -F: '{print $1*60+$2}'; }
 W=$(pgrep -x WindowServer)
 echo "situation version brim% window-drawing% memoryMB" | tee "$OUT/speed.txt"
-for t in idle music home lyrics system focus timer; do for v in 1-installed 2-yesterday 3-now; do
+for t in idle music home lyrics system focus timer; do for v in installed now now installed; do # both ways round, to see what's only noise
   "$OUT/bin/$v" --selftest "$OUT/scripts/$t.txt" "$OUT/run" >/dev/null 2>&1 & P=$!; sleep 5
   a=$(secs $P); w=$(secs "$W"); sleep 12; b=$(secs $P); x=$(secs "$W")
   m=$(footprint "$P" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B' | cut -d' ' -f2-)
@@ -63,6 +63,14 @@ snap ly-paused-40
 music at 40.2
 wait 1.6
 snap ly-41.8
+music at 12.5
+wait 1.9
+snap ly-back-14.4
+music at 200
+wait 0.8
+music at 24.5
+wait 2.4
+snap ly-after-end-26.9
 collapse
 set music off
 tab system
@@ -81,5 +89,5 @@ wait 0.8
 film volume 16 33 popup volume 0.62 0.9
 quit
 T
-for v in 2-yesterday 3-now; do "$OUT/bin/$v" --selftest "$OUT/scripts/film.txt" "$OUT/film-$v" > "$OUT/film-$v.txt" 2>&1; echo "film $v: $(ls "$OUT/film-$v" | wc -l)"; done
+for v in installed now; do "$OUT/bin/$v" --selftest "$OUT/scripts/film.txt" "$OUT/film-$v" > "$OUT/film-$v.txt" 2>&1; echo "film $v: $(ls "$OUT/film-$v" | wc -l)"; done
 rm -rf "$OUT/bin" "$OUT/run"

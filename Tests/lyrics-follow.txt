@@ -1,0 +1,48 @@
+# The words follow the song, also after a pause, a jump, and the song's end.
+set reset
+set pet off
+noicons
+set music on
+fakemusic
+music answer synced
+set lyrics on
+music at 12
+expand
+music open on
+wait 2.5
+music lit Paper
+music at 40 stop
+wait 1.5
+music lit Quiet
+music at 40
+wait 1.6
+music lit Count
+music at 12.5
+wait 1.8
+music lit Paper
+music at 200
+wait 0.6
+music lit Count
+music at 25
+wait 1.8
+music lit I'll be there
+collapse
+# Closed, a long line is shown in parts.
+set lyricsclosed on
+music at 12
+wait 2.5
+music lit Paper
+music at 40 stop
+wait 1
+music lit quiet hours
+music at 40
+wait 1.6
+music lit Count
+music at 24.5
+wait 2
+music lit I'll be there
+wait 5
+music lit rooftops
+music quiet
+set reset
+quit

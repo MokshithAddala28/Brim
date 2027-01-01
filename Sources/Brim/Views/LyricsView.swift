@@ -97,6 +97,9 @@ final class CoverSwipe: ObservableObject {
 
 /// The other side of the cover: the words, following the song. Click a line to jump to it.
 struct LyricsView: View {
+    /// For the self-test: the words lit up right now.
+    static var seen = ""
+    @StateObject private var turns = SongTurns()
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var store: LyricsStore
 
@@ -145,10 +148,9 @@ struct LyricsView: View {
     }
 
     private func synced(_ l: Lyrics) -> some View {
-        TimelineView(SongTurns(l.turns(), in: vm.nowPlaying)) { ctx in
-            LyricLines(lyrics: l, now: l.index(at: vm.nowPlaying.position(at: ctx.date))) { vm.nowPlaying.seek(to: $0) }
-                .equatable()
-        }
+        let _ = turns.wait(for: l.turns(), in: vm.nowPlaying)
+        return LyricLines(lyrics: l, now: l.index(at: vm.nowPlaying.position(at: Date()))) { vm.nowPlaying.seek(to: $0) }
+            .equatable()
     }
 
     private func plain(_ l: Lyrics) -> some View {
@@ -162,16 +164,23 @@ struct LyricsView: View {
     }
 }
 
-/// Wakes up exactly when the next words begin, and not in between.
-private struct SongTurns: TimelineSchedule {
-    private let dates: [Date]
+/// Wakes its view exactly when the next words begin, and not in between.
+private final class SongTurns: ObservableObject {
+    private var timer: Timer?
 
-    init(_ turns: [Double], in np: NowPlaying) {
+    /// Call it from the view's body: anything that changes about the song draws the view again, and so sets this again.
+    func wait(for turns: [Double], in np: NowPlaying) {
+        timer?.invalidate()
+        timer = nil
+        let at = np.position(at: Date())
+        guard np.isPlaying, let next = turns.first(where: { $0 > at }) else { return }
         // A hair later, so the words have surely begun by then.
-        dates = np.isPlaying ? turns.map { np.baseDate.addingTimeInterval($0 - np.basePosition + 0.005) } : []
+        let t = Timer(timeInterval: next - at + 0.005, repeats: false) { [weak self] _ in self?.objectWillChange.send() }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
-    func entries(from start: Date, mode: TimelineScheduleMode) -> [Date] { [start] + dates.filter { $0 > start } }
+    deinit { timer?.invalidate() }
 }
 
 /// Every line, with the one being sung lit up in the middle.
@@ -188,6 +197,7 @@ private struct LyricLines: View, Equatable {
                                      startPoint: .top, endPoint: .bottom)
 
     var body: some View {
+        let _ = LyricsView.seen = now.map { lyrics.lines[$0].text } ?? ""
         ScrollViewReader { scroll in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -221,21 +231,22 @@ private struct LyricLines: View, Equatable {
 /// The line being sung, under the closed notch.
 struct LyricCaption: View {
     @ObservedObject var vm: NotchViewModel
+    @StateObject private var turns = SongTurns()
     @ObservedObject var store: LyricsStore
 
     var body: some View {
         // About how many letters fit between the island's edges.
         let most = max(12, Int((vm.collapsedSize.width - 2 * max(0, vm.topRadius) - 32) / 6.4))
-        TimelineView(SongTurns(store.lyrics?.turns(most: most) ?? [], in: vm.nowPlaying)) { ctx in
-            let words = store.lyrics?.caption(at: vm.nowPlaying.position(at: ctx.date), most: most) ?? "♪"
-            Text(words)
-                .font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                .id(words)
-                .transition(.asymmetric(insertion: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: 9)),
-                                        removal: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: -9))))
-                .frame(maxWidth: .infinity)
-                .animation(Motion.page, value: words)
-        }
+        let _ = turns.wait(for: store.lyrics?.turns(most: most) ?? [], in: vm.nowPlaying)
+        let words = store.lyrics?.caption(at: vm.nowPlaying.position(at: Date()), most: most) ?? "♪"
+        let _ = LyricsView.seen = words
+        Text(words)
+            .font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            .id(words)
+            .transition(.asymmetric(insertion: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: 9)),
+                                    removal: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: -9))))
+            .frame(maxWidth: .infinity)
+            .animation(Motion.page, value: words)
     }
 }
 

@@ -147,8 +147,9 @@ enum SelfTestTools {
             func wait(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
             let t = Countdown(); var done = ""
             t.finished = { done = $0 }
-            t.start(1, name: "Tea"); wait(0.4); t.pause(); let held = t.remaining(); wait(0.8)
-            var log = check("a paused timer waits", done.isEmpty && t.remaining() == held && abs(held - 0.6) < 0.3, held)
+            // A busy Mac can take longer than it was asked to: go by the time that really passed.
+            let from = Date(); t.start(1, name: "Tea"); wait(0.4); t.pause(); let held = t.remaining(), ran = Date().timeIntervalSince(from); wait(0.8)
+            var log = check("a paused timer waits", done.isEmpty && t.remaining() == held && abs(held - max(0, 1 - ran)) < 0.05, "\(held) left after \(ran)")
             t.add(1); t.toggle(); wait(1); log += check("a longer one isn't done yet", done.isEmpty && t.isRunning)
             wait(1.2); log += check("and then it's done", done == "Tea" && !t.isActive, done)
             done = ""; t.start(600, name: "Nap"); t.debugSlept(700)

@@ -41,6 +41,9 @@ enum SelfTestMusic {
             }
         case "at": np.debugSet(position: Double(parts[1]), playing: parts.count < 3)
         case "quiet": np.debugSet(playing: false)
+        case "lit": // lit <words>: the line on screen starts with this
+            let want = parts.dropFirst().joined(separator: " ")
+            return check("\(vm.isExpanded ? "open" : "closed"), \(Int(np.position(at: Date()))) s in: \(want)", LyricsView.seen.hasPrefix(want), LyricsView.seen)
         case "title": np.debugSet(title: parts.dropFirst().joined(separator: " "))
         case "open": vm.setLyricsOpen(parts[1] == "on")
         case "cover": vm.coverClicked()
