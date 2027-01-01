@@ -99,9 +99,8 @@ licence keys. They are bloat, or need private or risky access.
 - Idle cost matters: no polling where a notification exists, timers only while something is shown.
 - `Tests` that play the made-up song must stop it (`music quiet`) before `set reset`, or Brick comes back and gets drawn.
 - Known test-Mac quirks, not Brim bugs: on macos-15-intel SwiftUI's Canvas (the pet) crashes in Metal, and on
-  macos-26-intel asking for file icons hangs. Keep tests away from both there. macos-15-intel is also slow: once in
-  five rounds `face-unlock` said "no frame jumps" failed with 17 points where 16 is allowed. Nothing there had changed; the
-  test was left as it is.
+  macos-26-intel asking for file icons hangs. Keep tests away from both there. macos-15-intel is also slow: tests
+  have to go by the time that really passed, not by how long a step should take.
 - If something can't be checked there (real sound, brightness, headphones, camera, permission windows), say so below
   under "To try on a real Mac".
 - Commit small. Never leave `2.0` broken: if a round fails and the fix isn't quick, undo that commit.
