@@ -78,7 +78,17 @@ enum SelfTestFilm {
             return ""
         }
         let s = rolling.state
+        // The next digit has to fade in from nothing.
+        rolling.show("9:55", NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .white, 12)
+        let digit = rolling.layer?.sublayers?.last
+        var seen: [Float] = []
+        for _ in 0..<60 {
+            CATransaction.flush()
+            if let p = digit?.presentation() { seen.append(p.opacity) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.005))
+        }
+        let fades = Motion.calm || (seen.first ?? 1) < 0.3 && seen.last == 1 && zip(seen, seen.dropFirst()).allSatisfy { $0 <= $1 }
         rolling.removeFromSuperview()
-        return "\(s.text == "9:56" && s.layers == 4 ? "PASS" : "FAIL") rolled digits leave nothing behind: \(s)\n"
+        return "\(fades ? "PASS" : "FAIL") a new digit fades in from nothing: \(seen.prefix(4)) to \(seen.last ?? -1)\n" + "\(s.text == "9:56" && s.layers == 4 ? "PASS" : "FAIL") rolled digits leave nothing behind: \(s)\n"
     }
 }
