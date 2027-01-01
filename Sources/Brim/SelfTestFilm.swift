@@ -35,6 +35,10 @@ enum SelfTestFilm {
         case "lyrics": vm.setLyricsOpen(!vm.lyricsShown)
         case "page": withAnimation(Motion.page) { vm.timerPage = TimerPage(rawValue: p[4]) ?? .focus }
         case "drag": vm.isDragging = p[4] == "on"
+        case "nervous": // open, closed and open again before it ever settles
+            for (i, t) in [0, 0.12, 0.26, 0.34].enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + t) { i % 2 == 0 ? vm.expand() : vm.collapse() } }
+        case "flip": // to another tab, back, and there again
+            for (i, t) in [0, 0.1, 0.2].enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + t) { withAnimation(Motion.page) { vm.tab = i % 2 == 0 ? .calendar : .home } } }
         case "toast": vm.showToast("Copied")
         case "popup": _ = SelfTestPopups.run(Array(p.dropFirst(4)), vm: vm)
         default: break

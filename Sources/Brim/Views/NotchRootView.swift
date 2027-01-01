@@ -35,21 +35,25 @@ struct NotchRootView: View {
         .foregroundColor(.white)
     }
 
+    /// Each is timed from outside its transition, so turning back halfway picks up from where it is.
     private var inside: some View {
         ZStack(alignment: .top) {
-            if vm.isExpanded {
-                ExpandedView(vm: vm)
-                    .frame(width: vm.expandedSize.width - 2 * max(0, vm.topRadius), height: vm.expandedSize.height, alignment: .top)
-                    .transition(.asymmetric(
-                        insertion: .melt(scale: 0.82, blur: 10, anchor: .top).animation(Motion.height(opening: true).delay(0.03)),
-                        removal: .melt(scale: 0.86, blur: 10, anchor: .top).animation(.easeOut(duration: 0.15))))
-            } else {
-                CollapsedView(vm: vm)
-                    .frame(width: vm.collapsedSize.width - 2 * max(0, vm.topRadius), height: max(vm.closedHeight, vm.collapsedSize.height), alignment: .top)
-                    .transition(.asymmetric(
-                        insertion: .melt(scale: 0.9, blur: 5, anchor: .top).animation(Motion.island.delay(0.1)),
-                        removal: .opacity.animation(.easeOut(duration: 0.08))))
+            ZStack(alignment: .top) {
+                if vm.isExpanded {
+                    ExpandedView(vm: vm)
+                        .frame(width: vm.expandedSize.width - 2 * max(0, vm.topRadius), height: vm.expandedSize.height, alignment: .top)
+                        .transition(.melt(scale: 0.84, blur: 10, anchor: .top))
+                }
             }
+            .animation(vm.isExpanded ? Motion.height(opening: true).delay(0.03) : .easeOut(duration: 0.15), value: vm.isExpanded)
+            ZStack(alignment: .top) {
+                if !vm.isExpanded {
+                    CollapsedView(vm: vm)
+                        .frame(width: vm.collapsedSize.width - 2 * max(0, vm.topRadius), height: max(vm.closedHeight, vm.collapsedSize.height), alignment: .top)
+                        .transition(.melt(scale: 0.9, blur: 5, anchor: .top))
+                }
+            }
+            .animation(vm.isExpanded ? .easeOut(duration: 0.08) : Motion.island.delay(0.1), value: vm.isExpanded)
         }
         .fixedSize()
     }
