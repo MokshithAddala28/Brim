@@ -131,7 +131,7 @@ final class CalendarStore: ObservableObject {
 
     /// Let go: glide back onto the day that's in place.
     func snapToDay() {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { pageOffset = 0 }
+        withAnimation(Motion.page) { pageOffset = 0 }
     }
     private var settleWork: DispatchWorkItem?
 
@@ -146,7 +146,7 @@ final class CalendarStore: ObservableObject {
     func page(by n: Int) {
         finishSettle()
         let target: CGFloat = n > 0 ? -pageWidth : pageWidth
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { pageOffset = target }
+        withAnimation(Motion.page) { pageOffset = target }
         let work = DispatchWorkItem { [weak self] in self?.settle(n) }
         settleWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
@@ -428,7 +428,7 @@ final class CalendarStore: ObservableObject {
         guard let r = store.calendarItem(withIdentifier: reminder.id) as? EKReminder else { return }
         lastError = Self.finish(r, in: store)
         guard lastError == nil else { return }
-        withAnimation { reminders.removeAll { $0.id == reminder.id } }
+        withAnimation(Motion.page) { reminders.removeAll { $0.id == reminder.id } }
     }
 
     /// Ticks it off; if macOS won't save that, leaves it as it was and says why.

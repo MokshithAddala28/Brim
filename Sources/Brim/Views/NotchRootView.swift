@@ -1,8 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-let brimSpring = Animation.spring(response: 0.42, dampingFraction: 0.8)
-
 struct NotchRootView: View {
     @ObservedObject var vm: NotchViewModel
 
@@ -11,42 +9,49 @@ struct NotchRootView: View {
         let shape = NotchShape(topRadius: vm.topRadius,
                                bottomRadius: vm.isExpanded ? NotchViewModel.outerRadius : vm.collapsedBottomRadius)
         VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                shape
-                    .fill(Color.black)
-                    .shadow(color: .black.opacity(vm.isExpanded ? 0.45 : 0), radius: 14, y: 6)
-                    .frame(width: size.width, height: size.height)
-                ZStack(alignment: .top) {
-                    if vm.isExpanded {
-                        ExpandedView(vm: vm)
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).animation(brimSpring.delay(0.05)),
-                                removal: .opacity.animation(.easeOut(duration: 0.12))))
-                    } else {
-                        CollapsedView(vm: vm)
-                            .transition(.opacity.animation(.easeInOut(duration: 0.18)))
-                    }
-                }
-                .padding(.horizontal, max(0, vm.topRadius))
-                // Sized here too: the slimmest styles are shorter than what they hold.
-                .frame(width: size.width, height: size.height, alignment: .top)
+            // Height and width move on springs of their own: that's what makes it feel like a drop, not a box.
+            Color.clear
+                .frame(height: size.height)
+                .animation(Motion.height(opening: vm.isExpanded), value: vm.isExpanded)
+                .animation(Motion.island, value: size)
+                .frame(width: size.width)
+                // What's inside has its full size from the start and stays centred under the camera, while the outline grows over it.
+                .overlay(alignment: .top) { inside }
                 .clipShape(shape)
-                if vm.isDragging {
-                    shape.stroke(Color.white.opacity(0.35), lineWidth: 1.5)
-                }
-            }
-            .frame(width: size.width, height: size.height)
-            .padding(.top, vm.topGap)
+                .overlay { if vm.isDragging { shape.stroke(Color.white.opacity(0.35), lineWidth: 1.5).transition(.opacity) } }
+                .background { shape.fill(Color.black).shadow(color: .black.opacity(vm.isExpanded ? 0.45 : 0), radius: 14, y: 6) }
+                .padding(.top, vm.topGap)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(brimSpring, value: vm.isExpanded)
-        .animation(brimSpring, value: vm.activity)
-        .animation(brimSpring, value: vm.lipHeight)
-        .animation(brimSpring, value: vm.style)
+        // The innermost one that applies wins, so opening and closing come first.
+        .animation(Motion.width(opening: vm.isExpanded), value: vm.isExpanded)
+        .animation(Motion.island, value: vm.activity)
+        .animation(Motion.island, value: size)
+        .animation(Motion.island, value: vm.style)
+        .animation(Motion.glow, value: vm.isDragging)
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome)
         .foregroundColor(.white)
+    }
+
+    private var inside: some View {
+        ZStack(alignment: .top) {
+            if vm.isExpanded {
+                ExpandedView(vm: vm)
+                    .frame(width: vm.expandedSize.width - 2 * max(0, vm.topRadius), height: vm.expandedSize.height, alignment: .top)
+                    .transition(.asymmetric(
+                        insertion: .melt(scale: 0.82, blur: 10, anchor: .top).animation(Motion.height(opening: true).delay(0.03)),
+                        removal: .melt(scale: 0.86, blur: 10, anchor: .top).animation(.easeOut(duration: 0.15))))
+            } else {
+                CollapsedView(vm: vm)
+                    .frame(width: vm.collapsedSize.width - 2 * max(0, vm.topRadius), height: max(vm.closedHeight, vm.collapsedSize.height), alignment: .top)
+                    .transition(.asymmetric(
+                        insertion: .melt(scale: 0.9, blur: 5, anchor: .top).animation(Motion.island.delay(0.1)),
+                        removal: .opacity.animation(.easeOut(duration: 0.08))))
+            }
+        }
+        .fixedSize()
     }
 }
 
@@ -62,13 +67,17 @@ struct CollapsedView: View {
         }
     }
 
+    /// Which activity the wings show: a new one melts in, an update to the same one doesn't.
+    private var face: String { vm.activity.map { "\($0)" } ?? "" }
+
     private var wings: some View {
         HStack(spacing: 0) {
-            leading
+            ZStack { leading.id(face).transition(.melt(scale: 0.3, blur: 5, shift: CGSize(width: 14, height: 0))) }
+                .pops(on: vm.popup?.symbol)
                 .frame(width: vm.wingWidth, alignment: .leading)
                 .padding(.leading, 6)
             Spacer(minLength: 0)
-            trailing
+            ZStack { trailing.id(face).transition(.melt(scale: 0.3, blur: 5, shift: CGSize(width: -14, height: 0))) }
                 .frame(width: vm.wingWidth, alignment: .trailing)
                 .padding(.trailing, 8)
         }
@@ -87,7 +96,7 @@ struct CollapsedView: View {
     @ViewBuilder private var activityIcon: some View {
         switch vm.activity {
         case .music:
-            ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.closedHeight - 10, 18), radius: 5)
+            ArtworkView(image: vm.nowPlaying.artwork, size: max(vm.closedHeight - 10, 18), radius: 6.5)
         case .timer:
             Sym(name: vm.pomodoro.phase.symbol, size: 12, color: vm.pomodoro.phase.color)
         case .countdown: Sym(name: "hourglass", size: 12, color: .countdown)
@@ -109,11 +118,12 @@ struct CollapsedView: View {
     @ViewBuilder private var trailing: some View {
         switch vm.activity {
         case .music:
-            EqualizerBars(active: vm.nowPlaying.isPlaying)
+            EqualizerBars(active: vm.nowPlaying.isPlaying).frame(width: EqualizerBars.Bars.size.width, height: EqualizerBars.Bars.size.height)
         case .timer:
             Text(TimeFormat.clock(vm.pomodoro.remaining))
                 .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundColor(vm.pomodoro.phase.color)
+                .rolls(TimeFormat.clock(vm.pomodoro.remaining))
         case .countdown: ticking(.countdown) { TimeFormat.clock(vm.countdown.remaining(at: $0)) }
         case .stopwatch: ticking(.stopwatch) { TimeFormat.song(vm.stopwatch.elapsed(at: $0)) }
         case .timerDone:
@@ -128,6 +138,7 @@ struct CollapsedView: View {
                     Text(p.text)
                         .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundColor(p.tint).lineLimit(1).fixedSize()
+                        .rolls(p.text)
                 }
             }
         case .event:
@@ -145,23 +156,7 @@ struct CollapsedView: View {
 private func ticking(_ color: Color, every seconds: Double = 0.5, _ text: @escaping (Date) -> String) -> some View {
     TimelineView(.animation(minimumInterval: seconds)) { ctx in
         Text(text(ctx.date)).font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(color).lineLimit(1).fixedSize()
-    }
-}
-
-struct EqualizerBars: View {
-    var active: Bool
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.22)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<4, id: \.self) { i in
-                    let h = active ? 4 + 9 * abs(sin(t * (2.1 + Double(i) * 0.7) + Double(i))) : 3
-                    Capsule().fill(Color.white.opacity(0.9)).frame(width: 2.5, height: h)
-                }
-            }
-            .frame(height: 14)
-            .animation(.easeInOut(duration: 0.22), value: t)
-        }
+            .rolls(text(ctx.date))
     }
 }
 

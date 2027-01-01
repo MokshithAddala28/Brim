@@ -74,7 +74,7 @@ struct SetupView: View {
 
     private func move(_ by: Int) {
         guard let next = Setup.Page(rawValue: setup.page.rawValue + by) else { close(); return }
-        withAnimation(.easeInOut(duration: 0.2)) { setup.page = next }
+        withAnimation(Motion.page) { setup.page = next }
     }
 
     private var dots: some View {

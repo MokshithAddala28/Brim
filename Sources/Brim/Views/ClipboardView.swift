@@ -19,10 +19,12 @@ struct ClipboardView: View {
             } else {
                 FadingScroll {
                     LazyVStack(spacing: 0) {
-                        ForEach(pins.all) { p in ClipRow(clipboard: clipboard, pins: pins, item: pins.item(p), pin: p) }
-                        ForEach(clipboard.items.filter { !pins.isPinned($0) }) { i in ClipRow(clipboard: clipboard, pins: pins, item: i, pin: nil) }
+                        ForEach(pins.all) { p in ClipRow(clipboard: clipboard, pins: pins, item: pins.item(p), pin: p).transition(.melt(scale: 0.9)) }
+                        ForEach(clipboard.items.filter { !pins.isPinned($0) }) { i in ClipRow(clipboard: clipboard, pins: pins, item: i, pin: nil).transition(.melt(scale: 0.9)) }
                     }
                     .padding(.bottom, 10)
+                    .animation(Motion.page, value: pins.all.map(\.id))
+                    .animation(Motion.page, value: clipboard.items.map(\.id))
                 }
             }
         }
@@ -71,7 +73,8 @@ private struct ClipRow: View {
             trailing(smart)
         }
         .padding(.trailing, 5)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(hover.on ? 0.09 : 0)))
+        .background(RoundedRectangle(cornerRadius: 12.5, style: .continuous).fill(Color.white.opacity(hover.on ? 0.09 : 0)))
+        .animation(Motion.glow, value: hover.on)
         .pointerHover(hover)
         .contextMenu {
             Button("Copy") { clipboard.copy(item) }

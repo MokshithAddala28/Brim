@@ -163,14 +163,14 @@ final class NotchViewModel: ObservableObject {
             .store(in: &bag)
         // The closed island grows once the words are there.
         lyrics.$state.receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in withAnimation(brimSpring) { self?.objectWillChange.send() } }
+            .sink { [weak self] _ in withAnimation(Motion.island) { self?.objectWillChange.send() } }
             .store(in: &bag)
         // The last drive was ejected while the Drives tab was open: go home.
         drives.$drives
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, !self.isVisible(self.tab) else { return }
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { self.tab = .home }
+                withAnimation(Motion.page) { self.tab = .home }
             }
             .store(in: &bag)
         // Per-app volume switched off: every app back to full volume.
@@ -284,7 +284,7 @@ final class NotchViewModel: ObservableObject {
         command.find = { [weak self] in self?.commands(for: $0) ?? [] }
         // Once it has really changed: the page underneath has to make way.
         command.$isOpen.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in withAnimation(.easeInOut(duration: 0.18)) { self?.objectWillChange.send() } }.store(in: &bag)
+            .sink { [weak self] _ in withAnimation(Motion.page) { self?.objectWillChange.send() } }.store(in: &bag)
         pomodoro.focusDone = { [weak self] in self?.focusLog.add(minutes: $0) }
         countdown.finished = { [weak self] name in
             guard let self else { return }
@@ -335,7 +335,7 @@ final class NotchViewModel: ObservableObject {
     func toggleCommandBar() {
         if command.isOpen { closeCommandBar(); return }
         if !isExpanded { expand() }
-        withAnimation(.easeInOut(duration: 0.18)) { command.open() }
+        withAnimation(Motion.page) { command.open() }
     }
 
     /// Return, or a click on a result.
@@ -345,7 +345,7 @@ final class NotchViewModel: ObservableObject {
     }
 
     func closeCommandBar(after wait: Double = 0) {
-        withAnimation(.easeInOut(duration: 0.18)) { command.close() }
+        withAnimation(Motion.page) { command.close() }
         releaseKeyboard()
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self, !self.command.isOpen, !self.isPointerInside() else { return }
@@ -355,7 +355,7 @@ final class NotchViewModel: ObservableObject {
 
     /// Goes to a tab from the keyboard, and stays long enough to look or to bring the pointer over.
     func show(_ t: NotchTab) {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { tab = t; command.close() }
+        withAnimation(Motion.page) { tab = t; command.close() }
         releaseKeyboard()
         if t == .calendar { calendarOpened() }
         heldOpenUntil = Date().addingTimeInterval(5)
@@ -380,7 +380,7 @@ final class NotchViewModel: ObservableObject {
     }
 
     func setLyricsOpen(_ open: Bool) {
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { lyricsOpen = open }
+        withAnimation(Motion.page) { lyricsOpen = open }
         updateLyrics()
         updateCamera()
     }
@@ -451,7 +451,7 @@ final class NotchViewModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.closeDuration, execute: work)
     }
 
-    /// How long the closing animation (`brimSpring`) takes to settle.
+    /// How long the closing animation (`Motion.height`) takes to settle.
     private static let closeDuration: Double = 0.6
     private var calendarResetWork: DispatchWorkItem?
 
@@ -468,7 +468,7 @@ final class NotchViewModel: ObservableObject {
         guard isExpanded else { return closedTopRadius }
         return style == .pill ? -Self.outerRadius : openTopRadius
     }
-    var openTopRadius: CGFloat { style == .pill || style == .halfPill ? 0 : 14 }
+    var openTopRadius: CGFloat { style == .pill || style == .halfPill ? 0 : 16 }
     private var closedTopRadius: CGFloat {
         switch style {
         case .notch: return 8
@@ -480,9 +480,10 @@ final class NotchViewModel: ObservableObject {
     }
     var collapsedBottomRadius: CGFloat {
         switch style {
-        case .notch, .hidden: return 10
+        // Idle, it hugs the real notch. Showing something, it's a rounder shape of its own.
+        case .notch, .hidden: return isIdle ? 10 : lipHeight > 0 ? 18 : 14
         case .halfPill, .pill: return closedHeight / 2
-        case .indent: return isIdle ? 4 : 10
+        case .indent: return isIdle ? 4 : lipHeight > 0 ? 18 : 14
         }
     }
     /// Only the pill floats: this far below the top of the screen.
@@ -546,7 +547,7 @@ final class NotchViewModel: ObservableObject {
     /// Even margin between the content and the panel's edges; inner corner radii are
     /// the outer radius minus this, so rounded shapes sit concentric to the panel.
     static let margin: CGFloat = 12
-    static let outerRadius: CGFloat = 24
+    static let outerRadius: CGFloat = 32
     static var innerRadius: CGFloat { outerRadius - margin }
 
     /// Tabs on both sides of the camera, the gear after them; no clock or battery

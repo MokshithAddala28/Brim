@@ -85,7 +85,7 @@ struct SystemView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: on)
+        .animation(Motion.snap, value: on)
         .help("Your Mac won't go to sleep by itself. The screen still can.")
         .accessibilityLabel("Keep Mac awake")
         .accessibilityValue(on ? "on" : "off")

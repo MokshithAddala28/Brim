@@ -23,7 +23,10 @@ struct HomeView: View {
             // Music and a square camera mirror; the calendar has its own tab.
             HStack(spacing: 16) {
                 NowPlayingCard(vm: vm, np: vm.nowPlaying)
-                if !vm.lyricsShown { CameraCard(camera: vm.camera).frame(width: 100, height: 100) }
+                if !vm.lyricsShown {
+                    CameraCard(camera: vm.camera).frame(width: 100, height: 100)
+                        .transition(.melt(scale: 0.8, shift: CGSize(width: 40, height: 0)))
+                }
             }
         }
     }
@@ -57,10 +60,13 @@ struct NowPlayingCard: View {
                     CoverView(vm: vm, swipe: vm.coverSwipe, size: mini ? 64 : 80, badge: mini ? nil : playerIcon)
                     if vm.lyricsShown {
                         LyricsView(vm: vm, store: vm.lyrics).padding(.leading, 4)
+                            .compositingGroup()
+                            .transition(.asymmetric(insertion: .melt(scale: 0.92, shift: CGSize(width: 24, height: 0), anchor: .leading).animation(Motion.page.delay(0.1)),
+                                                    removal: .opacity.animation(.easeOut(duration: 0.1))))
                     } else if mini {
-                        miniDetails
+                        miniDetails.transition(Self.words)
                     } else {
-                        details
+                        details.transition(Self.words)
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -82,6 +88,12 @@ struct NowPlayingCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    /// Out of the way before the lyrics come in, and back once they've gone.
+    private static var words: AnyTransition {
+        .asymmetric(insertion: .melt(scale: 0.95, anchor: .leading).animation(Motion.page.delay(0.1)),
+                    removal: .melt(scale: 0.95, anchor: .leading).animation(.easeOut(duration: 0.1)))
     }
 
     private var miniDetails: some View {
@@ -179,15 +191,16 @@ struct CameraCard: View {
                     CameraPreviewView(layer: camera.previewLayer)
                 } else {
                     RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous).fill(Color.white.opacity(0.08))
-                    Sym(name: camera.access == .noCamera || camera.access == .denied ? "video.slash.fill" : "web.camera.fill",
-                        size: 16, weight: .regular, color: .white.opacity(0.55))
+                    SwapSym(name: camera.access == .noCamera || camera.access == .denied ? "video.slash.fill" : "web.camera.fill",
+                        size: 16, color: .white.opacity(0.55))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
+        .animation(Motion.page, value: camera.isRunning)
         .disabled(camera.access == .noCamera)
         .help(camera.problem ?? (camera.access == .noCamera ? "No camera found" : buttonTitle + " the mirror"))
         .accessibilityLabel("Camera mirror, " + buttonTitle)

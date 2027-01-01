@@ -130,7 +130,7 @@ final class Weather: ObservableObject {
         ask(Self.forecast(city)) { [weak self] data, code in
             guard let self, self.place == city else { return }
             if code == 200, let d = Self.read(data) {
-                withAnimation(.easeOut(duration: 0.2)) { self.days = d }
+                withAnimation(Motion.page) { self.days = d }
             } else {
                 self.fetched = before // offline: try again next time the tab opens
             }

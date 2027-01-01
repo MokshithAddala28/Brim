@@ -29,12 +29,12 @@ struct TimerView: View {
                 IconButton(symbol: "arrow.counterclockwise", size: 13) { pomo.reset() }
                     .help("Start over").accessibilityLabel("Reset timer")
                 Button { pomo.toggle() } label: {
-                    Sym(name: pomo.isRunning ? "pause.fill" : "play.fill", size: 17, color: .black)
+                    SwapSym(name: pomo.isRunning ? "pause.fill" : "play.fill", size: 17, color: .black)
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(color))
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GoStyle())
                 .help(pomo.isRunning ? "Pause" : "Start")
                 .accessibilityLabel(pomo.isRunning ? "Pause timer" : (pomo.isActive ? "Resume timer" : "Start timer"))
                 IconButton(symbol: "forward.end.fill", size: 13) { pomo.skip() }
@@ -63,19 +63,23 @@ struct TimerRing: View {
     @ObservedObject var pomo: PomodoroTimer
     var size: CGFloat
     var lineWidth: CGFloat
+    @StateObject private var arrival = Arrival()
 
     var body: some View {
         let color = pomo.phase.color
         ZStack {
             Circle().stroke(color.opacity(0.2), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, pomo.progress))
+            Circle().trim(from: 0, to: max(0.001, arrival.here ? pomo.progress : 0))
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.linear(duration: 0.5), value: pomo.remaining)
+                .animation(Motion.fill, value: arrival.here)
             Text(TimeFormat.clock(pomo.remaining))
                 .font(.system(size: size < 70 ? 11 : 20, weight: .semibold, design: .rounded).monospacedDigit())
+                .rolls(TimeFormat.clock(pomo.remaining))
                 .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, lineWidth + 3)
         }
         .frame(width: size, height: size)
+        .onAppear { arrival.now() }
     }
 }

@@ -6,18 +6,21 @@ struct RingGauge: View {
     var color: Color
     var size: CGFloat
     var lineWidth: CGFloat { max(4, size * 0.09) }
+    @StateObject private var arrival = Arrival()
 
     var body: some View {
         ZStack {
             Circle().stroke(color.opacity(0.2), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, value ?? 0))
+            Circle().trim(from: 0, to: max(0.001, arrival.here ? value ?? 0 : 0))
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .opacity(value == nil ? 0 : 1)
-                .animation(.easeOut(duration: 0.5), value: value)
+                .animation(Motion.fill, value: value)
+                .animation(Motion.fill, value: arrival.here)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(value.map { "\(Int(($0 * 100).rounded()))" } ?? "–")
                     .font(.system(size: size * 0.28, weight: .semibold, design: .rounded).monospacedDigit())
+                    .rolls(value.map { Int(($0 * 100).rounded()) })
                 if value != nil {
                     Text("%").font(.system(size: size * 0.15, weight: .semibold, design: .rounded))
                         .foregroundColor(.white.opacity(0.55))
@@ -25,6 +28,7 @@ struct RingGauge: View {
             }
         }
         .frame(width: size, height: size)
+        .onAppear { arrival.now() }
     }
 }
 
@@ -91,6 +95,8 @@ struct LevelSlider: View {
     var tint: Color = .white
     var enabled = true
     var onChange: (Double) -> Void
+    @StateObject private var hover = HoverFlag()
+    @StateObject private var hand = HoverFlag()
 
     var body: some View {
         GeometryReader { g in
@@ -100,15 +106,20 @@ struct LevelSlider: View {
                 Capsule().fill(tint.opacity(enabled ? 1 : 0.3))
                     .frame(width: max(6, w * CGFloat(min(1, max(0, value)))))
             }
-            .frame(height: 6)
+            // Grows to meet the pointer, like the sliders in Control Center.
+            .frame(height: hand.on ? 11 : hover.on ? 8 : 6)
+            .animation(Motion.snap, value: hover.on)
+            .animation(Motion.snap, value: hand.on)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 guard enabled else { return }
+                if !hand.on { hand.on = true }
                 onChange(Double(min(1, max(0, v.location.x / w))))
-            })
+            }.onEnded { _ in hand.on = false })
         }
         .frame(height: 18)
+        .pointerHover(hover)
         .accessibilityElement()
         .accessibilityValue("\(Int(value * 100)) percent")
         .accessibilityAdjustableAction { dir in

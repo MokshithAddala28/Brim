@@ -13,7 +13,7 @@ struct ConvertView: View {
             Hairline()
             right
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .transition(.opacity)
+                .transition(.melt(scale: 0.94, blur: 6))
         }
         .overlay(alignment: .topTrailing) {
             Button(action: close) {
@@ -23,7 +23,7 @@ struct ConvertView: View {
             .help("Close")
             .accessibilityLabel("Close")
         }
-        .animation(.easeInOut(duration: 0.18), value: session.state)
+        .animation(Motion.page, value: session.state)
     }
 
     private var fileInfo: some View {

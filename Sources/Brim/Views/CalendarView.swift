@@ -136,7 +136,8 @@ struct WeekStrip: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)
                     .background(selected ? WeekStrip.blue.opacity(0.16) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .animation(Motion.glow, value: selected)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressScaleStyle())
@@ -362,7 +363,8 @@ struct FilledPillStyle: ButtonStyle {
             .padding(.horizontal, small ? 7 : 14)
             .padding(.vertical, small ? 3 : 6)
             .background(color, in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(Motion.snap, value: configuration.isPressed)
     }
 }

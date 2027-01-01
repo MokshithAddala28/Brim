@@ -47,8 +47,9 @@ enum Haptic {
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(Motion.snap, value: configuration.isPressed)
     }
 }
 
@@ -60,8 +61,11 @@ struct CircleHighlightStyle: ButtonStyle {
         @StateObject private var hover = HoverFlag()
         var body: some View {
             configuration.label
-                .background(Color.white.opacity(configuration.isPressed ? 0.2 : (hover.on ? 0.12 : 0)), in: Circle())
-                .scaleEffect(configuration.isPressed ? 0.92 : 1)
+                .background(Circle().fill(Color.white.opacity(configuration.isPressed ? 0.24 : (hover.on ? 0.14 : 0)))
+                    .scaleEffect(hover.on ? 1 : 0.6))
+                .scaleEffect(configuration.isPressed ? 0.84 : hover.on ? 1.08 : 1)
+                .animation(Motion.snap, value: configuration.isPressed)
+                .animation(Motion.snap, value: hover.on)
                 .pointerHover(hover)
         }
     }

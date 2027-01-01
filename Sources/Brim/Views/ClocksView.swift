@@ -24,29 +24,36 @@ enum TimerPage: String, CaseIterable, Identifiable {
 
 struct TimerTab: View {
     @ObservedObject var vm: NotchViewModel
+    @Namespace private var pages
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(spacing: 1) {
                 ForEach(TimerPage.allCases) { p in
                     let on = vm.timerPage == p
-                    Button { withAnimation(.easeInOut(duration: 0.15)) { vm.timerPage = p } } label: {
+                    Button { withAnimation(Motion.page) { vm.timerPage = p } } label: {
                         Sym(name: p.symbol, size: 10.5, color: on ? .white : .white.opacity(0.45))
                             .frame(width: 26, height: 22)
-                            .background(Capsule().fill(Color.white.opacity(on ? 0.16 : 0)))
+                            .pops(on: on, by: on ? 0.24 : 0)
+                            .background { if on { Capsule().fill(Color.white.opacity(0.16)).matchedGeometryEffect(id: "page", in: pages) } }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(HoverCapsuleStyle(enabled: !on))
                     .help(p.title).accessibilityLabel(p.title)
                 }
             }
-            Group {
-                switch vm.timerPage {
-                case .focus: TimerView(pomo: vm.pomodoro, settings: vm.settings)
-                case .countdown: CountdownView(timer: vm.countdown)
-                case .stopwatch: StopwatchView(watch: vm.stopwatch)
-                case .week: FocusWeekView(log: vm.focusLog)
+            ZStack {
+                Group {
+                    switch vm.timerPage {
+                    case .focus: TimerView(pomo: vm.pomodoro, settings: vm.settings)
+                    case .countdown: CountdownView(timer: vm.countdown)
+                    case .stopwatch: StopwatchView(watch: vm.stopwatch)
+                    case .week: FocusWeekView(log: vm.focusLog)
+                    }
                 }
+                .id(vm.timerPage)
+                .transition(.asymmetric(insertion: .melt(scale: 0.88, blur: 7),
+                                        removal: .melt(scale: 0.94, blur: 7).animation(.easeOut(duration: 0.14))))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -61,11 +68,27 @@ private struct GoButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Sym(name: symbol, size: 17, color: .black).frame(width: 44, height: 44)
+            SwapSym(name: symbol, size: 17, color: .black).frame(width: 44, height: 44)
                 .background(Circle().fill(color)).contentShape(Circle())
         }
-        .buttonStyle(PressScaleStyle())
+        .buttonStyle(GoStyle())
         .help(label).accessibilityLabel(label)
+    }
+}
+
+/// Swells under the pointer and gives way when pressed.
+struct GoStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Go(configuration: configuration) }
+    private struct Go: View {
+        let configuration: Configuration
+        @StateObject private var hover = HoverFlag()
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.86 : hover.on ? 1.07 : 1)
+                .animation(Motion.snap, value: configuration.isPressed)
+                .animation(Motion.snap, value: hover.on)
+                .pointerHover(hover)
+        }
     }
 }
 
@@ -79,7 +102,10 @@ struct CountdownView: View {
     private static let choices = [1, 3, 5, 10, 15, 20, 30, 60]
 
     var body: some View {
-        if timer.isActive { running } else { idle }
+        ZStack {
+            if timer.isActive { running.transition(.melt(scale: 0.8)) } else { idle.transition(.melt(scale: 0.9)) }
+        }
+        .animation(Motion.page, value: timer.isActive)
     }
 
     private var idle: some View {
@@ -110,6 +136,7 @@ struct CountdownView: View {
                     Circle().trim(from: 0, to: max(0.001, timer.length > 0 ? left / timer.length : 0))
                         .stroke(Color.countdown, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
                     Text(TimeFormat.clock(left)).font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                        .rolls(TimeFormat.clock(left))
                         .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 9)
                 }
                 .frame(width: 88, height: 88)
@@ -181,6 +208,7 @@ struct StopwatchView: View {
 /// The last seven days of focus, and how many in a row.
 struct FocusWeekView: View {
     @ObservedObject var log: FocusLog
+    @StateObject private var arrival = Arrival()
 
     var body: some View {
         let week = log.week(), total = week.reduce(0) { $0 + $1.minutes }, streak = log.streak()
@@ -204,8 +232,10 @@ struct FocusWeekView: View {
                     VStack(spacing: 4) {
                         Spacer(minLength: 0)
                         if d.minutes > 0 {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(red.opacity(today ? 1 : 0.5))
-                                .frame(height: max(6, 66 * Double(d.minutes) / top))
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(red.opacity(today ? 1 : 0.5))
+                                .frame(height: arrival.here ? max(6, 66 * Double(d.minutes) / top) : 6)
+                                // One after the other, up to today.
+                                .animation(Motion.fill.delay(Double(i) * 0.04), value: arrival.here)
                         } else {
                             Circle().fill(Color.white.opacity(0.18)).frame(width: 5, height: 5)
                         }
@@ -222,5 +252,6 @@ struct FocusWeekView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         }
         .padding(.leading, 6).padding(.vertical, 2)
+        .onAppear { arrival.now() }
     }
 }

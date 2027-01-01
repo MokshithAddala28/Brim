@@ -41,7 +41,7 @@ private struct ZoneCard: View {
                 Circle().fill(tint.opacity(active ? 1 : 0.22)).frame(width: 40, height: 40)
                 Sym(name: zone.symbol, size: 17, color: active ? .white : tint)
             }
-            .scaleEffect(active ? 1.12 : 1)
+            .scaleEffect(active ? 1.18 : 1)
             Text(zone.title).font(.system(size: 12, weight: .semibold))
             Text(zone.subtitle).font(.system(size: 10.5)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8).foregroundColor(.white.opacity(0.55))
         }
@@ -52,6 +52,7 @@ private struct ZoneCard: View {
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: active ? [] : [6, 5]))
                 .foregroundColor(tint.opacity(active ? 0.9 : 0.4))
         )
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: active)
+        .scaleEffect(active ? 1.03 : 1)
+        .animation(Motion.snap, value: active)
     }
 }

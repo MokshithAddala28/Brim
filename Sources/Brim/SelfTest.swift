@@ -103,6 +103,12 @@ enum SelfTest {
                     v.cacheDisplay(in: v.bounds, to: rep)
                     try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(parts[1] + ".png"))
                 }
+            case "backstage": // behind every other window, for when someone is using this Mac
+                panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1); panel.orderFrontRegardless()
+            case "calm": Motion.stillForTest = true // as with Reduce Motion on
+            case "motion": log += SelfTestFilm.check()
+            case "film": // film <name> <frames> <ms apart> <open|close|tab x|popup …>: what's really on screen while that happens
+                delay = SelfTestFilm.run(Array(parts.dropFirst()), vm: vm, panel: panel, out: out)
             case "hover", "drag":
                 // dx/dy are offsets in points from the top-centre of the notch (dy downward).
                 let o = screenTop?() ?? .zero

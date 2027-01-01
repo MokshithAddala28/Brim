@@ -13,6 +13,9 @@ struct CoverView: View {
         let shown = vm.lyricsShown
         ZStack(alignment: .bottomTrailing) {
             ArtworkView(image: vm.nowPlaying.artwork, size: size, radius: NotchViewModel.innerRadius)
+                // Leans in while it plays, and sits back when it's paused.
+                .scaleEffect(vm.nowPlaying.isPlaying || shown ? 1 : 0.9)
+                .animation(Motion.calm ? nil : .spring(response: 0.5, dampingFraction: 0.58), value: vm.nowPlaying.isPlaying)
                 .overlay {
                     // Says what a click does, only while the pointer is on it.
                     ZStack {
@@ -21,7 +24,8 @@ struct CoverView: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous))
                     .opacity(hover.on && swipe.offset == 0 ? 1 : 0)
-                    .animation(.easeOut(duration: 0.12), value: hover.on)
+                    .scaleEffect(hover.on ? 1 : 0.94)
+                    .animation(Motion.glow, value: hover.on)
                 }
                 .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
                 .rotation3DEffect(.degrees(shown ? 360 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
@@ -77,7 +81,7 @@ final class CoverSwipe: ObservableObject {
         let way = pull <= -Self.enough ? 1 : pull >= Self.enough ? -1 : 0
         pull = 0
         guard way != 0 else {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { offset = 0 }
+            withAnimation(Motion.snap) { offset = 0 }
             return
         }
         skip(way)
@@ -86,7 +90,7 @@ final class CoverSwipe: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { self.offset = CGFloat(way) * 50 }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) { self.offset = 0 }
+            withAnimation(Motion.island) { self.offset = 0 }
         }
     }
 }
@@ -180,7 +184,7 @@ private struct LyricLines: View, Equatable {
                 .padding(.vertical, 40)
             }
             .onAppear { scroll.scrollTo(now ?? 0, anchor: .center) }
-            .onChange(of: now) { i in withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { scroll.scrollTo(i ?? 0, anchor: .center) } }
+            .onChange(of: now) { i in withAnimation(Motion.calm ? .easeOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.8)) { scroll.scrollTo(i ?? 0, anchor: .center) } }
         }
         .mask(Self.fade)
     }
@@ -197,7 +201,8 @@ private struct LyricLines: View, Equatable {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.25), value: sung)
+        .scaleEffect(sung ? 1 : 0.93, anchor: .leading)
+        .animation(Motion.calm ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.7), value: sung)
     }
 }
 
@@ -214,9 +219,10 @@ struct LyricCaption: View {
             Text(words)
                 .font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 .id(words)
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: 9)),
+                                        removal: .melt(scale: 0.9, blur: 4, shift: CGSize(width: 0, height: -9))))
                 .frame(maxWidth: .infinity)
-                .animation(.easeInOut(duration: 0.2), value: words)
+                .animation(Motion.page, value: words)
         }
     }
 }
@@ -251,8 +257,9 @@ struct SongScrubber: View {
                 Capsule().fill(Color.white.opacity(0.18))
                 Capsule().fill(Color.white).frame(width: np.duration > 0 ? w * at / np.duration : 0)
             }
-            .frame(height: hover.on || hand.at != nil ? 6 : 4)
-            .animation(.easeOut(duration: 0.12), value: hover.on)
+            .frame(height: hand.at != nil ? 9 : hover.on ? 7 : 4)
+            .animation(Motion.snap, value: hover.on)
+            .animation(Motion.snap, value: hand.at != nil)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)

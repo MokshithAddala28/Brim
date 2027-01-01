@@ -244,7 +244,7 @@ final class LockNotchCanvas: NSView {
         let text = lock.message?.text
         let words = text.map { ceil(($0 as NSString).size(withAttributes: [.font: LockNotchContent.font]).width) + 48 } ?? 0
         return Look(width: max(n.width + 2 * Self.reach, words) + 2 * Self.flare, height: n.height + (text == nil ? 50 : 68),
-                    top: Self.flare, bottom: 22, open: true)
+                    top: Self.flare, bottom: 26, open: true)
     }
 
     private func path(_ l: Look) -> CGPath {

@@ -34,6 +34,9 @@ starting the next: if time runs out, twelve that work are better than fifteen th
 - Two sizes only, Compact and Standard. Don't add a large one, and don't make either bigger.
 - Home = music plus a square camera mirror. The calendar lives only in its own (second) tab, and scrolls.
 - The pet (Brick, a boxy line-art cat of our own) shows up only while music plays or when charging starts. Never always.
+- Animations should be clean, lively and feel native (said after trying the first 2.0 test version), and corners rounder.
+  All motion comes from `Views/Motion.swift`: use its springs and `.melt`, don't add new curves. The self-test's `film`
+  takes frames of Brim's own window to look at an animation; `backstage` keeps it behind the other windows meanwhile.
 - Smooth motion, haptics, tabs you can slide across. Styles for Macs without a notch must keep working.
 - Texts in the app: short, friendly, plain English that a 12-year-old gets. No jargon.
 - Every extra can be switched off, and the default Brim must look about as simple as today. Prefer putting a feature

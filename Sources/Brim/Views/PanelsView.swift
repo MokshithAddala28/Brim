@@ -25,8 +25,9 @@ struct ShelfView: View {
             VStack(alignment: .leading, spacing: 2) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(shelf.urls, id: \.self) { url in ShelfItem(url: url, shelf: shelf) }
+                        ForEach(shelf.urls, id: \.self) { url in ShelfItem(url: url, shelf: shelf).transition(.melt(scale: 0.5)) }
                     }
+                    .animation(Motion.island, value: shelf.urls)
                     .padding(.vertical, 2)
                 }
                 HStack(spacing: 8) {
@@ -63,7 +64,7 @@ struct FilePicture: View {
         Group {
             if let i = preview.image {
                 Image(nsImage: i).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             } else {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
             }

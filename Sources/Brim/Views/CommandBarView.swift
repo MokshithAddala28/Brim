@@ -4,6 +4,7 @@ import SwiftUI
 struct CommandBarView: View {
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var bar: CommandBar
+    @Namespace private var rows
 
     var body: some View {
         VStack(spacing: 3) {
@@ -19,7 +20,7 @@ struct CommandBarView: View {
                         ForEach(Array(bar.results.enumerated()), id: \.offset) { i, r in row(r, i).id(i) }
                     }
                 }
-                .onChange(of: bar.selected) { scroll.scrollTo($0) }
+                .onChange(of: bar.selected) { i in withAnimation(Motion.page) { scroll.scrollTo(i) } }
             }
         }
     }
@@ -42,10 +43,11 @@ struct CommandBarView: View {
                 if lit { Sym(name: "return", size: 9, color: .white.opacity(0.6)) }
             }
             .padding(.horizontal, 9).frame(height: 23)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(lit ? 0.13 : 0)))
+            .background { if lit { Capsule().fill(Color.white.opacity(0.13)).matchedGeometryEffect(id: "lit", in: rows) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .animation(Motion.calm ? nil : .spring(response: 0.22, dampingFraction: 0.8), value: bar.selected)
     }
 }
 

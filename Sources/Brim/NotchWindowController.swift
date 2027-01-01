@@ -115,7 +115,8 @@ final class NotchWindowController {
         centerX = geo.centerX
 
         laidOutSize = vm.expandedSize
-        let canvas = CGSize(width: vm.expandedSize.width + 60, height: vm.expandedSize.height + 40)
+        // Room for the shadow, and for the bounce past the final size.
+        let canvas = CGSize(width: vm.expandedSize.width + 84, height: vm.expandedSize.height + 60)
         let frame = NSRect(x: centerX - canvas.width / 2, y: s.frame.maxY - canvas.height,
                            width: canvas.width, height: canvas.height)
         if panel == nil {

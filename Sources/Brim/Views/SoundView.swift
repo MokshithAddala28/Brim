@@ -14,17 +14,18 @@ struct SoundView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Group {
+            ZStack {
                 if let dir = picker.direction {
-                    DeviceList(audio: audio, direction: dir) { withAnimation(.easeInOut(duration: 0.18)) { picker.direction = nil } }
+                    DeviceList(audio: audio, direction: dir) { withAnimation(Motion.page) { picker.direction = nil } }
+                        .transition(.melt(scale: 0.94, shift: CGSize(width: 24, height: 0)))
                 } else {
                     DeviceControls(audio: audio, spacing: settings.panelSize == .small ? 4 : 8) { dir in
-                        withAnimation(.easeInOut(duration: 0.18)) { picker.direction = dir }
+                        withAnimation(Motion.page) { picker.direction = dir }
                     }
+                    .transition(.melt(scale: 0.94, shift: CGSize(width: -24, height: 0)))
                 }
             }
             .frame(width: 226)
-            .transition(.opacity)
             Hairline()
             AppMixer(apps: apps, settings: settings)
         }
@@ -70,7 +71,7 @@ struct DeviceControls: View {
 
     private func muteButton(_ dir: AudioDevices.Direction, side: AudioDevices.Side, silenced: Bool) -> some View {
                 Button { audio.toggleMute(dir) } label: {
-                    Sym(name: symbol(dir, silenced: silenced, volume: side.volume), size: 11,
+                    SwapSym(name: symbol(dir, silenced: silenced, volume: side.volume), size: 11,
                         color: silenced ? .white.opacity(0.4) : .white)
                         .frame(width: 22, height: 22)
                         .contentShape(Circle())

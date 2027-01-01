@@ -4,39 +4,35 @@ struct ExpandedView: View {
     @ObservedObject var vm: NotchViewModel
     @ObservedObject var updates = UpdateChecker.shared
     @StateObject private var scrub = TabScrub()
+    @StateObject private var turn = PageTurn()
     @Namespace private var tabs
+
+    /// What's under the header right now. Changing it turns the page.
+    private var page: String {
+        if vm.isDragging { return "drop" }
+        if vm.command.isOpen { return "command" }
+        if vm.convert != nil { return "convert" }
+        return (vm.isVisible(vm.tab) ? vm.tab : .home).rawValue
+    }
 
     /// Width of each side of the header, left and right of the camera.
     private var wingWidth: CGFloat { vm.headerWingWidth }
 
     var body: some View {
+        let _ = turn.turn(to: page, among: (vm.headerTabs.left + vm.headerTabs.right).map(\.rawValue))
         VStack(spacing: 4) {
             header
-            Group {
-                if vm.isDragging {
-                    DropZonesView(vm: vm)
-                } else if vm.command.isOpen {
-                    CommandBarView(vm: vm, bar: vm.command)
-                } else if let c = vm.convert {
-                    ConvertView(session: c) { withAnimation(.easeInOut(duration: 0.18)) { vm.convert = nil } }
-                } else {
-                    switch vm.isVisible(vm.tab) ? vm.tab : .home {
-                    case .home: HomeView(vm: vm)
-                    case .calendar: CalendarView(cal: vm.calendar, weather: vm.weather) { vm.join($0) }
-                    case .timer: TimerTab(vm: vm)
-                    case .system: SystemView(system: vm.system, settings: vm.settings, size: vm.panelSize)
-                    case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
-                    case .drives: DrivesView(drives: vm.drives)
-                    case .clipboard: ClipboardView(clipboard: vm.clipboard, pins: vm.pins, settings: vm.settings)
-                    case .shelf: ShelfView(shelf: vm.shelf, targeted: false)
-                    case .ai: AIUsageView(ai: vm.ai)
-                    }
-                }
+            ZStack(alignment: .top) {
+                content
+                    .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+                    .id(page)
+                    .transition(.page(turn))
             }
+            .animation(Motion.page, value: page)
             // minHeight 0: something taller than the page is cut off, never pushed over the tabs.
             .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity)
-            .clipped()
+            .clipShape(PageClip())
         }
         .padding(.horizontal, NotchViewModel.margin)
         .padding(.bottom, NotchViewModel.margin)
@@ -49,12 +45,32 @@ struct ExpandedView: View {
                     .background(Color.white, in: Capsule())
                     .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
                     .padding(.bottom, 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.melt(scale: 0.5, blur: 6, shift: CGSize(width: 0, height: 24), anchor: .bottom))
             }
         }
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: vm.toast)
-        .animation(.easeInOut(duration: 0.18), value: vm.isDragging)
-        .animation(.easeInOut(duration: 0.18), value: vm.convert?.id)
+        .animation(Motion.island, value: vm.toast)
+    }
+
+    @ViewBuilder private var content: some View {
+        if vm.isDragging {
+            DropZonesView(vm: vm)
+        } else if vm.command.isOpen {
+            CommandBarView(vm: vm, bar: vm.command)
+        } else if let c = vm.convert {
+            ConvertView(session: c) { withAnimation(Motion.page) { vm.convert = nil } }
+        } else {
+            switch vm.isVisible(vm.tab) ? vm.tab : .home {
+            case .home: HomeView(vm: vm)
+            case .calendar: CalendarView(cal: vm.calendar, weather: vm.weather) { vm.join($0) }
+            case .timer: TimerTab(vm: vm)
+            case .system: SystemView(system: vm.system, settings: vm.settings, size: vm.panelSize)
+            case .sound: SoundView(audio: vm.audio, apps: vm.appVolumes, settings: vm.settings)
+            case .drives: DrivesView(drives: vm.drives)
+            case .clipboard: ClipboardView(clipboard: vm.clipboard, pins: vm.pins, settings: vm.settings)
+            case .shelf: ShelfView(shelf: vm.shelf, targeted: false)
+            case .ai: AIUsageView(ai: vm.ai)
+            }
+        }
     }
 
     /// The strip beside the camera, the same height as the menu bar notch, so the
@@ -67,8 +83,10 @@ struct ExpandedView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white.opacity(0.7))
                         .lineLimit(1)
+                        .transition(.opacity.animation(Motion.glow.delay(0.08)))
                 } else {
                     TabStrip(vm: vm, tabs: vm.headerTabs.left, scrub: scrub, ns: tabs)
+                        .transition(.opacity.animation(.easeOut(duration: 0.08)))
                 }
             }
             .frame(width: wingWidth, alignment: .leading)
@@ -110,6 +128,11 @@ struct ExpandedView: View {
     }
 }
 
+/// Cuts a page off above and below. At the sides the notch's own outline does, so a page can slide all the way.
+private struct PageClip: Shape {
+    func path(in r: CGRect) -> Path { Path(r.insetBy(dx: -60, dy: 0)) }
+}
+
 /// Plain control that shows a faint capsule while the pointer is over it.
 struct HoverCapsuleStyle: ButtonStyle {
     var enabled: Bool
@@ -123,8 +146,9 @@ struct HoverCapsuleStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .background(Capsule().fill(Color.white.opacity(enabled && hover.on ? 0.16 : 0)))
-                .scaleEffect(configuration.isPressed ? 0.94 : 1)
-                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+                .scaleEffect(configuration.isPressed ? 0.86 : enabled && hover.on ? 1.06 : 1)
+                .animation(Motion.snap, value: configuration.isPressed)
+                .animation(Motion.snap, value: hover.on)
                 .pointerHover(hover)
         }
     }
@@ -161,7 +185,7 @@ struct IconButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Sym(name: symbol, size: size, color: color)
+            SwapSym(name: symbol, size: size, color: color)
                 .frame(width: size + 16, height: size + 16)
                 .contentShape(Circle())
         }
@@ -197,6 +221,9 @@ struct HoverRowStyle: ButtonStyle {
             configuration.label
                 .background(RoundedRectangle(cornerRadius: NotchViewModel.innerRadius, style: .continuous)
                     .fill(Color.white.opacity(configuration.isPressed ? 0.16 : (hover.on ? 0.09 : 0))))
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(Motion.snap, value: configuration.isPressed)
+                .animation(Motion.glow, value: hover.on)
                 .pointerHover(hover)
         }
     }
@@ -233,6 +260,7 @@ struct TabStrip: View {
                 Button { select(t) } label: {
                     HStack(spacing: 5) {
                         Sym(name: t.symbol, size: 11, color: selected ? .white : .white.opacity(0.55))
+                            .pops(on: selected, by: selected ? 0.24 : 0)
                         if selected && titles {
                             Text(t.title).font(.system(size: 12, weight: .semibold)).foregroundColor(.white)
                                 .lineLimit(1).fixedSize()
@@ -286,7 +314,7 @@ struct TabStrip: View {
     }
 
     private func select(_ t: NotchTab) {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+        withAnimation(Motion.page) {
             vm.tab = t
             if vm.command.isOpen { vm.command.close(); vm.releaseKeyboard() }
             if let c = vm.convert, !c.isWorking { vm.convert = nil }
