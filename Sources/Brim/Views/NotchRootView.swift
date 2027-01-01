@@ -77,7 +77,7 @@ struct CollapsedView: View {
     private var wings: some View {
         HStack(spacing: 0) {
             ZStack { leading.id(face).transition(.melt(scale: 0.3, blur: 5, shift: CGSize(width: 14, height: 0))) }
-                .pops(on: vm.popup?.symbol)
+                .pops(on: vm.popup?.isLevel == true ? nil : vm.popup?.symbol)
                 .frame(width: vm.wingWidth, alignment: .leading)
                 .padding(.leading, 6)
             Spacer(minLength: 0)
@@ -109,7 +109,9 @@ struct CollapsedView: View {
             Sym(name: "bell.fill", size: 13, color: (vm.pomodoro.justFinished ?? .focus).color)
                 .symbolEffectBounce()
         case .popup:
-            if let p = vm.popup { Sym(name: p.symbol, size: 13, color: p.kind == .volume ? .white : p.kind == .brightness ? .yellow : p.tint) }
+            if let p = vm.popup {
+                if p.isLevel { LevelIcon(popup: p, bumps: vm.popups.bumps) } else { Sym(name: p.symbol, size: 13, color: p.tint) }
+            }
         case .event:
             if let e = vm.nextEvent.current { Sym(name: e.link == nil ? "calendar" : "video.fill", size: 12, color: e.color) }
         case .charging:
@@ -136,7 +138,7 @@ struct CollapsedView: View {
                 if p.text.isEmpty {
                     Sym(name: "checkmark", size: 13, color: p.tint)
                 } else {
-                    RollingText(text: p.text, size: 12, color: p.tint).fixedSize()
+                    RollingText(text: p.text, size: 12, color: !p.isLevel ? p.tint : .white.opacity(p.text == "Muted" ? 0.6 : 1)).fixedSize()
                 }
             }
         case .event:

@@ -15,10 +15,19 @@ final class Popups: ObservableObject {
         /// Under the camera.
         var title: String?
         var tint = Color.white
+        /// How much of the symbol is lit: a speaker's waves.
+        var lit = 1.0
+
+        /// Something you're changing with a key, rather than news.
+        var isLevel: Bool { kind == .volume || kind == .brightness }
     }
 
     @Published private(set) var current: Popup?
+    /// Goes up when a key is pressed and the level can't go any further: it bumps into the end.
+    @Published private(set) var bumps = 0
     private var hide: DispatchWorkItem?
+
+    func bump() { bumps += 1 }
 
     func show(_ p: Popup, for seconds: Double = 1.6) {
         if current != p { current = p }
@@ -35,14 +44,15 @@ final class Popups: ObservableObject {
 
     // MARK: What deserves one
 
-    static func volume(_ level: Double, muted: Bool) -> Popup {
+    /// Headphones show themselves instead of a speaker.
+    static func volume(_ level: Double, muted: Bool, on d: AudioDevice? = nil) -> Popup {
         let off = muted || level < 0.005
-        let symbol = off ? "speaker.slash.fill" : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
-        return Popup(kind: .volume, symbol: symbol, text: off ? "Muted" : percent(level), level: level, tint: off ? .white.opacity(0.45) : .white)
+        let symbol = off ? "speaker.slash.fill" : d.flatMap { isHeadphones($0) ? $0.symbol : nil } ?? "speaker.wave.3.fill"
+        return Popup(kind: .volume, symbol: symbol, text: off ? "Muted" : percent(level), level: level, tint: off ? .white.opacity(0.4) : .brim, lit: off ? 1 : level)
     }
 
     static func brightness(_ level: Double) -> Popup {
-        Popup(kind: .brightness, symbol: level < 0.5 ? "sun.min.fill" : "sun.max.fill", text: percent(level), level: level)
+        Popup(kind: .brightness, symbol: "sun.max.fill", text: percent(level), level: level, tint: .sunlight)
     }
 
     static func headphones(_ d: AudioDevice, battery: Int? = nil) -> Popup {
@@ -54,13 +64,10 @@ final class Popups: ObservableObject {
 
     static func isHeadphones(_ d: AudioDevice) -> Bool { ["headphones", "airpods", "airpodspro", "airpodsmax"].contains(d.symbol) }
 
-    /// The sound going out changed: louder, muted, or to headphones.
+    /// The sound moved to headphones.
     static func sound(from old: AudioDevices.Side, to new: AudioDevices.Side) -> Popup? {
-        guard let d = new.current else { return nil }
-        if old.current?.uid != d.uid { return old.current != nil && isHeadphones(d) ? headphones(d) : nil }
-        guard let v = new.volume else { return new.muted != old.muted ? volume(1, muted: new.muted) : nil }
-        guard new.muted != old.muted || abs(v - (old.volume ?? v)) > 0.001 else { return nil }
-        return volume(Double(v), muted: new.muted)
+        guard let d = new.current, let was = old.current, was.uid != d.uid, isHeadphones(d) else { return nil }
+        return headphones(d)
     }
 
     struct Battery: Equatable {

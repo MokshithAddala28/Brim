@@ -84,9 +84,9 @@ film timer 30 40 none
 collapse
 wait 1
 film focus 40 33 none
-popup volume 0.4 0.62
+popup volume 0.62
 wait 0.8
-film volume 16 33 popup volume 0.62 0.9
+film volume 16 33 popup volume 0.9
 quit
 T
 for v in installed now; do "$OUT/bin/$v" --selftest "$OUT/scripts/film.txt" "$OUT/film-$v" > "$OUT/film-$v.txt" 2>&1; echo "film $v: $(ls "$OUT/film-$v" | wc -l)"; done

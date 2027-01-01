@@ -1,9 +1,11 @@
 import SwiftUI
 
 extension Color {
-    static let cpuGauge = Color.orange
-    static let gpuGauge = Color(red: 0.69, green: 0.45, blue: 1.0)
-    static let memoryGauge = Color(red: 0.25, green: 0.75, blue: 1.0)
+    /// The notch is black and white with one colour: this blue, and its lighter shades where two have to be told apart.
+    static let brim = Color(red: 0.04, green: 0.52, blue: 1)
+    static let cpuGauge = brim
+    static let gpuGauge = Color(red: 0.5, green: 0.8, blue: 1)
+    static let memoryGauge = Color.white
 }
 
 /// The System tab: CPU, GPU and memory gauges, a graph of the last minute, and the keep-awake switch.
@@ -70,16 +72,16 @@ struct SystemView: View {
         return Button { if on { settings.letSleep() } else { settings.stayAwake(for: nil) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: on ? "cup.and.saucer.fill" : "cup.and.saucer")
-                    .font(.system(size: 10.5, weight: .semibold)).foregroundColor(on ? .orange : .white.opacity(0.6))
+                    .font(.system(size: 10.5, weight: .semibold)).foregroundColor(on ? .gpuGauge : .white.opacity(0.6))
                 Text(on ? "Awake" : "Keep Mac awake").font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(on ? 1 : 0.7))
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
                 if on {
                     Button(awakeText) { nextAwakeTime() }
-                        .buttonStyle(FilledPillStyle(color: .orange.opacity(0.22), textColor: .orange, small: true))
+                        .buttonStyle(FilledPillStyle(color: .brim.opacity(0.28), textColor: .gpuGauge, small: true))
                         .help("How long: click to change").accessibilityLabel("Awake \(awakeText)")
                 }
-                Capsule().fill(on ? Color.orange : Color.white.opacity(0.18)).frame(width: 26, height: 15)
+                Capsule().fill(on ? Color.brim : Color.white.opacity(0.18)).frame(width: 26, height: 15)
                     .overlay(alignment: on ? .trailing : .leading) { Circle().fill(Color.white).padding(2) }
             }
             .contentShape(Rectangle())

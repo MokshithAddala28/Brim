@@ -77,7 +77,7 @@ jobs:
           # With only one Mac its files arrive without a folder.
           if ls | grep -qv '^results-'; then mkdir -p results-macos-26 && find . -mindepth 1 -maxdepth 1 ! -name 'results-*' -exec mv {} results-macos-26/ \;; fi
           echo "commit ${{ github.sha }}  build: ${{ needs.build.result }}  other Macs: ${{ needs.others.result }}" > RESULT.txt
-          for t in */tests.txt; do [ -f "$t" ] && { echo "== $t"; grep -E '✗|FAIL|no result|passed|failed' "$t"; } >> RESULT.txt; done
+          for t in */tests.txt; do [ -f "$t" ] && { echo "== $t"; grep -E '✗|FAIL|SKIP|no result|passed|failed' "$t"; } >> RESULT.txt; done
           grep -hE 'error:' */build.log | sort -u | head -40 >> RESULT.txt || true
           cat RESULT.txt
           git init -q -b 2.0-results && git add -A

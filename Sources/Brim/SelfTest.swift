@@ -312,7 +312,8 @@ enum SelfTest {
                 case "compactcard": st.compactCard = v == "camera" ? .camera : .timer
                 case "lyrics": st.lyrics = Settings.LyricsChoice(rawValue: v) ?? .ask
                 case "lyricsclosed": st.lyricsWhenClosed = v == "on"
-                case "popups": st.popupVolume = v == "on"; st.popupBattery = v == "on"; st.popupHeadphones = v == "on"
+                case "popups": st.popupBattery = v == "on"; st.popupHeadphones = v == "on"
+                case "levels": st.showLevels = v == "on"
                 case "events": st.activityEvents = v == "on"
                 case "calendar": st.showCalendar = v == "on"
                 case "ai": st.showAI = v == "on"
@@ -446,10 +447,10 @@ enum SelfTest {
                 if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
                 delay = 3
             case "settingswindow":
-                // Render the Settings window off-screen so it never takes focus.
+                // settingswindow <page> [height]. Rendered off-screen so it never takes focus.
                 let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
                 let host = NSHostingView(rootView: SettingsView(startPage: page))
-                let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: 560), styleMask: [.borderless], backing: .buffered, defer: false)
+                let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
                 w.contentView = host
                 w.orderBack(nil)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {

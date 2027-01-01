@@ -84,8 +84,8 @@ final class Settings: ObservableObject {
     /// Counts down to the next calendar event.
     @Published var activityEvents: Bool { didSet { save(activityEvents, "activityEvents") } }
     // Pop-ups in the closed notch
-    @Published var popupVolume: Bool { didSet { save(popupVolume, "popupVolume") } }
-    @Published var popupBrightness: Bool { didSet { save(popupBrightness, "popupBrightness") } }
+    /// The volume and brightness keys show in the notch, instead of in macOS's own display.
+    @Published var showLevels: Bool { didSet { save(showLevels, "showLevels") } }
     @Published var popupBattery: Bool { didSet { save(popupBattery, "popupBattery") } }
     @Published var popupHeadphones: Bool { didSet { save(popupHeadphones, "popupHeadphones") } }
     @Published var showPet: Bool { didSet { save(showPet, "showPet") } }
@@ -167,8 +167,7 @@ final class Settings: ObservableObject {
         activityPomodoro = b("activityPomodoro", true)
         activityCharging = b("activityCharging", true)
         activityEvents = b("activityEvents", true)
-        popupVolume = b("popupVolume", true)
-        popupBrightness = b("popupBrightness", true)
+        showLevels = b("showLevels", true)
         popupBattery = b("popupBattery", true)
         popupHeadphones = b("popupHeadphones", true)
         showPet = b("showPet", true)
@@ -234,7 +233,7 @@ final class Settings: ObservableObject {
         openDelay = .instant; startTab = .last; panelSize = .medium; compactCard = .timer; islandStyle = .halfPill
         activityMusic = true; activityPomodoro = true; activityCharging = true; activityEvents = true; showPet = true
         lyrics = .ask; lyricsWhenClosed = false; weather = false; weatherCity = nil
-        popupVolume = true; popupBrightness = true; popupBattery = true; popupHeadphones = true
+        showLevels = true; popupBattery = true; popupHeadphones = true
         showCalendar = true; showTimer = true; showClipboard = true; showShelf = true; showAI = true
         showSystem = true; showSound = true; showDrives = true; appVolumes = false
         letSleep(); showKeepAwake = true; commandKey = .b; showNotes = true

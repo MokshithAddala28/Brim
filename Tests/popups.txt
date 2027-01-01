@@ -1,21 +1,28 @@
 popup rules
-popup volume 0.4 0.5
+popup keys
+popup realkeys
+popup outside
+popup is none a change without a key shows nothing: macOS shows that
+popup volume 0.5
 popup is volume the volume changed
 wait 1.6
 popup is none and it goes away
 popup headphones
 popup is headphones headphones connected
-popup volume 0.4 0.45
+popup outside
 popup is headphones their own volume settling doesn't take over
 battery off 21
 battery off 20
 popup is lowBattery the battery got low
 expand
 popup is none opening the notch clears it
-popup volume 0.4 0.6
-popup is none no pop-up while it's open
+popup volume 0.6
+popup is volume the open notch shows it too
+popup headphones
+popup is volume but no news while it's open
+wait 1.6
 collapse
 set popups off
-popup volume 0.1 0.2
+popup headphones
 popup is none switched off
 set reset

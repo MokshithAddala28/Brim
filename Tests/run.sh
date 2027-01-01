@@ -10,11 +10,11 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 BAD=0
 report() { # name, lines
   if [ -z "$2" ] || echo "$2" | grep -q '^ *FAIL'; then BAD=$((BAD + 1)); echo "✗ $1"; echo "${2:-  no result: it crashed or hung}" | grep -v '^ *PASS'
-  else echo "✓ $1 ($(echo "$2" | grep -c PASS))"; fi
+  else echo "✓ $1 ($(echo "$2" | grep -c PASS))"; echo "$2" | grep SKIP; fi
 }
 brim() { # name, script
   perl -e 'alarm 150; exec @ARGV or die' "$BRIM" --selftest "$2" "$OUT/$1" >"$OUT/$1.out" 2>&1
-  report "$1" "$(grep -aE '^ *(PASS|FAIL|unknown)' "$OUT/$1/log.txt" 2>/dev/null | sed 's/^unknown/FAIL unknown/')"
+  report "$1" "$(grep -aE '^ *(PASS|FAIL|SKIP|unknown)' "$OUT/$1/log.txt" 2>/dev/null | sed 's/^unknown/FAIL unknown/')"
 }
 for t in Tests/*.txt; do
   n=$(basename "$t" .txt)

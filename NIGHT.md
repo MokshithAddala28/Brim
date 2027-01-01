@@ -54,7 +54,7 @@ Music and lyrics. Brim talks to Music and Spotify by AppleScript with a 2-second
 3. Swipe the cover to skip.
 
 Volume, brightness, battery. Don't promise to hide Apple's own pop-up unless it really works without breaking the keys.
-4. Brim's own pop-up in the closed notch for volume, mute and brightness.
+4. Brim's own display for the volume, mute and brightness keys, instead of macOS's. Never both (the owner asked for this).
 5. Battery moments: low battery and fully charged.
 6. Headphones connecting, with battery where macOS gives it.
 
@@ -133,7 +133,7 @@ except where noted:
 - [x] 7 Command bar. `Services/CommandBar.swift`, `HotKey.swift`.
 - [x] 6 Headphones connecting.
 - [x] 5 Battery low and full.
-- [x] 4 Volume, mute, brightness. `Services/Popups.swift`, `Brightness.swift`.
+- [x] 4 Volume, mute, brightness. `Services/Popups.swift`, `LevelKeys.swift`.
 - [x] 3 Swipe the cover to skip.
 - [x] 2 Scrub, shuffle, repeat, favorite.
 - [x] 1 Lyrics. `Services/Lyrics.swift`, `Views/LyricsView.swift`.
@@ -147,7 +147,9 @@ except where noted:
 - No new tab at all. Lyrics are on the back of the cover (click it), timers share the Timer tab, notes and pins share
   the Clipboard tab, weather is one line in the Calendar tab.
 - Brim's signature: a thin line along the notch's brim that fills up, used by every pop-up.
-- Pop-ups are on by default and show next to Apple's own; Brim doesn't try to hide Apple's.
+- Brim answers the volume, mute and brightness keys itself (`Services/LevelKeys.swift`, needs Accessibility), so macOS doesn't show its display.
+  It shows a level only for a key it answered: what it leaves to macOS, macOS shows. Settings, Notch has the switch.
+- Colours: black and white with one blue (`Color.brim`) and its lighter shades; red for focus, yellow for brightness, green and red for batteries.
 - Brightness uses a private macOS function, looked up while running. If it isn't there, that pop-up just never shows.
 - The command bar's shortcut is ⌃⌥B. It needs no permission. Other shortcuts are in Settings.
 - Focus streak: a weekend off doesn't break it, and today only counts once you've done a session.
@@ -164,7 +166,7 @@ For each finished feature: where it is, and how to try it in one line.
   cloud computer**, so Brim's side was only tested with made-up answers: check that words really appear.
 - Player: drag the line under the song; click shuffle and repeat, and the heart in Apple Music. Try Spotify too.
 - Swipe the cover with two fingers, left and right.
-- Pop-ups: press the volume, mute and brightness keys with the notch closed.
+- Volume, mute and brightness keys: only Brim's display should show, also with the notch open. Switch it off in Settings, Notch: only macOS's.
 - Headphones: connect AirPods; their battery should follow within about 3 seconds.
 - Battery: shows by itself at 20% and 10%, and when full.
 - Command bar: ⌃⌥B, type `tea 4 min`, Return. Then ⌃⌥B, `15% of 80`, Return, and paste. After it closes, typing should
@@ -186,4 +188,3 @@ For each finished feature: where it is, and how to try it in one line.
 
 ### Ideas for later
 - Text straight from the screen (needs the Screen Recording permission); a teleprompter under the camera; finished-download alerts.
-- Replace Apple's volume pop-up instead of joining it (needs Accessibility access, so better asked about first).

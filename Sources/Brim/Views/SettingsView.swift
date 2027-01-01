@@ -114,6 +114,7 @@ struct SettingsDetail: View {
     @ObservedObject var settings = Settings.shared
     @ObservedObject var updates = UpdateChecker.shared
     @ObservedObject var apps = AppVolumes.shared
+    @ObservedObject var keys = LevelKeys.shared
 
     var body: some View {
         Form {
@@ -202,7 +203,7 @@ struct SettingsDetail: View {
             Toggle(isOn: $settings.showPet) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Brick, the notch pet")
-                    Text("Pops up beside the camera while music plays (and sweats if the CPU is busy) or when you plug in the charger, and celebrates when you finish a focus session.")
+                    Text("Joins in with music, the charger and every finished focus session.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
@@ -212,7 +213,7 @@ struct SettingsDetail: View {
             Toggle(isOn: $settings.activityEvents) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next event")
-                    Text("Counts down the last 10 minutes. Opening the notch then shows your calendar, with a Join button for video calls.")
+                    Text("Counts down the last 10 minutes, with a Join button when you open it.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
@@ -220,12 +221,31 @@ struct SettingsDetail: View {
         } header: { Text("Live activities in the closed notch") }
 
         Section {
-            Toggle("Volume and mute", isOn: $settings.popupVolume)
-            Toggle("Screen brightness", isOn: $settings.popupBrightness)
+            Toggle(isOn: $settings.showLevels) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Show volume and brightness in the notch")
+                    Text("Replaces macOS's own display when you press the keys. Turn it off to get that one back.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .onChange(of: settings.showLevels) { on in if on && !keys.isAllowed { keys.ask() } }
+            if settings.showLevels {
+                LabeledContent("Accessibility") {
+                    if keys.isAllowed { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundColor(.green) } else { Button("Allow…") { keys.ask() } }
+                }
+                if !keys.isAllowed {
+                    note("macOS keeps showing its own until you allow this. Brim then answers the volume, mute and brightness keys. It never sees what you type.")
+                }
+            }
+        } header: { Text("Volume and brightness keys") }
+        // Notices the switch being flipped in System Settings.
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in keys.recheck() }
+
+        Section {
             Toggle("Battery low or fully charged", isOn: $settings.popupBattery)
             Toggle("Headphones connected", isOn: $settings.popupHeadphones)
         } header: { Text("Pop-ups in the closed notch") } footer: {
-            note("They show for a moment, then the notch goes back to normal. macOS still shows its own for volume and brightness.")
+            note("They show for a moment, then the notch goes back to normal.")
         }
     }
 

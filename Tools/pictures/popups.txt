@@ -1,12 +1,18 @@
 set reset
 set style notch
 set pet off
-popup volume 0.4 0.62
+popup volume 0.62
 snap volume
-popup volume 0.4 0.62 muted
+popup volume 0.2
+snap volume-low
+popup volume 0.7 headphones
+snap volume-headphones
+popup volume 0.62 muted
 snap muted
 popup brightness 0.8
 snap brightness
+popup brightness 0.15
+snap brightness-low
 battery off 30
 battery off 20
 snap low
@@ -37,5 +43,14 @@ set style hidden
 popup brightness 0.6
 wait 0.4
 snap hidden-brightness
-settingswindow notch
+set style notch
+expand
+popup volume 0.62
+wait 0.4
+snap open-volume
+popup brightness 0.8
+wait 0.3
+snap open-brightness
+collapse
+settingswindow notch 1400
 set reset

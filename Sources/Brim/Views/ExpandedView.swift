@@ -46,9 +46,14 @@ struct ExpandedView: View {
                     .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
                     .padding(.bottom, 18)
                     .transition(.melt(scale: 0.5, blur: 6, shift: CGSize(width: 0, height: 24), anchor: .bottom))
+            } else if let p = vm.popup, p.isLevel {
+                LevelPill(popup: p, bumps: vm.popups.bumps)
+                    .padding(.bottom, 14)
+                    .transition(.melt(scale: 0.5, blur: 6, shift: CGSize(width: 0, height: 24), anchor: .bottom))
             }
         }
         .animation(Motion.island, value: vm.toast)
+        .animation(Motion.island, value: vm.popup?.kind)
     }
 
     @ViewBuilder private var content: some View {
@@ -201,9 +206,11 @@ struct Sym: View {
     var size: CGFloat = 13
     var weight: NSFont.Weight = .semibold
     var color: Color = .white
+    /// How much of it is lit, for symbols that can show a level, like a speaker's waves.
+    var lit = 1.0
 
     var body: some View {
-        if let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        if let img = NSImage(systemSymbolName: name, variableValue: lit, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight)
                 .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor(color)]))) {
             Image(nsImage: img)

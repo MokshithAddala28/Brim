@@ -98,9 +98,7 @@ final class NotchViewModel: ObservableObject {
     var isPointerInside: () -> Bool = { true }
     /// Opened from the keyboard: stays open this long even with the pointer somewhere else.
     private(set) var heldOpenUntil = Date.distantPast
-    private var brightness: BrightnessMonitor?
     /// When the sound last moved to another device: its own volume settling isn't worth a pop-up.
-    private var outputSwitched = Date.distantPast
     let coverSwipe = CoverSwipe()
     /// The cover is turned over: Home shows the words.
     @Published private(set) var lyricsOpen = false
@@ -246,24 +244,18 @@ final class NotchViewModel: ObservableObject {
             guard let self, self.settings.popupBattery, let p = Popups.battery(from: old, to: new) else { return }
             self.show(p, for: 5)
         }
-        // Only listens while it's wanted.
-        settings.$popupBrightness
-            .sink { [weak self] on in
-                if !on { self?.brightness = nil; return }
-                guard self?.brightness == nil, !SelfTest.isActive else { return }
-                self?.brightness = BrightnessMonitor { [weak self] level in self?.show(Popups.brightness(level)) }
-            }
-            .store(in: &bag)
+        let keys = LevelKeys.shared
+        if !SelfTest.isActive { keys.mac = .real(audio) }
+        // Also in the open notch: macOS won't show this one.
+        keys.show = { [weak self] p, atEnd in
+            self?.popups.show(p)
+            if atEnd { self?.popups.bump() }
+        }
+        settings.$showLevels.removeDuplicates().sink { keys.want($0) }.store(in: &bag)
     }
 
     func soundChanged(from old: AudioDevices.Side, to new: AudioDevices.Side) {
-        if old.current?.uid != new.current?.uid { outputSwitched = Date() }
-        guard let p = Popups.sound(from: old, to: new) else { return }
-        if p.kind == .volume {
-            if settings.popupVolume, Date().timeIntervalSince(outputSwitched) > 2 { show(p) }
-            return
-        }
-        guard settings.popupHeadphones, let device = new.current else { return }
+        guard settings.popupHeadphones, let p = Popups.sound(from: old, to: new), let device = new.current else { return }
         show(p, for: 5)
         if SelfTest.isActive { return }
         // They tell the Mac how full they are a moment after connecting.
@@ -490,8 +482,8 @@ final class NotchViewModel: ObservableObject {
     var topGap: CGFloat { style == .pill ? (isExpanded ? 6 : 2) : 0 }
     /// Room for what hangs under the closed island's row (see `NotchLip`).
     var lipHeight: CGFloat {
-        if let p = popup { return (p.title == nil ? 0 : 18) + (p.level == nil ? 0 : 8) + (p.title != nil && p.level == nil ? 3 : 0) }
-        if activity == .charging, battery.percent != nil { return 8 }
+        if let p = popup { return (p.title == nil ? 0 : 18) + (p.level == nil ? 0 : 12) + (p.title != nil && p.level == nil ? 3 : 0) }
+        if activity == .charging, battery.percent != nil { return 12 }
         return lyricsUnderNotch ? 20 : 0
     }
     /// Height of what the closed island shows; with its gap the pill still fits the menu bar.

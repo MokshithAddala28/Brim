@@ -89,7 +89,6 @@ private struct AgendaCard: View {
 /// so the neighbouring week slides into view.
 struct WeekStrip: View {
     @ObservedObject var cal: CalendarStore
-    static let blue = Color(red: 0.04, green: 0.52, blue: 1)
 
     var body: some View {
         GeometryReader { g in
@@ -126,16 +125,16 @@ struct WeekStrip: View {
                     VStack(spacing: 1) {
                         Text(day, format: .dateTime.weekday(.abbreviated))
                             .font(.system(size: 9, weight: .semibold)).textCase(.uppercase)
-                            .foregroundColor(selected ? WeekStrip.blue : .white.opacity(0.4))
+                            .foregroundColor(selected ? Color.brim : .white.opacity(0.4))
                         Text(day, format: .dateTime.day())
                             .font(.system(size: 15, weight: .bold).monospacedDigit())
-                            .foregroundColor(selected ? WeekStrip.blue : (today ? Color(red: 1, green: 0.42, blue: 0.4) : .white))
-                        Circle().fill(cal.hasEvents(on: day) ? WeekStrip.blue : .clear)
+                            .foregroundColor(selected ? Color.brim : (today ? Color(red: 1, green: 0.42, blue: 0.4) : .white))
+                        Circle().fill(cal.hasEvents(on: day) ? Color.brim : .clear)
                             .frame(width: 4, height: 4)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)
-                    .background(selected ? WeekStrip.blue.opacity(0.16) : Color.clear,
+                    .background(selected ? Color.brim.opacity(0.16) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .animation(Motion.glow, value: selected)
                     .contentShape(Rectangle())
