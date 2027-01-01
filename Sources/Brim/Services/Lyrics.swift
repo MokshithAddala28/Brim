@@ -54,28 +54,41 @@ struct Lyrics: Equatable {
         return s.replacingOccurrences(of: "<[0-9:.]+>", with: "", options: .regularExpression)
     }
 
+    /// A line lights up a moment before it's sung.
+    private static let early = 0.15
+
     /// The line being sung at `t`; nil before the first one.
     func index(at t: Double) -> Int? {
         guard isSynced else { return nil }
-        return lines.lastIndex { $0.time <= t + 0.15 }
+        return lines.lastIndex { $0.time <= t + Self.early }
     }
 
     /// The words for the closed notch. A long line is shown in parts, each for its share of the time.
     func caption(at t: Double, most: Int) -> String {
         guard let i = index(at: t), !lines[i].text.isEmpty else { return "♪" }
-        let parts = Self.parts(lines[i].text, most: most)
-        guard parts.count > 1 else { return lines[i].text }
+        let parts = pieces(of: i, most: most)
+        return (parts.first { t < $0.until } ?? parts[parts.count - 1]).text
+    }
+
+    /// One line's parts, and how far into the song each lasts.
+    private func pieces(of i: Int, most: Int) -> [(text: String, until: Double)] {
         let next = i + 1 < lines.count ? lines[i + 1].time : .infinity
         let letters = Double(lines[i].text.count)
         // A long gap before the next line isn't spent singing.
         let sung = max(0.1, min(next - lines[i].time, letters * 0.09 + 1.5))
-        let reached = (t - lines[i].time) / sung * letters
         var passed = 0
-        for p in parts {
+        return Self.parts(lines[i].text, most: most).map { p in
             passed += p.count + 1
-            if reached < Double(passed) { return p }
+            return (p, lines[i].time + sung * Double(passed) / max(1, letters))
         }
-        return parts[parts.count - 1]
+    }
+
+    /// Every moment in the song at which other words are shown. With `most`, also the parts of a long line.
+    func turns(most: Int? = nil) -> [Double] {
+        guard isSynced else { return [] }
+        return lines.indices.flatMap { i in
+            [lines[i].time - Self.early] + (most.map { pieces(of: i, most: $0).dropLast().map(\.until) } ?? [])
+        }.sorted()
     }
 
     /// Splits at spaces into pieces of about the same length, none longer than `most` if it can be helped.

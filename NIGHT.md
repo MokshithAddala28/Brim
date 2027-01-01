@@ -37,6 +37,9 @@ starting the next: if time runs out, twelve that work are better than fifteen th
 - Animations should be clean, lively and feel native (said after trying the first 2.0 test version), and corners rounder.
   All motion comes from `Views/Motion.swift`: use its springs and `.melt`, don't add new curves. The self-test's `film`
   takes frames of Brim's own window to look at an animation; `backstage` keeps it behind the other windows meanwhile.
+- It should cost next to nothing. What moves for long (Brick, rings, rolling digits) is made of layers in `Views/Drawn.swift`
+  and `Views/PetView.swift`, which macOS moves by itself. Don't redraw such things from a `TimelineView` or a repeating
+  SwiftUI animation. `[speed]` in a commit message measures this version against earlier ones on GitHub.
 - Smooth motion, haptics, tabs you can slide across. Styles for Macs without a notch must keep working.
 - Texts in the app: short, friendly, plain English that a 12-year-old gets. No jargon.
 - Every extra can be switched off, and the default Brim must look about as simple as today. Prefer putting a feature

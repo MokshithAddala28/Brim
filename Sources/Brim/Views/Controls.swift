@@ -6,21 +6,12 @@ struct RingGauge: View {
     var color: Color
     var size: CGFloat
     var lineWidth: CGFloat { max(4, size * 0.09) }
-    @StateObject private var arrival = Arrival()
 
     var body: some View {
         ZStack {
-            Circle().stroke(color.opacity(0.2), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, arrival.here ? value ?? 0 : 0))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .opacity(value == nil ? 0 : 1)
-                .animation(Motion.fill, value: value)
-                .animation(Motion.fill, value: arrival.here)
+            Ring(value: value, color: color, lineWidth: lineWidth)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(value.map { "\(Int(($0 * 100).rounded()))" } ?? "–")
-                    .font(.system(size: size * 0.28, weight: .semibold, design: .rounded).monospacedDigit())
-                    .rolls(value.map { Int(($0 * 100).rounded()) })
+                RollingText(text: value.map { "\(Int(($0 * 100).rounded()))" } ?? "–", size: size * 0.28)
                 if value != nil {
                     Text("%").font(.system(size: size * 0.15, weight: .semibold, design: .rounded))
                         .foregroundColor(.white.opacity(0.55))
@@ -28,7 +19,6 @@ struct RingGauge: View {
             }
         }
         .frame(width: size, height: size)
-        .onAppear { arrival.now() }
     }
 }
 

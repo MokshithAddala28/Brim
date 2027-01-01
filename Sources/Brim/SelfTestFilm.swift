@@ -65,4 +65,20 @@ enum SelfTestFilm {
         check("pages turn towards their tab", ways == [0, 1, 1, -1, 0, 0], ways)
         return log
     }
+
+    private static let rolling = DigitsView(frame: CGRect(x: 0, y: 0, width: 80, height: 20))
+
+    /// digits: many changes at once. digits check: a second later only what's shown is left.
+    static func digits(_ done: Bool, in panel: NSPanel) -> String {
+        if !done {
+            panel.contentView?.addSubview(rolling)
+            rolling.layoutSubtreeIfNeeded()
+            let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+            for t in ["10:00", "9:59", "9:58", "Muted", "1:00:00", "62%", "", "7", "9:57", "9:56"] { rolling.show(t, font, .white, 12) }
+            return ""
+        }
+        let s = rolling.state
+        rolling.removeFromSuperview()
+        return "\(s.text == "9:56" && s.layers == 4 ? "PASS" : "FAIL") rolled digits leave nothing behind: \(s)\n"
+    }
 }

@@ -132,12 +132,8 @@ struct CountdownView: View {
             let left = timer.remaining(at: ctx.date)
             HStack(spacing: 16) {
                 ZStack {
-                    Circle().stroke(Color.countdown.opacity(0.2), lineWidth: 6)
-                    Circle().trim(from: 0, to: max(0.001, timer.length > 0 ? left / timer.length : 0))
-                        .stroke(Color.countdown, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Text(TimeFormat.clock(left)).font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
-                        .rolls(TimeFormat.clock(left))
-                        .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 9)
+                    Ring(value: timer.length > 0 ? left / timer.length : 0, color: .countdown, lineWidth: 6, steady: true)
+                    RollingText(text: TimeFormat.clock(left), size: 20, smallest: 0.6).padding(.horizontal, 9)
                 }
                 .frame(width: 88, height: 88)
                 VStack(alignment: .leading, spacing: 4) {

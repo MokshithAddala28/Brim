@@ -29,12 +29,10 @@ struct NotchPet: View {
 
     var body: some View {
         let mood = vm.petMood() ?? .music
-        TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
-            PetCanvas(mood: mood, t: ctx.date.timeIntervalSinceReferenceDate)
-        }
-        .frame(width: height * PetCanvas.aspect, height: height)
-        .accessibilityElement()
-        .accessibilityLabel("Brick, your notch pet, is \(mood.description)")
+        Pet(mood: mood)
+            .frame(width: height * Pet.aspect, height: height)
+            .accessibilityElement()
+            .accessibilityLabel("Brick, your notch pet, is \(mood.description)")
     }
 }
 
@@ -49,174 +47,204 @@ extension PetMood {
     }
 }
 
-/// One frame of Brick: line art on black, drawn in a 60 x 34 box (the right
-/// end is room for notes and the bolt between Brick and the camera).
-struct PetCanvas: View {
+/// Brick: line art on black, in a 60 x 34 box (the right end is room for notes and the bolt between Brick
+/// and the camera). Made of layers that macOS keeps moving, so a dancing Brick costs Brim nothing.
+struct Pet: NSViewRepresentable {
     var mood: PetMood
-    var t: Double
 
     static let box = CGSize(width: 60, height: 34)
     static var aspect: CGFloat { box.width / box.height }
 
-    var body: some View {
-        Canvas { g, size in
-            let s = size.height / Self.box.height
-            g.scaleBy(x: s, y: s)
-            draw(&g)
+    func makeNSView(context: Context) -> PetView { PetView() }
+    func updateNSView(_ v: PetView, context: Context) { if v.mood != mood { v.mood = mood } }
+}
+
+final class PetView: LayerView {
+    var mood: PetMood? { didSet { if bounds.height > 0 { still { rebuild() } } } }
+    /// How one part moves: over and over, or as a pose at one moment.
+    private var loops: [(layer: CALayer, key: String, every: Double, value: (Double) -> Any)] = []
+    private var s: CGFloat = 1
+    private static let tau = Double.pi * 2
+
+    override func rebuild() {
+        guard let mood, bounds.height > 0 else { return }
+        layer?.sublayers?.forEach { $0.removeFromSuperlayer() }
+        loops = []
+        s = bounds.height / Pet.box.height
+        if let root = layer { draw(mood, in: root) }
+        pose(at: CACurrentMediaTime())
+        for l in loops {
+            // Enough steps for a smooth curve, joined by straight lines.
+            let steps = max(12, Int(l.every * 40))
+            let a = CAKeyframeAnimation(keyPath: l.key)
+            a.values = (0...steps).map { l.value(l.every * Double($0) / Double(steps) * ($0 == steps ? 0.999999 : 1)) }
+            a.duration = l.every
+            a.repeatCount = .infinity
+            a.calculationMode = .linear
+            a.beginTime = 0.0001 // the same clock for every part, so they stay in step
+            a.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 60, preferred: 30)
+            a.isRemovedOnCompletion = false
+            l.layer.add(a, forKey: l.key)
         }
     }
 
-    private enum Eyes { case happy, wide }
+    /// Where every part is at one moment.
+    func pose(at t: Double) {
+        still { for l in loops { l.layer.setValue(l.value(t.truncatingRemainder(dividingBy: l.every)), forKeyPath: l.key) } }
+    }
 
-    private func draw(_ g: inout GraphicsContext) {
-        let white = GraphicsContext.Shading.color(.white)
-        let line = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-        let tau = Double.pi * 2
+    private func draw(_ mood: PetMood, in root: CALayer) {
+        let tau = Self.tau
+        let pet = group(in: root)
 
         // How each mood moves.
-        var headDy = sin(t * tau / 3.2) * 0.35, tail = 0.0
-        var legs = 0.0, jitter = 0.0, hop = 0.0
-        var eyes = Eyes.happy
-        switch mood {
-        case .music:
-            let b = sin(t * tau * 2)              // 120 bpm
-            headDy = abs(b) * 1.4
-            tail = b * 0.45
-        case .charging:
-            tail = sin(t * tau * 1.2) * 0.35
-        case .busy:
-            legs = sin(t * tau * 5)
-            jitter = sin(t * tau * 9) * 0.35
-            tail = 0.55 + sin(t * tau * 5) * 0.15
-            eyes = .wide
-        case .proud:
-            hop = abs(sin(t * tau * 1.1)) * 2
-            tail = sin(t * tau * 2.2) * 0.5
-            headDy = 0
+        let nod: (Double) -> Any = { [s] t in sin(t * tau / 3.2) * 0.35 * s }
+        func wag(_ every: Double, _ f: @escaping (Double) -> Double) -> CALayer {
+            let g = group(in: pet, at: CGPoint(x: 10, y: 19))
+            loops.append((g, "transform.rotation.z", every, { -f($0) }))
+            return g
         }
-
-        var p = g
-        p.translateBy(x: jitter, y: -hop)
+        let tail: CALayer
+        switch mood {
+        case .music: tail = wag(0.5) { sin($0 * tau * 2) * 0.45 } // 120 bpm
+        case .charging: tail = wag(1 / 1.2) { sin($0 * tau * 1.2) * 0.35 }
+        case .busy: tail = wag(0.2) { 0.55 + sin($0 * tau * 5) * 0.15 }
+        case .proud: tail = wag(1 / 2.2) { sin($0 * tau * 2.2) * 0.5 }
+        }
+        if mood == .busy { loops.append((pet, "transform.translation.x", 1.0 / 9, { [s] in sin($0 * tau * 9) * 0.35 * s })) }
+        if mood == .proud { loops.append((pet, "transform.translation.y", 1 / 2.2, { [s] in -abs(sin($0 * tau * 1.1)) * 2 * s })) }
 
         // Tail: curls up behind, with a brush tip.
-        var tg = p
-        tg.translateBy(x: 10, y: 19)
-        tg.rotate(by: .radians(-tail))
-        var tailPath = Path()
-        tailPath.move(to: .zero)
-        tailPath.addQuadCurve(to: CGPoint(x: -7, y: -8), control: CGPoint(x: -7, y: 0))
-        for dx in [-2.0, 0, 2.0] {
-            tailPath.move(to: CGPoint(x: -7, y: -8))
-            tailPath.addLine(to: CGPoint(x: -7 + dx, y: -11))
-        }
-        tg.stroke(tailPath, with: white, style: line)
-
-        // Legs: back pair and front pair, each with a little foot. They run when busy.
-        let tuck = 0.0
-        var legPath = Path()
-        for (i, x) in [13.0, 17, 23, 27].enumerated() {
-            let swing = legs * (i % 2 == 0 ? 1.6 : -1.6)
-            legPath.move(to: CGPoint(x: x, y: 26))
-            legPath.addLine(to: CGPoint(x: x + swing, y: 31 - tuck))
-            legPath.addLine(to: CGPoint(x: x + swing + 1.6, y: 31 - tuck))
-        }
-        p.stroke(legPath, with: white, style: line)
-
-        // Body with the X stripes from your drawing.
-        let body = CGRect(x: 10, y: 17, width: 20, height: 9)
-        p.fill(Path(body), with: .color(.black))
-        p.stroke(Path(body), with: white, style: line)
-        var stripes = Path()
-        for x0 in [12.0, 19.0] {
-            stripes.move(to: CGPoint(x: x0, y: 17)); stripes.addLine(to: CGPoint(x: x0 + 6, y: 26))
-            stripes.move(to: CGPoint(x: x0 + 6, y: 17)); stripes.addLine(to: CGPoint(x: x0, y: 26))
-        }
-        p.stroke(stripes, with: white, style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
-
-        // Head, ears and face move together.
-        var h = p
-        h.translateBy(x: 0, y: headDy)
-        for cx in [31.5, 42.5] {
-            var e = h
-            e.translateBy(x: cx, y: 6)
-            var ear = Path()
-            ear.addArc(center: .zero, radius: 3.2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            e.stroke(ear, with: white, style: line)
-            var inner = Path()
-            inner.addArc(center: CGPoint(x: 0, y: 0.4), radius: 1.4, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            e.stroke(inner, with: white, style: StrokeStyle(lineWidth: 1, lineCap: .round))
-        }
-        let head = Path(roundedRect: CGRect(x: 27, y: 6, width: 20, height: 15), cornerRadius: 1.2)
-        h.fill(head, with: .color(.black))
-        h.stroke(head, with: white, style: line)
-
-        // Eyes.
-        var face = Path()
-        for x in [31.0, 39.0] {
-            let x0 = x, x1 = x0 + 4, mid = x0 + 2, y = 12.5
-            switch eyes {
-            case .happy:
-                face.move(to: CGPoint(x: x0, y: y + 1)); face.addLine(to: CGPoint(x: mid, y: y - 1)); face.addLine(to: CGPoint(x: x1, y: y + 1))
-            case .wide:
-                face.addEllipse(in: CGRect(x: mid - 1.4, y: y - 1.4, width: 2.8, height: 2.8))
+        line(in: tail) { p in
+            p.move(to: .zero)
+            p.addQuadCurve(to: CGPoint(x: -7, y: -8), control: CGPoint(x: -7, y: 0))
+            for dx in [-2.0, 0, 2.0] {
+                p.move(to: CGPoint(x: -7, y: -8))
+                p.addLine(to: CGPoint(x: -7 + dx, y: -11))
             }
         }
-        // Mouth.
-        switch mood {
-        case .proud:
-            face.move(to: CGPoint(x: 35, y: 16)); face.addQuadCurve(to: CGPoint(x: 39, y: 16), control: CGPoint(x: 37, y: 19))
-        case .busy:
-            face.move(to: CGPoint(x: 35, y: 16.8))
-            face.addCurve(to: CGPoint(x: 39.4, y: 16.8), control1: CGPoint(x: 36.4, y: 15.4), control2: CGPoint(x: 38, y: 18.2))
-        default:
-            face.move(to: CGPoint(x: 35.5, y: 16.6)); face.addLine(to: CGPoint(x: 38.5, y: 16.6))
+
+        // Legs: back pair and front pair, each with a little foot. They run when busy.
+        func legs(_ run: Double) -> (inout Path) -> Void {
+            { p in
+                for (i, x) in [13.0, 17, 23, 27].enumerated() {
+                    let swing = run * (i % 2 == 0 ? 1.6 : -1.6)
+                    p.move(to: CGPoint(x: x, y: 26))
+                    p.addLine(to: CGPoint(x: x + swing, y: 31))
+                    p.addLine(to: CGPoint(x: x + swing + 1.6, y: 31))
+                }
+            }
         }
-        h.stroke(face, with: white, style: line)
+        let standing = line(in: pet, legs(0))
+        if mood == .busy { loops.append((standing, "path", 0.2, { [weak self] in self?.path(legs(sin($0 * tau * 5))) as Any })) }
+
+        // Body with the X stripes from your drawing.
+        line(in: pet, fill: .black) { $0.addRect(CGRect(x: 10, y: 17, width: 20, height: 9)) }
+        line(in: pet, width: 1.1, join: .miter) { p in
+            for x0 in [12.0, 19.0] {
+                p.move(to: CGPoint(x: x0, y: 17)); p.addLine(to: CGPoint(x: x0 + 6, y: 26))
+                p.move(to: CGPoint(x: x0 + 6, y: 17)); p.addLine(to: CGPoint(x: x0, y: 26))
+            }
+        }
+
+        // Head, ears and face move together.
+        let head = group(in: pet)
+        switch mood {
+        case .music: loops.append((head, "transform.translation.y", 0.25, { [s] in abs(sin($0 * tau * 2)) * 1.4 * s }))
+        case .charging, .busy: loops.append((head, "transform.translation.y", 3.2, nod))
+        case .proud: break
+        }
+        for cx in [31.5, 42.5] {
+            line(in: head) { $0.addArc(center: CGPoint(x: cx, y: 6), radius: 3.2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false) }
+            line(in: head, width: 1, join: .miter) { $0.addArc(center: CGPoint(x: cx, y: 6.4), radius: 1.4, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false) }
+        }
+        line(in: head, fill: .black) { $0.addPath(Path(roundedRect: CGRect(x: 27, y: 6, width: 20, height: 15), cornerRadius: 1.2)) }
+        line(in: head) { p in
+            for x in [31.0, 39.0] {
+                if mood == .busy { p.addEllipse(in: CGRect(x: x + 0.6, y: 11.1, width: 2.8, height: 2.8)); continue }
+                p.move(to: CGPoint(x: x, y: 13.5)); p.addLine(to: CGPoint(x: x + 2, y: 11.5)); p.addLine(to: CGPoint(x: x + 4, y: 13.5))
+            }
+            switch mood {
+            case .proud:
+                p.move(to: CGPoint(x: 35, y: 16)); p.addQuadCurve(to: CGPoint(x: 39, y: 16), control: CGPoint(x: 37, y: 19))
+            case .busy:
+                p.move(to: CGPoint(x: 35, y: 16.8))
+                p.addCurve(to: CGPoint(x: 39.4, y: 16.8), control1: CGPoint(x: 36.4, y: 15.4), control2: CGPoint(x: 38, y: 18.2))
+            default:
+                p.move(to: CGPoint(x: 35.5, y: 16.6)); p.addLine(to: CGPoint(x: 38.5, y: 16.6))
+            }
+        }
 
         // Extras floating between Brick and the camera.
         switch mood {
         case .music:
             for k in 0..<2 {
-                let f = (t / 1.8 + Double(k) * 0.5).truncatingRemainder(dividingBy: 1)
-                note(&g, at: CGPoint(x: 51 + f * 4 + Double(k) * 2, y: 15 - f * 12), alpha: 1 - f)
+                let n = group(in: root, at: CGPoint(x: 51 + Double(k) * 2, y: 15))
+                line(in: n, width: 0, fill: .white) { $0.addEllipse(in: CGRect(x: -1.3, y: -1, width: 2.6, height: 2)) }
+                line(in: n, width: 0.9) { p in
+                    p.move(to: CGPoint(x: 1.2, y: 0)); p.addLine(to: CGPoint(x: 1.2, y: -5)); p.addLine(to: CGPoint(x: 3, y: -3.6))
+                }
+                float(n, 1.8, Double(k) * 0.5) { f in (CGPoint(x: f * 4, y: -f * 12), 1 - f) }
             }
         case .charging:
-            var b = g
-            b.opacity = 0.6 + 0.4 * sin(t * tau)
-            b.draw(Text(Image(systemName: "bolt.fill")).font(.system(size: 8)).foregroundColor(.yellow), at: CGPoint(x: 54, y: 11))
+            let yellow = NSImage.SymbolConfiguration(pointSize: 8 * s, weight: .regular).applying(.init(paletteColors: [NSColor.ink(.yellow)]))
+            guard let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil)?.withSymbolConfiguration(yellow) else { break }
+            let b = CALayer()
+            b.contentsScale = sharpness
+            b.contents = bolt.layerContents(forContentsScale: sharpness)
+            b.bounds.size = bolt.size
+            b.position = CGPoint(x: 54 * s, y: 10.6 * s)
+            root.addSublayer(b)
+            loops.append((b, "opacity", 1, { 0.6 + 0.4 * sin($0 * tau) }))
         case .busy:
-            let f = (t / 0.9).truncatingRemainder(dividingBy: 1)
-            var d = g
-            d.opacity = 1 - f * 0.6
-            var drop = Path()
-            let c = CGPoint(x: 26, y: 8 + headDy + f * 8)
-            drop.move(to: CGPoint(x: c.x, y: c.y - 2.2))
-            drop.addQuadCurve(to: CGPoint(x: c.x, y: c.y + 1), control: CGPoint(x: c.x - 2.2, y: c.y + 1))
-            drop.addQuadCurve(to: CGPoint(x: c.x, y: c.y - 2.2), control: CGPoint(x: c.x + 2.2, y: c.y + 1))
-            d.fill(drop, with: .color(Color(red: 0.45, green: 0.8, blue: 1)))
+            let d = group(in: root)
+            line(in: d, width: 0, fill: NSColor(srgbRed: 0.45, green: 0.8, blue: 1, alpha: 1)) { p in
+                p.move(to: CGPoint(x: 26, y: 5.8))
+                p.addQuadCurve(to: CGPoint(x: 26, y: 9), control: CGPoint(x: 23.8, y: 9))
+                p.addQuadCurve(to: CGPoint(x: 26, y: 5.8), control: CGPoint(x: 28.2, y: 9))
+            }
+            float(d, 0.9, 0) { f in (CGPoint(x: 0, y: f * 8), 1 - f * 0.6) }
         case .proud: // confetti
-            let colors: [Color] = [.yellow, .pink, .mint, .orange, .cyan]
-            for (k, color) in colors.enumerated() {
-                let f = (t / 1.5 + Double(k) * 0.37).truncatingRemainder(dividingBy: 1)
-                var c = g
-                c.opacity = 1 - f * 0.7
-                c.translateBy(x: 50.5 + Double(k * 7 % 9) + sin((f + Double(k)) * tau) * 0.8, y: 3 + f * 27)
-                c.rotate(by: .radians(f * 5 + Double(k)))
-                c.fill(Path(CGRect(x: -1.7, y: -1.1, width: 3.4, height: 2.2)), with: .color(color))
+            for (k, color) in [Color.yellow, .pink, .mint, .orange, .cyan].enumerated() {
+                let c = group(in: root, at: CGPoint(x: 50.5 + Double(k * 7 % 9), y: 3))
+                line(in: c, width: 0, fill: .ink(color)) { $0.addRect(CGRect(x: -1.7, y: -1.1, width: 3.4, height: 2.2)) }
+                float(c, 1.5, Double(k) * 0.37) { f in (CGPoint(x: sin((f + Double(k)) * tau) * 0.8, y: f * 27), 1 - f * 0.7) }
+                loops.append((c, "transform.rotation.z", 1.5, { t in (t / 1.5 + Double(k) * 0.37).truncatingRemainder(dividingBy: 1) * 5 + Double(k) }))
             }
         }
     }
 
-    private func note(_ g: inout GraphicsContext, at c: CGPoint, alpha: Double) {
-        var n = g
-        n.opacity = alpha
-        var p = Path()
-        p.addEllipse(in: CGRect(x: c.x - 1.3, y: c.y - 1, width: 2.6, height: 2))
-        n.fill(p, with: .color(.white))
-        var stem = Path()
-        stem.move(to: CGPoint(x: c.x + 1.2, y: c.y))
-        stem.addLine(to: CGPoint(x: c.x + 1.2, y: c.y - 5))
-        stem.addLine(to: CGPoint(x: c.x + 3, y: c.y - 3.6))
-        n.stroke(stem, with: .color(.white), style: StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round))
+    /// Drifts along a way and fades, again and again.
+    private func float(_ l: CALayer, _ every: Double, _ ahead: Double, _ way: @escaping (Double) -> (CGPoint, Double)) {
+        func f(_ t: Double) -> Double { (t / every + ahead).truncatingRemainder(dividingBy: 1) }
+        loops.append((l, "transform.translation.x", every, { [s] in way(f($0)).0.x * s }))
+        loops.append((l, "transform.translation.y", every, { [s] in way(f($0)).0.y * s }))
+        loops.append((l, "opacity", every, { way(f($0)).1 }))
+    }
+
+    /// Parts that move together, turning around `at`.
+    private func group(in parent: CALayer, at p: CGPoint = .zero) -> CALayer {
+        let l = CALayer()
+        l.position = CGPoint(x: p.x * s, y: p.y * s)
+        parent.addSublayer(l)
+        return l
+    }
+
+    private func path(_ make: (inout Path) -> Void) -> CGPath {
+        var p = Path(); make(&p)
+        return p.applying(CGAffineTransform(scaleX: s, y: s)).cgPath
+    }
+
+    @discardableResult
+    private func line(in parent: CALayer, width: CGFloat = 1.5, join: CAShapeLayerLineJoin = .round, fill: NSColor? = nil, _ make: (inout Path) -> Void) -> CAShapeLayer {
+        let l = CAShapeLayer()
+        l.contentsScale = sharpness
+        l.path = path(make)
+        l.lineWidth = width * s
+        l.strokeColor = width > 0 ? .white : nil
+        l.fillColor = fill?.cgColor
+        l.lineCap = .round; l.lineJoin = join
+        parent.addSublayer(l)
+        return l
     }
 }

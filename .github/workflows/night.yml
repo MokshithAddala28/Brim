@@ -28,6 +28,19 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: results-macos-26, path: out, retention-days: 7 }
+  speed:
+    if: contains(github.event.head_commit.message, '[speed]')
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: Tools/pictures-speed.sh 2>&1 | tee speed.log
+      - run: mkdir -p out && mv dist/speed out/ && cp speed.log out/ && cp ~/Library/Logs/DiagnosticReports/Brim*.ips out/ || true
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: results-speed, path: out, retention-days: 7 }
   others:
     needs: build
     if: contains(github.event.head_commit.message, '[all macs]')
@@ -48,7 +61,7 @@ jobs:
         if: always()
         with: { name: "results-${{ matrix.mac }}", path: out, retention-days: 7 }
   report:
-    needs: [build, others]
+    needs: [build, others, speed]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     permissions:

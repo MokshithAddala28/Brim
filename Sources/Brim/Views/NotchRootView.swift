@@ -124,10 +124,7 @@ struct CollapsedView: View {
         case .music:
             EqualizerBars(active: vm.nowPlaying.isPlaying).frame(width: EqualizerBars.Bars.size.width, height: EqualizerBars.Bars.size.height)
         case .timer:
-            Text(TimeFormat.clock(vm.pomodoro.remaining))
-                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundColor(vm.pomodoro.phase.color)
-                .rolls(TimeFormat.clock(vm.pomodoro.remaining))
+            RollingText(text: TimeFormat.clock(vm.pomodoro.remaining), size: 12, color: vm.pomodoro.phase.color)
         case .countdown: ticking(.countdown) { TimeFormat.clock(vm.countdown.remaining(at: $0)) }
         case .stopwatch: ticking(.stopwatch) { TimeFormat.song(vm.stopwatch.elapsed(at: $0)) }
         case .timerDone:
@@ -139,10 +136,7 @@ struct CollapsedView: View {
                 if p.text.isEmpty {
                     Sym(name: "checkmark", size: 13, color: p.tint)
                 } else {
-                    Text(p.text)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundColor(p.tint).lineLimit(1).fixedSize()
-                        .rolls(p.text)
+                    RollingText(text: p.text, size: 12, color: p.tint).fixedSize()
                 }
             }
         case .event:
@@ -159,8 +153,7 @@ struct CollapsedView: View {
 
 private func ticking(_ color: Color, every seconds: Double = 0.5, _ text: @escaping (Date) -> String) -> some View {
     TimelineView(.animation(minimumInterval: seconds)) { ctx in
-        Text(text(ctx.date)).font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit()).foregroundColor(color).lineLimit(1).fixedSize()
-            .rolls(text(ctx.date))
+        RollingText(text: text(ctx.date), size: 12, color: color).fixedSize()
     }
 }
 

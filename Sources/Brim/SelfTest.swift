@@ -107,6 +107,10 @@ enum SelfTest {
                 panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1); panel.orderFrontRegardless()
             case "calm": Motion.stillForTest = true // as with Reduce Motion on
             case "motion": log += SelfTestFilm.check()
+            case "digits": log += SelfTestFilm.digits(parts.count > 1, in: panel); delay = 1.2
+            case "onstage": // in front again, but out of the pointer's way: macOS only keeps visible layers moving
+                panel.ignoresMouseEvents = true; panel.level = .screenSaver; panel.orderFrontRegardless()
+                log += "on stage, \(panel.occlusionState.contains(.visible) ? "visible" : "hidden")\n"; delay = 0.3
             case "film": // film <name> <frames> <ms apart> <open|close|tab x|popup …>: what's really on screen while that happens
                 delay = SelfTestFilm.run(Array(parts.dropFirst()), vm: vm, panel: panel, out: out)
             case "hover", "drag":
@@ -173,19 +177,18 @@ enum SelfTest {
             case "petmood": vm.petTestMood = parts.count > 1 ? PetMood(rawValue: parts[1]) : nil; log += "pet: \(vm.petMood()?.rawValue ?? "hidden")\n"
             case "petframes": // petframes <mood> <count>: frames at 30 fps, 12x size, for a preview GIF
                 let mood = PetMood(rawValue: parts[1]) ?? .music
+                let pet = PetView(frame: CGRect(x: 0, y: 0, width: 60 * 6, height: 34 * 6))
+                pet.mood = mood
                 for i in 0..<(Int(parts[2]) ?? 30) {
-                    let view = PetCanvas(mood: mood, t: 1000 + Double(i) / 30)
-                        .frame(width: 60 * 6, height: 34 * 6).background(Color.black)
-                    guard #available(macOS 14, *) else { break }
-                    let img = MainActor.assumeIsolated { () -> NSImage? in
-                        let r = ImageRenderer(content: view)
-                        r.scale = 2
-                        return r.nsImage
-                    }
-                    if let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
-                        try? rep.representation(using: .png, properties: [:])?
-                            .write(to: out.appendingPathComponent(String(format: "pet-%@-%03d.png", mood.rawValue, i)))
-                    }
+                    pet.pose(at: 1000 + Double(i) / 30)
+                    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 720, pixelsHigh: 408, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                     isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                          let c = NSGraphicsContext(bitmapImageRep: rep)?.cgContext else { break }
+                    c.setFillColor(.black); c.fill(CGRect(x: 0, y: 0, width: 720, height: 408))
+                    c.translateBy(x: 0, y: 408); c.scaleBy(x: 2, y: -2) // layers count from the top here
+                    pet.layer?.render(in: c)
+                    try? rep.representation(using: .png, properties: [:])?
+                        .write(to: out.appendingPathComponent(String(format: "pet-%@-%03d.png", mood.rawValue, i)))
                 }
             case "dragstate": vm.isDragging = parts[1] == "on"; delay = 0.5
             case "zone": vm.hoveredZone = DropZone(rawValue: parts[1]); delay = 0.5

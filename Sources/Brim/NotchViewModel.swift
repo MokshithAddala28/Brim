@@ -515,7 +515,7 @@ final class NotchViewModel: ObservableObject {
         case .music: forActivity = max(notchSize.height + 6, 38)
         case .popup, .timer, .timerDone, .countdown, .stopwatch, .charging, .event: forActivity = 64
         }
-        return petMood() != nil ? max(forActivity, petHeight * PetCanvas.aspect + 8) : forActivity
+        return petMood() != nil ? max(forActivity, petHeight * Pet.aspect + 8) : forActivity
     }
 
     /// Brick fills the wing's height, less a little room above and below.

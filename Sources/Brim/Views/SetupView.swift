@@ -223,10 +223,8 @@ private struct SetupPicture: View {
                            startPoint: .topLeading, endPoint: .bottomTrailing)
             Color.black.opacity(0.25).frame(height: 30)
             HStack(spacing: 0) {
-                TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
-                    PetCanvas(mood: .music, t: ctx.date.timeIntervalSinceReferenceDate)
-                }
-                .frame(width: 44 * PetCanvas.aspect, height: 44)
+                Pet(mood: .music)
+                .frame(width: 44 * Pet.aspect, height: 44)
                 Spacer(minLength: 0)
                 Image(systemName: "music.note").font(.system(size: 17, weight: .semibold)).foregroundColor(.white)
             }

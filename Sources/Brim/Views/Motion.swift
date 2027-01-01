@@ -106,11 +106,6 @@ private struct Pop<V: Equatable>: ViewModifier {
 
 extension View {
     func pops<V: Equatable>(on value: V, by: CGFloat = 0.2) -> some View { modifier(Pop(value: value, by: by)) }
-
-    /// Digits roll over to the new number.
-    func rolls<V: Equatable>(_ value: V) -> some View {
-        contentTransition(Motion.calm ? .opacity : .numericText()).animation(.spring(response: 0.34, dampingFraction: 0.86), value: value)
-    }
 }
 
 /// Turns true right after something appears, so a ring or a bar can fill up from nothing.

@@ -145,7 +145,7 @@ struct LyricsView: View {
     }
 
     private func synced(_ l: Lyrics) -> some View {
-        TimelineView(.animation(minimumInterval: 0.2, paused: !vm.nowPlaying.isPlaying)) { ctx in
+        TimelineView(SongTurns(l.turns(), in: vm.nowPlaying)) { ctx in
             LyricLines(lyrics: l, now: l.index(at: vm.nowPlaying.position(at: ctx.date))) { vm.nowPlaying.seek(to: $0) }
                 .equatable()
         }
@@ -160,6 +160,18 @@ struct LyricsView: View {
         }
         .mask(LyricLines.fade)
     }
+}
+
+/// Wakes up exactly when the next words begin, and not in between.
+private struct SongTurns: TimelineSchedule {
+    private let dates: [Date]
+
+    init(_ turns: [Double], in np: NowPlaying) {
+        // A hair later, so the words have surely begun by then.
+        dates = np.isPlaying ? turns.map { np.baseDate.addingTimeInterval($0 - np.basePosition + 0.005) } : []
+    }
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> [Date] { [start] + dates.filter { $0 > start } }
 }
 
 /// Every line, with the one being sung lit up in the middle.
@@ -214,7 +226,7 @@ struct LyricCaption: View {
     var body: some View {
         // About how many letters fit between the island's edges.
         let most = max(12, Int((vm.collapsedSize.width - 2 * max(0, vm.topRadius) - 32) / 6.4))
-        TimelineView(.animation(minimumInterval: 0.25, paused: !vm.nowPlaying.isPlaying)) { ctx in
+        TimelineView(SongTurns(store.lyrics?.turns(most: most) ?? [], in: vm.nowPlaying)) { ctx in
             let words = store.lyrics?.caption(at: vm.nowPlaying.position(at: ctx.date), most: most) ?? "♪"
             Text(words)
                 .font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)

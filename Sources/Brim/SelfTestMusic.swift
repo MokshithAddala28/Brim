@@ -54,6 +54,15 @@ enum SelfTestMusic {
             out += check("a pause shows a note", l.caption(at: 19.5, most: 40) == "♪")
             out += check("a line sung twice, shifted times, word times, and [Chorus]", two.map(\.text) == ["", "Again", "Word times", "[Chorus] sing", "Again"] && two[1].time == 9.5, two)
             out += check("a long line is split at spaces", pieces.joined(separator: " ") == words && pieces.count == 2 && pieces.allSatisfy { $0.count <= 40 }, pieces)
+            var late: [Double] = []
+            for most in [12, 28, 40] {
+                let turns = l.turns(most: most)
+                for k in 1...6000 { // every hundredth of a second for a minute
+                    let was = Double(k - 1) / 100, t = Double(k) / 100
+                    if l.caption(at: t, most: most) != l.caption(at: was, most: most), !turns.contains(where: { $0 > was - 0.0001 && $0 <= t + 0.0001 }) { late.append(t) }
+                }
+            }
+            out += check("the words wake up for every change", late.isEmpty && l.turns().count == 8, late.prefix(4))
             out += check("its first half comes first", l.caption(at: 26.2, most: 40) == pieces[0] && l.caption(at: 34, most: 40) == pieces[1])
             out += check("a file with no times gives nothing", Lyrics.parse("just words\nmore words").isEmpty)
             return out

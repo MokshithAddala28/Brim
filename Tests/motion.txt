@@ -1,2 +1,4 @@
 motion
+digits
+digits check
 quit

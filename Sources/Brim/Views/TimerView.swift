@@ -63,23 +63,14 @@ struct TimerRing: View {
     @ObservedObject var pomo: PomodoroTimer
     var size: CGFloat
     var lineWidth: CGFloat
-    @StateObject private var arrival = Arrival()
 
     var body: some View {
         let color = pomo.phase.color
         ZStack {
-            Circle().stroke(color.opacity(0.2), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, arrival.here ? pomo.progress : 0))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 0.5), value: pomo.remaining)
-                .animation(Motion.fill, value: arrival.here)
-            Text(TimeFormat.clock(pomo.remaining))
-                .font(.system(size: size < 70 ? 11 : 20, weight: .semibold, design: .rounded).monospacedDigit())
-                .rolls(TimeFormat.clock(pomo.remaining))
-                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, lineWidth + 3)
+            Ring(value: pomo.progress, color: color, lineWidth: lineWidth, steady: true)
+            RollingText(text: TimeFormat.clock(pomo.remaining), size: size < 70 ? 11 : 20, smallest: 0.7)
+                .padding(.horizontal, lineWidth + 3)
         }
         .frame(width: size, height: size)
-        .onAppear { arrival.now() }
     }
 }
