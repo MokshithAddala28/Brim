@@ -322,8 +322,18 @@ final class LockNotchCanvas: NSView {
     }
 
     var debugLock: LockNotch { lock }
-    /// Self-test: the black shape's size at this instant.
-    var debugShape: CGRect { (black.presentation() ?? black).path?.boundingBoxOfPath ?? .zero }
+    /// Self-test: the black shape's size, and the moment that's from. A busy Mac can hand out a slightly older one, so
+    /// the layer brings its own clock: seconds, counted by something it never draws.
+    var debugShape: (box: CGRect, at: Double) {
+        if black.animation(forKey: "clock") == nil {
+            let a = CABasicAnimation(keyPath: "lineDashPhase")
+            a.fromValue = 0; a.toValue = 1000; a.duration = 1000
+            black.add(a, forKey: "clock")
+            CATransaction.flush()
+        }
+        let now = black.presentation() ?? black
+        return (now.path?.boundingBoxOfPath ?? .zero, now.lineDashPhase)
+    }
 }
 
 /// The face and the words under the notch.

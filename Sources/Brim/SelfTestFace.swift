@@ -264,14 +264,15 @@ enum SelfTestFace {
             log += check("this Mac can draw on the lock screen", LockNotch.shared.canShow && LockNotch.shared.debugCheck())
             film(LockNotch()) { c, _ in
                 let l = c.debugLock, n = l.notch
-                var times: [(before: TimeInterval, after: TimeInterval)] = []
+                var times: [Double] = []
+                _ = c.debugShape // starts its clock
                 func sizes(_ m: LockNotch.Message?) -> [CGRect] {
                     l.debugStep(m)
                     return (0..<50).map { _ in
                         RunLoop.current.run(until: Date().addingTimeInterval(0.016))
-                        let before = ProcessInfo.processInfo.systemUptime, shape = c.debugShape
-                        times.append((before, ProcessInfo.processInfo.systemUptime))
-                        return shape
+                        let shape = c.debugShape
+                        times.append(shape.at)
+                        return shape.box
                     }
                 }
                 // A layout pass at the worst moment must not make it jump open.
@@ -282,9 +283,9 @@ enum SelfTestFace {
                 log += check("the lock notch never leaves the top edge", all.allSatisfy { abs($0.maxY - 120) < 0.01 })
                 log += check("it covers the real notch while open", opening.last!.width > n.width + 20 && opening.last!.height > n.height + 40)
                 log += check("it closes to just inside the real notch", closing.last!.width <= n.width && closing.last!.height <= n.height)
-                // Per frame of 1/60 s, so a busy Mac that skips a few, or stops right while measuring, isn't taken for a jump.
+                // Per frame of 1/60 s, by the animation's own clock, so a busy Mac that skips a few isn't taken for a jump.
                 let steps: [CGFloat] = (1..<all.count).map { i in
-                    let frames = max(1, (times[i].after - times[i - 1].before) * 60)
+                    let frames = max(1, (times[i] - times[i - 1]) * 60)
                     return abs(all[i].height - all[i - 1].height) / CGFloat(frames)
                 }
                 log += check("no frame jumps (largest step \(Int(steps.max()!)) pt)", steps.max()! < 16)
