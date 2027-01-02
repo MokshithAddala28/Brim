@@ -32,7 +32,7 @@ final class LevelKeys: ObservableObject {
     @Published private(set) var isAllowed = AXIsProcessTrusted()
 
     var mac: Mac?
-    /// What to show. `atEnd`: it couldn't go any further.
+    /// What to show. `atEnd`: it's as far as the key goes.
     var show: (_ p: Popups.Popup, _ atEnd: Bool) -> Void = { _, _ in }
 
     private var wanted = false
@@ -143,7 +143,7 @@ final class LevelKeys: ObservableObject {
         if let a = aim[key.isBrightness], a.on == name, Date().timeIntervalSince(a.at) < 0.4 { from = a.level }
         let to = Self.step(from, up: key.isUp, fine: fine)
         aim[key.isBrightness] = (to, name, Date())
-        return (to, to == from)
+        return (to, to == (key.isUp ? 1 : 0))
     }
 
     /// Sixteen steps from nothing to full, as on any Mac, or quarters of those. In between two, it goes to the nearest one that way.

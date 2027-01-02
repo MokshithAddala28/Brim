@@ -13,7 +13,7 @@ enum SelfTestPopups {
             LevelKeys.shared.show(Popups.volume(Double(parts[1]) ?? 0.5, muted: parts.last == "muted", on: parts.last == "headphones" ? pods : speakers), false)
         case "brightness": LevelKeys.shared.show(Popups.brightness(Double(parts[1]) ?? 0.5), false)
         case "outside": vm.soundChanged(from: side(speakers, 0.4), to: side(speakers, 0.6)) // changed, but not with a key
-        case "keys": return keys(speakers, pods, check)
+        case "keys": return keys(speakers, pods, vm.popups, check)
         case "realkeys": return realKeys(check)
         case "headphones": vm.soundChanged(from: side(speakers, 0.5), to: side(pods, 0.4))
         case "headphonesbattery": vm.popups.show(Popups.headphones(pods, battery: Int(parts[1])), for: 3)
@@ -42,7 +42,7 @@ enum SelfTestPopups {
     }
 
     /// Every key on a pretend Mac: what it does, what it shows, and what's left to macOS.
-    private static func keys(_ speakers: AudioDevice, _ pods: AudioDevice, _ check: (String, Bool, Any) -> String) -> String {
+    private static func keys(_ speakers: AudioDevice, _ pods: AudioDevice, _ popups: Popups, _ check: (String, Bool, Any) -> String) -> String {
         let k = LevelKeys.shared, was = (k.mac, k.show)
         defer { (k.mac, k.show) = was }
         var out = AudioDevices.Side(current: speakers, volume: 0.5, muted: false, canMute: true)
@@ -59,7 +59,7 @@ enum SelfTestPopups {
         log += check("play, caps lock and other keys aren't Brim's", [16, 17, 18, 19, 20, 4, 21, 22].allSatisfy { LevelKeys.read($0 << 16 | 0xA00) == nil }, "")
         log += check("volume up", press(.volumeUp) && out.volume == 0.5625 && shown.last?.p.text == "56%", shown)
         for _ in 0..<12 { _ = press(.volumeUp, again: true) }
-        log += check("full, and it bumps", out.volume == 1 && shown.last?.atEnd == true && shown.first?.atEnd == false, out)
+        log += check("full, and that's the end", out.volume == 1 && shown.last?.atEnd == true && shown.first?.atEnd == false, out)
         for _ in 0..<20 { _ = press(.volumeDown, again: true) }
         log += check("down to nothing", out.volume == 0 && shown.last?.p.text == "Muted", out)
         log += check("quarter steps with Shift and Option", press(.volumeUp, [.shift, .option]) && out.volume == 1 / 64.0, out)
@@ -68,6 +68,21 @@ enum SelfTestPopups {
         log += check("brightness", press(.brightnessDown) && screen == 0.4375 && shown.last?.p.kind == .brightness, screen ?? -1)
         log += check("headphones show themselves", Popups.volume(0.5, muted: false, on: pods).symbol == "airpodspro" && Popups.volume(0.5, muted: false, on: speakers).symbol == "speaker.wave.3.fill", "")
         log += check("steps go to the next sixteenth", LevelKeys.step(0.47, up: true) == 0.5 && LevelKeys.step(0.47, up: false) == 0.4375 && LevelKeys.step(0.5, up: true) == 0.5625, "")
+        // Holding a key at the end: one bump there, not one for every repeat.
+        k.show = was.1
+        func bumps(_ key: LevelKeys.Key, _ times: Int, again: Bool = true) -> Int {
+            let before = popups.bumps
+            for i in 0..<times { _ = press(key, again: again && i > 0) }
+            return popups.bumps - before
+        }
+        for (name, up, down) in [("volume", LevelKeys.Key.volumeUp, LevelKeys.Key.volumeDown), ("brightness", .brightnessUp, .brightnessDown)] {
+            popups.clear(); out.volume = 0.5; screen = 0.5
+            let held = [bumps(up, 60), bumps(up, 5, again: false), bumps(down, 60), bumps(down, 5, again: false), bumps(up, 3), bumps(down, 60)]
+            log += check("\(name): held at full or at nothing, it bumps once", held == [1, 0, 1, 0, 0, 1], held)
+            popups.clear()
+            log += check("\(name): already at the end, once too", bumps(down, 30) == 1, "")
+        }
+        popups.clear(); out.volume = 0.5; screen = 0.5; k.show = { shown.append(($0, $1)) }
         // Left to macOS, so Brim must show nothing.
         shown = []
         let kept = (out, screen)

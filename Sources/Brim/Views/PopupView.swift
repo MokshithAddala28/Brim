@@ -6,7 +6,7 @@ struct BrimLine: View {
     var tint: Color = .white
     /// Fills up from nothing when it appears.
     var sweeps = false
-    /// Gives a little every time this changes: pressed on at the very end.
+    /// Gives a little every time this changes: it got to the very end.
     var bumps = 0
     @StateObject private var arrival = Arrival()
 
@@ -43,8 +43,8 @@ struct LevelIcon: View {
             .rotationEffect(.degrees(isSun ? level * 135 : 0))
             .scaleEffect(isSun ? 0.78 + 0.3 * level : 1)
             .animation(Motion.snap, value: popup)
-            .pops(on: popup.symbol)
-            .pops(on: bumps)
+            // Together, so getting to nothing (a new symbol, and the end) is one little jump, not two.
+            .pops(on: "\(popup.symbol) \(bumps)")
     }
 }
 

@@ -247,10 +247,7 @@ final class NotchViewModel: ObservableObject {
         let keys = LevelKeys.shared
         if !SelfTest.isActive { keys.mac = .real(audio) }
         // Also in the open notch: macOS won't show this one.
-        keys.show = { [weak self] p, atEnd in
-            self?.popups.show(p)
-            if atEnd { self?.popups.bump() }
-        }
+        keys.show = { [weak self] p, atEnd in self?.popups.show(p, atEnd: atEnd) }
         settings.$showLevels.removeDuplicates().sink { keys.want($0) }.store(in: &bag)
     }
 

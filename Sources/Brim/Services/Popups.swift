@@ -23,13 +23,14 @@ final class Popups: ObservableObject {
     }
 
     @Published private(set) var current: Popup?
-    /// Goes up when a key is pressed and the level can't go any further: it bumps into the end.
+    /// Goes up when a level gets to the very end: it bumps into it, once.
     @Published private(set) var bumps = 0
+    private var bumped = false
     private var hide: DispatchWorkItem?
 
-    func bump() { bumps += 1 }
-
-    func show(_ p: Popup, for seconds: Double = 1.6) {
+    func show(_ p: Popup, for seconds: Double = 1.6, atEnd: Bool = false) {
+        // Not again while the key is held there, or pressed some more, until the level has moved away or this has gone.
+        if !atEnd || current?.kind != p.kind { bumped = false } else if !bumped { bumped = true; bumps += 1 }
         if current != p { current = p }
         hide?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.current = nil }
