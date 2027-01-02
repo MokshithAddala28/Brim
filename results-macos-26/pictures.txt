@@ -1,0 +1,7 @@
+compact: 9 pictures
+day: 8 pictures
+music: 12 pictures
+pill: 3 pictures
+popups: 18 pictures
+standard: 9 pictures
+tools: 26 pictures

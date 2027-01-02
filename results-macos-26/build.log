@@ -1,0 +1,1405 @@
+Building for production...
+[0/4] Write sources
+[1/4] Write swift-version-7974D3F7F03D5E95.txt
+[3/5] Compiling Brim AppDelegate.swift
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:264:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+262 |                     let gif = src.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+263 |                     let shown = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0
+264 |                     log += (n == (moving ? 3 : 1) ? "PASS" : "FAIL") + " \(name) as a GIF has \(n) frame(s)\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:265:33: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+263 |                     let shown = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0
+264 |                     log += (n == (moving ? 3 : 1) ? "PASS" : "FAIL") + " \(name) as a GIF has \(n) frame(s)\n"
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+    |                                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+267 |                     log += (says.contains("first frame") != moving ? "PASS" : "FAIL") + " \(name) warns: \(says)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:267:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+267 |                     log += (says.contains("first frame") != moving ? "PASS" : "FAIL") + " \(name) warns: \(says)\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+268 |                 }
+269 |             case "convertstate":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:270:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+268 |                 }
+269 |             case "convertstate":
+270 |                 log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+271 |             case "checkkeep":
+272 |                 Settings.shared.clipboardLimit = 40
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:278:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+276 |                 let had = vm.clipboard.items.count
+277 |                 Settings.shared.clipboardLimit = 20
+278 |                 log += (had == 30 && vm.clipboard.items.count == 20 && vm.clipboard.items.first?.text == "Text 30" ? "PASS" : "FAIL") + " choosing 20 leaves the newest 20 of \(had): \(vm.clipboard.items.count)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+279 |             case "battery":
+280 |                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging", percent: parts.count > 2 ? Int(parts[2]) : nil); delay = 0.5
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:281:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+279 |             case "battery":
+280 |                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging", percent: parts.count > 2 ? Int(parts[2]) : nil); delay = 0.5
+281 |             case "popup": log += SelfTestPopups.run(Array(parts.dropFirst()), vm: vm); delay = 0.5
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+282 |             case "checkpictures": // two different pictures of one size, then the first again
+283 |                 let pb = NSPasteboard(name: .init("brim-selftest-\(getpid())"))
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:292:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+290 |                 pb.releaseGlobally()
+291 |                 let n = vm.clipboard.items.filter { $0.kind == .image }.count
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:293:31: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+291 |                 let n = vm.clipboard.items.filter { $0.kind == .image }.count
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+    |                               `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+295 |             case "pomo":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:294:29: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+    |                             `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+295 |             case "pomo":
+296 |                 switch parts[1] {
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:340:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+338 |                 case "appvolumes": st.appVolumes = v == "on"
+339 |                 case "reset": st.resetToDefaults()
+340 |                 default: log += "unknown setting \(parts[1])\n"
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+341 |                 }
+342 |                 delay = 0.4
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:348:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+346 |                     vm.camera.debugSetAccess(map[parts[1]] ?? .unknown)
+347 |                 }
+348 |                 log += "camera: access=\(vm.camera.access) wantsOn=\(vm.camera.wantsOn) visible=\(vm.camera.isVisible) running=\(vm.camera.isRunning) wouldRun=\(vm.camera.wouldRun)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+349 |             case "swipe":
+350 |                 // swipe <dx> [dy] [strip|off]: a two-finger swipe over the week strip (or away from it)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:358:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+356 |                 _ = vm.handleScroll(at: p, deltaX: dx / 2, deltaY: 0, began: false, ended: false, momentum: true)
+357 |                 _ = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+358 |                 log += "swipe \(Int(dx)),\(Int(dy)) at \(Int(p.x)),\(Int(p.y)) used=\(used) week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+359 |                 delay = 0.5
+360 |             case "fingers":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:381:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+379 |                 default: used = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+380 |                 }
+381 |                 log += "fingers \(parts.dropFirst().joined(separator: " ")) used=\(used) offset=\(Int(vm.calendar.pageOffset))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+382 |                 delay = 0.15
+383 |             case "week":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:384:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+382 |                 delay = 0.15
+383 |             case "week":
+384 |                 log += "week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day())) offset=\(Int(vm.calendar.pageOffset)) selected=\(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())) haptics=\(Haptic.fired)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+385 |                 Haptic.fired = []
+386 |             case "daybefore": vm.calendar.shiftDays(-1) // as if the date changed while the notch was closed
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:387:32: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+385 |                 Haptic.fired = []
+386 |             case "daybefore": vm.calendar.shiftDays(-1) // as if the date changed while the notch was closed
+387 |             case "checktoday": log += (Calendar.current.isDateInToday(vm.calendar.selectedDay) == (parts[1] == "yes") ? "PASS" : "FAIL") + " \(parts.dropFirst(2).joined(separator: " "))\n"
+    |                                `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+388 |             case "realswipe":
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:391:44: warning: main actor-isolated property 'bounds' can not be referenced from a Sendable function
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+    |                                            `- warning: main actor-isolated property 'bounds' can not be referenced from a Sendable function
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSView.h:139:18: note: property declared here
+137 | - (void)scaleUnitSquareToSize:(NSSize)newUnitSize;
+138 | - (void)rotateByAngle:(CGFloat)angle;
+139 | @property NSRect bounds;
+    |                  `- note: property declared here
+140 | 
+141 | @property (getter=isFlipped, readonly) BOOL flipped;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:391:31: warning: main actor-isolated property 'contentView' can not be referenced from a Sendable function
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+    |                               `- warning: main actor-isolated property 'contentView' can not be referenced from a Sendable function
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:337:47: note: property declared here
+ 335 | - (void)setTitleWithRepresentedFilename:(NSString *)filename;
+ 336 | @property (getter=isExcludedFromWindowsMenu) BOOL excludedFromWindowsMenu;
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+     |                                               `- note: property declared here
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:392:38: warning: call to main actor-isolated instance method 'convertPoint(toScreen:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+    |                                      `- warning: call to main actor-isolated instance method 'convertPoint(toScreen:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+394 |                 let dx = Int32(Double(parts[1]) ?? 0)
+
+AppKit.NSWindow.convertPoint:3:24: note: calls to instance method 'convertPoint(toScreen:)' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @available(macOS 10.12, *)
+3 |   @MainActor open func convertPoint(toScreen point: NSPoint) -> NSPoint}
+  |                        |- note: calls to instance method 'convertPoint(toScreen:)' from outside of its actor context are implicitly asynchronous
+  |                        `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+4 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:401:100: warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+399 |                     cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+400 |                     cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+    |                                                                                                    `- warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:339:32: note: property declared here
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+     |                                `- note: property declared here
+ 340 | 
+ 341 | /// @note The styleMask can only be set on macOS 10.6 and later. Valid \c styleMask settings have the same restrictions as the \c styleMask passed to `-initWithContentRect:styleMask:backing:defer:`.  Some \c styleMask changes will cause the view hierarchy to be rebuilt, since there is a different subclass for the top level view of a borderless window than for the top level view of a titled window.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:402:122: warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+400 |                     cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+    |                                                                                                                          `- warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+404 |                 }
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:339:32: note: property declared here
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+     |                                `- note: property declared here
+ 340 | 
+ 341 | /// @note The styleMask can only be set on macOS 10.6 and later. Valid \c styleMask settings have the same restrictions as the \c styleMask passed to `-initWithContentRect:styleMask:backing:defer:`.  Some \c styleMask changes will cause the view hierarchy to be rebuilt, since there is a different subclass for the top level view of a borderless window than for the top level view of a titled window.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:403:61: warning: call to main actor-isolated instance method 'sendEvent' in a synchronous nonisolated context [#ActorIsolatedCall]
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+    |                                                             `- warning: call to main actor-isolated instance method 'sendEvent' in a synchronous nonisolated context [#ActorIsolatedCall]
+404 |                 }
+405 |                 log += "realswipe \(dx) -> week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+
+AppKit.NSWindow.sendEvent:2:22: note: calls to instance method 'sendEvent' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @MainActor open func sendEvent(_ event: NSEvent)}
+  |                      |- note: calls to instance method 'sendEvent' from outside of its actor context are implicitly asynchronous
+  |                      `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:405:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+404 |                 }
+405 |                 log += "realswipe \(dx) -> week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+406 |                 delay = 0.5
+407 |             case "events":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:408:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+406 |                 delay = 0.5
+407 |             case "events":
+408 |                 log += "events on \(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())): \(vm.calendar.eventsForSelectedDay.map { "\($0.title)@\($0.isAllDay ? "allday" : $0.start.formatted(.dateTime.hour().minute()))-\($0.end.formatted(.dateTime.hour().minute()))" }) adding=\(vm.calendar.isAddingEvent) start=\(vm.calendar.eventStart.formatted(.dateTime.hour().minute())) len=\(vm.calendar.eventLength.rawValue)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+409 |             case "checkauto": // checkauto off | on: does the timer still look for updates?
+410 |                 let u = UpdateChecker.shared, was = u.lastChecked
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:418:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+416 |                 }
+417 |                 delay = 1
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:149: warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                                                                                                                                                     `- warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:175: warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                                                                                                                                                                               `- warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:426:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+424 |                                                   (day.addingTimeInterval(9 * 3600), false, true, "due at 9 this morning"), (day.addingTimeInterval(18 * 3600), false, false, "due at 6 tonight")] {
+425 |                     let r = CalendarStore.Reminder(id: name, title: name, due: due, isAllDay: allDay, color: .orange)
+426 |                     log += (r.isOverdue(at: noon) == want ? "PASS" : "FAIL") + " at noon, \(name): \(r.isOverdue(at: noon) ? "late" : "not late")\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+427 |                 }
+428 |             case "system":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:430:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+428 |             case "system":
+429 |                 vm.system.sample()
+430 |                 log += "system: cpu=\(String(format: "%.2f", vm.system.cpu)) gpu=\(vm.system.gpu.map { String(format: "%.2f", $0) } ?? "nil") mem=\(SystemMonitor.bytes(vm.system.memoryUsed))/\(SystemMonitor.bytes(vm.system.memoryTotal)) history=\(vm.system.cpuHistory.count) active=\(vm.system.isActive)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+431 |             case "checkfinish": // a reminder in no list can't be saved, and touches nothing of the user's
+432 |                 let store = EKEventStore(), r = EKReminder(eventStore: store)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:435:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+433 |                 r.title = "Brim test"
+434 |                 let why = CalendarStore.finish(r, in: store)
+435 |                 log += (why != nil && !r.isCompleted ? "PASS" : "FAIL") + " a reminder that can't be saved stays, and says why: \(why ?? "nothing")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+436 |             case "audio":
+437 |                 let a = vm.audio
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:438:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+436 |             case "audio":
+437 |                 let a = vm.audio
+438 |                 log += "audio: out=\(a.output.current?.name ?? "nil") vol=\(a.output.volume.map { String(format: "%.2f", $0) } ?? "nil") muted=\(a.output.muted) outs=\(a.output.devices.map(\.name)) in=\(a.input.current?.name ?? "nil") invol=\(a.input.volume.map { String(format: "%.2f", $0) } ?? "nil") canMuteIn=\(a.input.canMute) apps=\(vm.appVolumes.apps.map(\.name)) access=\(vm.appVolumes.access) appsVisible=\(vm.appVolumes.isVisible)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+439 |             case "checkmic":
+440 |                 let off = AudioDevices.pressMute(level: 0.4, saved: nil), on = AudioDevices.pressMute(level: off.level, saved: off.saved)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:441:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+439 |             case "checkmic":
+440 |                 let off = AudioDevices.pressMute(level: 0.4, saved: nil), on = AudioDevices.pressMute(level: off.level, saved: off.saved)
+441 |                 log += (off.level == 0 && on.level == 0.4 && on.saved == nil ? "PASS" : "FAIL") + " muting and unmuting gives the same level back: \(on.level)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+442 |                 let after = AudioDevices.pressMute(level: 0, saved: nil).level
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:443:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+441 |                 log += (off.level == 0 && on.level == 0.4 && on.saved == nil ? "PASS" : "FAIL") + " muting and unmuting gives the same level back: \(on.level)\n"
+442 |                 let after = AudioDevices.pressMute(level: 0, saved: nil).level
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+444 |             case "drives":
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:445:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+444 |             case "drives":
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+446 |             case "eject":
+447 |                 if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:447:145: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+446 |             case "eject":
+447 |                 if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
+    |                                                                                                                                                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+448 |                 delay = 3
+449 |             case "settingswindow":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:452:28: warning: call to main actor-isolated initializer 'init(rootView:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+450 |                 // settingswindow <page> [height]. Rendered off-screen so it never takes focus.
+451 |                 let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+    |                            `- warning: call to main actor-isolated initializer 'init(rootView:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+
+SwiftUI.NSHostingView.init:2:44: note: calls to initializer 'init(rootView:)' from outside of its actor context are implicitly asynchronous
+1 | generic class NSHostingView {
+2 | @MainActor @preconcurrency required public init(rootView: Content)}
+  |                                            `- note: calls to initializer 'init(rootView:)' from outside of its actor context are implicitly asynchronous
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:453:25: warning: call to main actor-isolated initializer 'init(contentRect:styleMask:backing:defer:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+451 |                 let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+    |                         `- warning: call to main actor-isolated initializer 'init(contentRect:styleMask:backing:defer:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+454 |                 w.contentView = host
+455 |                 w.orderBack(nil)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:293:1: note: calls to initializer 'init(contentRect:styleMask:backing:defer:)' from outside of its actor context are implicitly asynchronous
+ 291 | - (NSRect)contentRectForFrameRect:(NSRect)frameRect;
+ 292 | 
+ 293 | - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backingStoreType defer:(BOOL)flag NS_DESIGNATED_INITIALIZER;
+     | |- note: calls to initializer 'init(contentRect:styleMask:backing:defer:)' from outside of its actor context are implicitly asynchronous
+     | `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+ 294 | - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backingStoreType defer:(BOOL)flag screen:(nullable NSScreen *)screen;
+ 295 | - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE; // Use initWithContentRect:. This method will throw an exception for coders that support allowsKeyedCoding, and is only available for compatibility with non keyed coding.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:454:19: warning: main actor-isolated property 'contentView' can not be mutated from a Sendable function
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+    |                   `- warning: main actor-isolated property 'contentView' can not be mutated from a Sendable function
+455 |                 w.orderBack(nil)
+456 |                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:337:47: note: mutation of this property is only permitted within the actor
+ 335 | - (void)setTitleWithRepresentedFilename:(NSString *)filename;
+ 336 | @property (getter=isExcludedFromWindowsMenu) BOOL excludedFromWindowsMenu;
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+     |                                               `- note: mutation of this property is only permitted within the actor
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:455:19: warning: call to main actor-isolated instance method 'orderBack' in a synchronous nonisolated context [#ActorIsolatedCall]
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+455 |                 w.orderBack(nil)
+    |                   `- warning: call to main actor-isolated instance method 'orderBack' in a synchronous nonisolated context [#ActorIsolatedCall]
+456 |                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+457 |                     if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+
+AppKit.NSWindow.orderBack:2:22: note: calls to instance method 'orderBack' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @MainActor open func orderBack(_ sender: Any?)}
+  |                      |- note: calls to instance method 'orderBack' from outside of its actor context are implicitly asynchronous
+  |                      `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:465:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+463 |                 delay = 1.2
+464 |             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
+465 |                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+466 |             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+467 |             case "noicons": SelfTest.noIcons = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:466:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+464 |             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
+465 |                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
+466 |             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+467 |             case "noicons": SelfTest.noIcons = true
+468 |             case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:470:99: warning: capture of 'vm' with non-Sendable type 'NotchViewModel' in a '@Sendable' closure [#SendableClosureCaptures]
+468 |             case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
+469 |                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
+470 |                     log += parts[0] == "cal" ? SelfTestCalendar.run(Array(parts.dropFirst()), vm: vm) : SelfTestTools.run(Array(parts.dropFirst()), vm: vm)
+    |                                                                                                   `- warning: capture of 'vm' with non-Sendable type 'NotchViewModel' in a '@Sendable' closure [#SendableClosureCaptures]
+471 |                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { step(n + 1) }
+472 |                 }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/NotchViewModel.swift:69:13: note: class 'NotchViewModel' does not conform to the 'Sendable' protocol
+ 67 | }
+ 68 | 
+ 69 | final class NotchViewModel: ObservableObject {
+    |             `- note: class 'NotchViewModel' does not conform to the 'Sendable' protocol
+ 70 |     @Published var isExpanded = false
+ 71 |     /// Self-test only: shows the pet in this mood whatever the Mac is doing.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:474:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+472 |                 }
+473 |                 return
+474 |             case "face": log += SelfTestFace.run(parts, out: out)
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+475 |             case "nonotch": // act as if this Mac had no notch
+476 |                 NotchGeometry.testWithoutNotch = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:480:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+478 |                 delay = 0.5
+479 |             case "screens":
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:71: warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                                                                       `- warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:92: warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                                                                                            `- warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:483:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+484 |             case "awake": // what macOS itself says this Brim is holding
+485 |                 let p = Process(), pipe = Pipe()
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:490:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+488 |                 let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+489 |                 let mine = text.split(separator: "\n").filter { $0.contains("pid \(getpid())(") }
+490 |                 log += "awake: mac=\(mine.contains { $0.contains("PreventUserIdleSystemSleep") }) screen=\(mine.contains { $0.contains("DisplaySleep") }) switch=\(Settings.shared.keepAwake)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+491 |             case "render": log += SelfTestMixer.renderTest()
+492 |             case "mixer":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:491:28: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+489 |                 let mine = text.split(separator: "\n").filter { $0.contains("pid \(getpid())(") }
+490 |                 log += "awake: mac=\(mine.contains { $0.contains("PreventUserIdleSystemSleep") }) screen=\(mine.contains { $0.contains("DisplaySleep") }) switch=\(Settings.shared.keepAwake)\n"
+491 |             case "render": log += SelfTestMixer.renderTest()
+    |                            `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+492 |             case "mixer":
+493 |                 SelfTestMixer.run(parts) { log += $0; writeLog() }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:493:44: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+491 |             case "render": log += SelfTestMixer.renderTest()
+492 |             case "mixer":
+493 |                 SelfTestMixer.run(parts) { log += $0; writeLog() }
+    |                                            `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+494 |                 delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
+495 |             case "quit": write(); exit(0)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:43:14: warning: concurrently-executed local function 'writeLog()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 41 |             writeLog()
+ 42 |         }
+ 43 |         func writeLog() { try? log.write(to: out.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8) }
+    |              `- warning: concurrently-executed local function 'writeLog()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 44 | 
+ 45 |         vm.airDropper = { items in log += "airdrop called with \(items.count) item(s): \(items.map { String(describing: $0) }.joined(separator: ", "))\n" }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:35:14: warning: concurrently-executed local function 'write()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 33 |         let savedClipboard = NSPasteboard.general.string(forType: .string)
+ 34 |         let usesClipboard = lines.contains { $0.hasPrefix("copytext") }
+ 35 |         func write() {
+    |              `- warning: concurrently-executed local function 'write()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 36 |             if usesClipboard {
+ 37 |                 NSPasteboard.general.clearContents()
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:496:22: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+494 |                 delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
+495 |             case "quit": write(); exit(0)
+496 |             default: log += "unknown: \(lines[n])\n"
+    |                      `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+497 |             }
+498 |             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { step(n + 1) }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:22: warning: 'isPlayable' was deprecated in macOS 13.0: Use load(.isPlayable) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                      `- warning: 'isPlayable' was deprecated in macOS 13.0: Use load(.isPlayable) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:39: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:82: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                                                                                  `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:395:24: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+393 |     private static func soundOnly(_ url: URL) -> AVAsset {
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+    |                        `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+397 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:396:129: warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+    |                                                                                                                                 `- warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+397 |         }
+398 |         return only
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:396:153: warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+    |                                                                                                                                                         `- warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+397 |         }
+398 |         return only
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:404:25: warning: 'tracks' was deprecated in macOS 13.0: Use load(.tracks) instead [#DeprecatedDeclaration]
+402 |         DispatchQueue.global(qos: .userInitiated).async {
+403 |             let file = AVURLAsset(url: url)
+404 |             guard !file.tracks.isEmpty else { return finish(.failure(ConvertError("macOS can't open this kind of video."))) }
+    |                         `- warning: 'tracks' was deprecated in macOS 13.0: Use load(.tracks) instead [#DeprecatedDeclaration]
+405 |             if target == .m4a && file.tracks(withMediaType: .audio).isEmpty { return finish(.failure(ConvertError("This video has no sound."))) }
+406 |             let asset = target == .m4a ? soundOnly(url) : file
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:405:39: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+403 |             let file = AVURLAsset(url: url)
+404 |             guard !file.tracks.isEmpty else { return finish(.failure(ConvertError("macOS can't open this kind of video."))) }
+405 |             if target == .m4a && file.tracks(withMediaType: .audio).isEmpty { return finish(.failure(ConvertError("This video has no sound."))) }
+    |                                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+406 |             let asset = target == .m4a ? soundOnly(url) : file
+407 |             func export(_ preset: String, orElse: (() -> Void)?) {
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:430:22: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+428 |     private static func gif(_ url: URL, to out: URL) throws -> URL {
+429 |         let asset = AVURLAsset(url: url)
+430 |         guard !asset.tracks(withMediaType: .video).isEmpty else { throw ConvertError("macOS can't open this kind of video.") }
+    |                      `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+431 |         let maker = AVAssetImageGenerator(asset: asset)
+432 |         maker.appliesPreferredTrackTransform = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:436:38: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+434 |         maker.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 24)
+435 |         maker.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 24)
+436 |         let n = max(1, Int(min(asset.duration.seconds, 60) * 12))
+    |                                      `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+437 |         guard let dest = CGImageDestinationCreateWithURL(out as CFURL, UTType.gif.identifier as CFString, n, nil) else { throw ConvertError("Couldn't make the GIF.") }
+438 |         CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:534:23: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+532 |         } catch {
+533 |             let asset = AVURLAsset(url: url)
+534 |             if !asset.tracks(withMediaType: .video).isEmpty, asset.tracks(withMediaType: .audio).isEmpty { throw ConvertError("This video has no sound.") }
+    |                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+535 |             throw error
+536 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:534:68: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+532 |         } catch {
+533 |             let asset = AVURLAsset(url: url)
+534 |             if !asset.tracks(withMediaType: .video).isEmpty, asset.tracks(withMediaType: .audio).isEmpty { throw ConvertError("This video has no sound.") }
+    |                                                                    `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+535 |             throw error
+536 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:28:9: warning: 'SecKeychainGetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+26 |         Self.lock.lock(); defer { Self.lock.unlock() }
+27 |         var before: DarwinBoolean = true
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+   |         `- warning: 'SecKeychainGetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:29:9: warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+27 |         var before: DarwinBoolean = true
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+   |         `- warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+31 |         var out: CFTypeRef?
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:30:17: warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+   |                 `- warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+31 |         var out: CFTypeRef?
+32 |         var q = query
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/UpdateChecker.swift:126:17: warning: capture of 'self' with non-Sendable type 'UpdateChecker' in an isolated closure
+ 40 | /// update whose signature is wrong is thrown away. If only the copying fails, the .dmg is
+ 41 | /// opened so it can be dragged in by hand.
+ 42 | final class UpdateChecker: ObservableObject {
+    |             `- note: class 'UpdateChecker' does not conform to the 'Sendable' protocol
+ 43 |     static let shared = UpdateChecker()
+ 44 | 
+    :
+124 |         func finish(_ result: ParseResult) {
+125 |             DispatchQueue.main.async {
+126 |                 self.lastChecked = Date()
+    |                 `- warning: capture of 'self' with non-Sendable type 'UpdateChecker' in an isolated closure
+127 |                 switch result {
+128 |                 case .success(let release):
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/AudioDevices.swift:37:90: warning: forming 'UnsafeRawPointer' to a variable of type 'T'; this is likely incorrect because 'T' may contain an object reference.
+ 35 |         var a = address(sel, scope)
+ 36 |         var v = value
+ 37 |         return AudioObjectSetPropertyData(obj, &a, 0, nil, UInt32(MemoryLayout<T>.size), &v) == noErr
+    |                                                                                          `- warning: forming 'UnsafeRawPointer' to a variable of type 'T'; this is likely incorrect because 'T' may contain an object reference.
+ 38 |     }
+ 39 | 
+
+[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[3/5] Write Objects.LinkFileList
+[4/5] Linking Brim
+Build complete! (91.95s)
+Building for production...
+[0/4] Write sources
+[1/4] Write swift-version-7974D3F7F03D5E95.txt
+[3/5] Compiling Brim AppDelegate.swift
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:264:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+262 |                     let gif = src.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+263 |                     let shown = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0
+264 |                     log += (n == (moving ? 3 : 1) ? "PASS" : "FAIL") + " \(name) as a GIF has \(n) frame(s)\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:265:33: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+263 |                     let shown = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0
+264 |                     log += (n == (moving ? 3 : 1) ? "PASS" : "FAIL") + " \(name) as a GIF has \(n) frame(s)\n"
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+    |                                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+267 |                     log += (says.contains("first frame") != moving ? "PASS" : "FAIL") + " \(name) warns: \(says)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:267:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+265 |                     if moving { log += (abs(shown - 0.3) < 0.02 ? "PASS" : "FAIL") + " each frame stays as long as before: \(shown)\n" }
+266 |                     let says = Converter.loss(from, .image, to: .gif) ?? ""
+267 |                     log += (says.contains("first frame") != moving ? "PASS" : "FAIL") + " \(name) warns: \(says)\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+268 |                 }
+269 |             case "convertstate":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:270:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+268 |                 }
+269 |             case "convertstate":
+270 |                 log += "convert: \(vm.convert.map { "files=\($0.files.map(\.lastPathComponent)) targets=\($0.targets.map(\.rawValue)) chosen=\($0.chosen.map(\.rawValue).sorted()) state=\($0.state)" } ?? "none")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+271 |             case "checkkeep":
+272 |                 Settings.shared.clipboardLimit = 40
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:278:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+276 |                 let had = vm.clipboard.items.count
+277 |                 Settings.shared.clipboardLimit = 20
+278 |                 log += (had == 30 && vm.clipboard.items.count == 20 && vm.clipboard.items.first?.text == "Text 30" ? "PASS" : "FAIL") + " choosing 20 leaves the newest 20 of \(had): \(vm.clipboard.items.count)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+279 |             case "battery":
+280 |                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging", percent: parts.count > 2 ? Int(parts[2]) : nil); delay = 0.5
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:281:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+279 |             case "battery":
+280 |                 vm.battery.debugSet(plugged: parts[1] != "off", charging: parts[1] == "charging", percent: parts.count > 2 ? Int(parts[2]) : nil); delay = 0.5
+281 |             case "popup": log += SelfTestPopups.run(Array(parts.dropFirst()), vm: vm); delay = 0.5
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+282 |             case "checkpictures": // two different pictures of one size, then the first again
+283 |                 let pb = NSPasteboard(name: .init("brim-selftest-\(getpid())"))
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:292:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+290 |                 pb.releaseGlobally()
+291 |                 let n = vm.clipboard.items.filter { $0.kind == .image }.count
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:293:31: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+291 |                 let n = vm.clipboard.items.filter { $0.kind == .image }.count
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+    |                               `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+295 |             case "pomo":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:294:29: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+292 |                 log += (n == 2 ? "PASS" : "FAIL") + " two pictures of the same size are both kept, a repeat only once: \(n)\n"
+293 |             case "clipitems": log += "clipboard items: \(vm.clipboard.items.map { "\($0.kind):\($0.text)" })\n"
+294 |             case "haptics": log += "haptics fired: \(Haptic.fired)\n"; Haptic.fired = []
+    |                             `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+295 |             case "pomo":
+296 |                 switch parts[1] {
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:340:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+338 |                 case "appvolumes": st.appVolumes = v == "on"
+339 |                 case "reset": st.resetToDefaults()
+340 |                 default: log += "unknown setting \(parts[1])\n"
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+341 |                 }
+342 |                 delay = 0.4
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:348:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+346 |                     vm.camera.debugSetAccess(map[parts[1]] ?? .unknown)
+347 |                 }
+348 |                 log += "camera: access=\(vm.camera.access) wantsOn=\(vm.camera.wantsOn) visible=\(vm.camera.isVisible) running=\(vm.camera.isRunning) wouldRun=\(vm.camera.wouldRun)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+349 |             case "swipe":
+350 |                 // swipe <dx> [dy] [strip|off]: a two-finger swipe over the week strip (or away from it)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:358:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+356 |                 _ = vm.handleScroll(at: p, deltaX: dx / 2, deltaY: 0, began: false, ended: false, momentum: true)
+357 |                 _ = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+358 |                 log += "swipe \(Int(dx)),\(Int(dy)) at \(Int(p.x)),\(Int(p.y)) used=\(used) week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+359 |                 delay = 0.5
+360 |             case "fingers":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:381:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+379 |                 default: used = vm.handleScroll(at: p, deltaX: 0, deltaY: 0, began: false, ended: true, momentum: false)
+380 |                 }
+381 |                 log += "fingers \(parts.dropFirst().joined(separator: " ")) used=\(used) offset=\(Int(vm.calendar.pageOffset))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+382 |                 delay = 0.15
+383 |             case "week":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:384:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+382 |                 delay = 0.15
+383 |             case "week":
+384 |                 log += "week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day())) offset=\(Int(vm.calendar.pageOffset)) selected=\(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())) haptics=\(Haptic.fired)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+385 |                 Haptic.fired = []
+386 |             case "daybefore": vm.calendar.shiftDays(-1) // as if the date changed while the notch was closed
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:387:32: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+385 |                 Haptic.fired = []
+386 |             case "daybefore": vm.calendar.shiftDays(-1) // as if the date changed while the notch was closed
+387 |             case "checktoday": log += (Calendar.current.isDateInToday(vm.calendar.selectedDay) == (parts[1] == "yes") ? "PASS" : "FAIL") + " \(parts.dropFirst(2).joined(separator: " "))\n"
+    |                                `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+388 |             case "realswipe":
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:391:44: warning: main actor-isolated property 'bounds' can not be referenced from a Sendable function
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+    |                                            `- warning: main actor-isolated property 'bounds' can not be referenced from a Sendable function
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSView.h:139:18: note: property declared here
+137 | - (void)scaleUnitSquareToSize:(NSSize)newUnitSize;
+138 | - (void)rotateByAngle:(CGFloat)angle;
+139 | @property NSRect bounds;
+    |                  `- note: property declared here
+140 | 
+141 | @property (getter=isFlipped, readonly) BOOL flipped;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:391:31: warning: main actor-isolated property 'contentView' can not be referenced from a Sendable function
+389 |                 // A real NSEvent scroll through the panel's hosting view (tests the coordinate plumbing).
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+    |                               `- warning: main actor-isolated property 'contentView' can not be referenced from a Sendable function
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:337:47: note: property declared here
+ 335 | - (void)setTitleWithRepresentedFilename:(NSString *)filename;
+ 336 | @property (getter=isExcludedFromWindowsMenu) BOOL excludedFromWindowsMenu;
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+     |                                               `- note: property declared here
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:392:38: warning: call to main actor-isolated instance method 'convertPoint(toScreen:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+390 |                 let f = vm.calendar.stripFrame
+391 |                 let h = panel.contentView?.bounds.height ?? 0
+392 |                 let screenPt = panel.convertPoint(toScreen: NSPoint(x: f.midX, y: h - f.midY))
+    |                                      `- warning: call to main actor-isolated instance method 'convertPoint(toScreen:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+393 |                 let primaryH = NSScreen.screens.first?.frame.height ?? 0
+394 |                 let dx = Int32(Double(parts[1]) ?? 0)
+
+AppKit.NSWindow.convertPoint:3:24: note: calls to instance method 'convertPoint(toScreen:)' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @available(macOS 10.12, *)
+3 |   @MainActor open func convertPoint(toScreen point: NSPoint) -> NSPoint}
+  |                        |- note: calls to instance method 'convertPoint(toScreen:)' from outside of its actor context are implicitly asynchronous
+  |                        `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+4 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:401:100: warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+399 |                     cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+400 |                     cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+    |                                                                                                    `- warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:339:32: note: property declared here
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+     |                                `- note: property declared here
+ 340 | 
+ 341 | /// @note The styleMask can only be set on macOS 10.6 and later. Valid \c styleMask settings have the same restrictions as the \c styleMask passed to `-initWithContentRect:styleMask:backing:defer:`.  Some \c styleMask changes will cause the view hierarchy to be rebuilt, since there is a different subclass for the top level view of a borderless window than for the top level view of a titled window.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:402:122: warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+400 |                     cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+    |                                                                                                                          `- warning: main actor-isolated property 'windowNumber' can not be referenced from a Sendable function
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+404 |                 }
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:339:32: note: property declared here
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+     |                                `- note: property declared here
+ 340 | 
+ 341 | /// @note The styleMask can only be set on macOS 10.6 and later. Valid \c styleMask settings have the same restrictions as the \c styleMask passed to `-initWithContentRect:styleMask:backing:defer:`.  Some \c styleMask changes will cause the view hierarchy to be rebuilt, since there is a different subclass for the top level view of a borderless window than for the top level view of a titled window.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:403:61: warning: call to main actor-isolated instance method 'sendEvent' in a synchronous nonisolated context [#ActorIsolatedCall]
+401 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(panel.windowNumber))
+402 |                     cg.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(panel.windowNumber))
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+    |                                                             `- warning: call to main actor-isolated instance method 'sendEvent' in a synchronous nonisolated context [#ActorIsolatedCall]
+404 |                 }
+405 |                 log += "realswipe \(dx) -> week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+
+AppKit.NSWindow.sendEvent:2:22: note: calls to instance method 'sendEvent' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @MainActor open func sendEvent(_ event: NSEvent)}
+  |                      |- note: calls to instance method 'sendEvent' from outside of its actor context are implicitly asynchronous
+  |                      `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:405:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+403 |                     if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+404 |                 }
+405 |                 log += "realswipe \(dx) -> week=\(vm.calendar.weekStart.formatted(.dateTime.month(.abbreviated).day()))\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+406 |                 delay = 0.5
+407 |             case "events":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:408:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+406 |                 delay = 0.5
+407 |             case "events":
+408 |                 log += "events on \(vm.calendar.selectedDay.formatted(.dateTime.month(.abbreviated).day())): \(vm.calendar.eventsForSelectedDay.map { "\($0.title)@\($0.isAllDay ? "allday" : $0.start.formatted(.dateTime.hour().minute()))-\($0.end.formatted(.dateTime.hour().minute()))" }) adding=\(vm.calendar.isAddingEvent) start=\(vm.calendar.eventStart.formatted(.dateTime.hour().minute())) len=\(vm.calendar.eventLength.rawValue)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+409 |             case "checkauto": // checkauto off | on: does the timer still look for updates?
+410 |                 let u = UpdateChecker.shared, was = u.lastChecked
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:418:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+416 |                 }
+417 |                 delay = 1
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:149: warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                                                                                                                                                     `- warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:420:175: warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+418 |             case "tabs": log += "visible tabs: \(vm.visibleTabs.map(\.rawValue))\n"
+419 |             case "size":
+420 |                 log += "size: setting=\(vm.panelSize.rawValue) open=\(Int(vm.expandedSize.width))x\(Int(vm.expandedSize.height)) window=\(Int(panel.frame.width))x\(Int(panel.frame.height)) titles=\(vm.showsTabTitles) tabs=\(vm.visibleTabs.count)\n"
+    |                                                                                                                                                                               `- warning: main actor-isolated property 'frame' can not be referenced from a Sendable function
+421 |             case "checkoverdue":
+422 |                 let day = Calendar.current.startOfDay(for: Date()), noon = day.addingTimeInterval(12 * 3600)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:426:21: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+424 |                                                   (day.addingTimeInterval(9 * 3600), false, true, "due at 9 this morning"), (day.addingTimeInterval(18 * 3600), false, false, "due at 6 tonight")] {
+425 |                     let r = CalendarStore.Reminder(id: name, title: name, due: due, isAllDay: allDay, color: .orange)
+426 |                     log += (r.isOverdue(at: noon) == want ? "PASS" : "FAIL") + " at noon, \(name): \(r.isOverdue(at: noon) ? "late" : "not late")\n"
+    |                     `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+427 |                 }
+428 |             case "system":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:430:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+428 |             case "system":
+429 |                 vm.system.sample()
+430 |                 log += "system: cpu=\(String(format: "%.2f", vm.system.cpu)) gpu=\(vm.system.gpu.map { String(format: "%.2f", $0) } ?? "nil") mem=\(SystemMonitor.bytes(vm.system.memoryUsed))/\(SystemMonitor.bytes(vm.system.memoryTotal)) history=\(vm.system.cpuHistory.count) active=\(vm.system.isActive)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+431 |             case "checkfinish": // a reminder in no list can't be saved, and touches nothing of the user's
+432 |                 let store = EKEventStore(), r = EKReminder(eventStore: store)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:435:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+433 |                 r.title = "Brim test"
+434 |                 let why = CalendarStore.finish(r, in: store)
+435 |                 log += (why != nil && !r.isCompleted ? "PASS" : "FAIL") + " a reminder that can't be saved stays, and says why: \(why ?? "nothing")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+436 |             case "audio":
+437 |                 let a = vm.audio
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:438:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+436 |             case "audio":
+437 |                 let a = vm.audio
+438 |                 log += "audio: out=\(a.output.current?.name ?? "nil") vol=\(a.output.volume.map { String(format: "%.2f", $0) } ?? "nil") muted=\(a.output.muted) outs=\(a.output.devices.map(\.name)) in=\(a.input.current?.name ?? "nil") invol=\(a.input.volume.map { String(format: "%.2f", $0) } ?? "nil") canMuteIn=\(a.input.canMute) apps=\(vm.appVolumes.apps.map(\.name)) access=\(vm.appVolumes.access) appsVisible=\(vm.appVolumes.isVisible)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+439 |             case "checkmic":
+440 |                 let off = AudioDevices.pressMute(level: 0.4, saved: nil), on = AudioDevices.pressMute(level: off.level, saved: off.saved)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:441:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+439 |             case "checkmic":
+440 |                 let off = AudioDevices.pressMute(level: 0.4, saved: nil), on = AudioDevices.pressMute(level: off.level, saved: off.saved)
+441 |                 log += (off.level == 0 && on.level == 0.4 && on.saved == nil ? "PASS" : "FAIL") + " muting and unmuting gives the same level back: \(on.level)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+442 |                 let after = AudioDevices.pressMute(level: 0, saved: nil).level
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:443:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+441 |                 log += (off.level == 0 && on.level == 0.4 && on.saved == nil ? "PASS" : "FAIL") + " muting and unmuting gives the same level back: \(on.level)\n"
+442 |                 let after = AudioDevices.pressMute(level: 0, saved: nil).level
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+444 |             case "drives":
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:445:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+443 |                 log += (after > 0.1 ? "PASS" : "FAIL") + " a microphone muted before Brim restarted comes back on: \(after)\n"
+444 |             case "drives":
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+446 |             case "eject":
+447 |                 if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:447:145: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+445 |                 log += "drives: \(vm.drives.drives.map { "\($0.name) [\($0.detail)] image=\($0.isDiskImage)" }) problem=\(vm.drives.problem ?? "-")\n"
+446 |             case "eject":
+447 |                 if let d = vm.drives.drives.first(where: { $0.name == parts.dropFirst().joined(separator: " ") }) { vm.drives.eject(d) } else { log += "eject: no such drive\n" }
+    |                                                                                                                                                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+448 |                 delay = 3
+449 |             case "settingswindow":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:452:28: warning: call to main actor-isolated initializer 'init(rootView:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+450 |                 // settingswindow <page> [height]. Rendered off-screen so it never takes focus.
+451 |                 let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+    |                            `- warning: call to main actor-isolated initializer 'init(rootView:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+
+SwiftUI.NSHostingView.init:2:44: note: calls to initializer 'init(rootView:)' from outside of its actor context are implicitly asynchronous
+1 | generic class NSHostingView {
+2 | @MainActor @preconcurrency required public init(rootView: Content)}
+  |                                            `- note: calls to initializer 'init(rootView:)' from outside of its actor context are implicitly asynchronous
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:453:25: warning: call to main actor-isolated initializer 'init(contentRect:styleMask:backing:defer:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+451 |                 let page = SettingsPage(rawValue: parts.count > 1 ? parts[1] : "general") ?? .general
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+    |                         `- warning: call to main actor-isolated initializer 'init(contentRect:styleMask:backing:defer:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+454 |                 w.contentView = host
+455 |                 w.orderBack(nil)
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:293:1: note: calls to initializer 'init(contentRect:styleMask:backing:defer:)' from outside of its actor context are implicitly asynchronous
+ 291 | - (NSRect)contentRectForFrameRect:(NSRect)frameRect;
+ 292 | 
+ 293 | - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backingStoreType defer:(BOOL)flag NS_DESIGNATED_INITIALIZER;
+     | |- note: calls to initializer 'init(contentRect:styleMask:backing:defer:)' from outside of its actor context are implicitly asynchronous
+     | `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+ 294 | - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backingStoreType defer:(BOOL)flag screen:(nullable NSScreen *)screen;
+ 295 | - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE; // Use initWithContentRect:. This method will throw an exception for coders that support allowsKeyedCoding, and is only available for compatibility with non keyed coding.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:454:19: warning: main actor-isolated property 'contentView' can not be mutated from a Sendable function
+452 |                 let host = NSHostingView(rootView: SettingsView(startPage: page))
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+    |                   `- warning: main actor-isolated property 'contentView' can not be mutated from a Sendable function
+455 |                 w.orderBack(nil)
+456 |                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:337:47: note: mutation of this property is only permitted within the actor
+ 335 | - (void)setTitleWithRepresentedFilename:(NSString *)filename;
+ 336 | @property (getter=isExcludedFromWindowsMenu) BOOL excludedFromWindowsMenu;
+ 337 | @property (nullable, strong) __kindof NSView *contentView;
+     |                                               `- note: mutation of this property is only permitted within the actor
+ 338 | @property (nullable, weak) id<NSWindowDelegate> delegate;
+ 339 | @property (readonly) NSInteger windowNumber;
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:455:19: warning: call to main actor-isolated instance method 'orderBack' in a synchronous nonisolated context [#ActorIsolatedCall]
+453 |                 let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 720, height: parts.count > 2 ? Double(parts[2]) ?? 560 : 560), styleMask: [.borderless], backing: .buffered, defer: false)
+454 |                 w.contentView = host
+455 |                 w.orderBack(nil)
+    |                   `- warning: call to main actor-isolated instance method 'orderBack' in a synchronous nonisolated context [#ActorIsolatedCall]
+456 |                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+457 |                     if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+
+AppKit.NSWindow.orderBack:2:22: note: calls to instance method 'orderBack' from outside of its actor context are implicitly asynchronous
+1 | class NSWindow {
+2 | @MainActor open func orderBack(_ sender: Any?)}
+  |                      |- note: calls to instance method 'orderBack' from outside of its actor context are implicitly asynchronous
+  |                      `- note: main actor isolation inferred from inheritance from class 'NSResponder'
+3 | 
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:465:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+463 |                 delay = 1.2
+464 |             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
+465 |                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+466 |             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+467 |             case "noicons": SelfTest.noIcons = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:466:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+464 |             case "setup": // setup open <item,item…> | state <item> <state> | click <x> <y> | snap <name> | new | real
+465 |                 log += SelfTestSetup.run(Array(parts.dropFirst()), vm: vm, out: out); delay = 0.5
+466 |             case "music": log += SelfTestMusic.run(Array(parts.dropFirst()), vm: vm); delay = 0.6
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+467 |             case "noicons": SelfTest.noIcons = true
+468 |             case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:470:99: warning: capture of 'vm' with non-Sendable type 'NotchViewModel' in a '@Sendable' closure [#SendableClosureCaptures]
+468 |             case "tool", "cal": // from a timer, like pomotest: some of these wait for real time to pass
+469 |                 Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in
+470 |                     log += parts[0] == "cal" ? SelfTestCalendar.run(Array(parts.dropFirst()), vm: vm) : SelfTestTools.run(Array(parts.dropFirst()), vm: vm)
+    |                                                                                                   `- warning: capture of 'vm' with non-Sendable type 'NotchViewModel' in a '@Sendable' closure [#SendableClosureCaptures]
+471 |                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { step(n + 1) }
+472 |                 }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/NotchViewModel.swift:69:13: note: class 'NotchViewModel' does not conform to the 'Sendable' protocol
+ 67 | }
+ 68 | 
+ 69 | final class NotchViewModel: ObservableObject {
+    |             `- note: class 'NotchViewModel' does not conform to the 'Sendable' protocol
+ 70 |     @Published var isExpanded = false
+ 71 |     /// Self-test only: shows the pet in this mood whatever the Mac is doing.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:474:26: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+472 |                 }
+473 |                 return
+474 |             case "face": log += SelfTestFace.run(parts, out: out)
+    |                          `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+475 |             case "nonotch": // act as if this Mac had no notch
+476 |                 NotchGeometry.testWithoutNotch = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:480:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+478 |                 delay = 0.5
+479 |             case "screens":
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:71: warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                                                                       `- warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:482:92: warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+480 |                 log += "screens: \(NSScreen.screens.map(\.frame)) keyboard on \(NSScreen.main?.frame ?? .zero)\n"
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+    |                                                                                            `- warning: main actor-isolated property 'frame' can not be referenced from a nonisolated context
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+484 |             case "awake": // what macOS itself says this Brim is holding
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSWindow.h:359:29: note: property declared here
+ 357 | @property (readonly) NSRect cascadingReferenceFrame API_AVAILABLE(macos(15.0));
+ 358 | 
+ 359 | @property (readonly) NSRect frame;
+     |                             `- note: property declared here
+ 360 | 
+ 361 | /*! Subclasses can override \c animationResizeTime: to control the total time for the frame change.
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:483:27: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+481 |                 let want = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+482 |                 log += (want.map { $0.frame.contains(CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 1)) } == true ? "PASS" : "FAIL") + " the island is on the notch's screen, or the main one\n"
+483 |             case "sizes": log += "sizes: \(vm.style.rawValue) closed=\(vm.collapsedSize) open=\(vm.expandedSize) gap=\(vm.topGap) expanded=\(vm.isExpanded)\n"
+    |                           `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+484 |             case "awake": // what macOS itself says this Brim is holding
+485 |                 let p = Process(), pipe = Pipe()
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:490:17: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+488 |                 let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+489 |                 let mine = text.split(separator: "\n").filter { $0.contains("pid \(getpid())(") }
+490 |                 log += "awake: mac=\(mine.contains { $0.contains("PreventUserIdleSystemSleep") }) screen=\(mine.contains { $0.contains("DisplaySleep") }) switch=\(Settings.shared.keepAwake)\n"
+    |                 `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+491 |             case "render": log += SelfTestMixer.renderTest()
+492 |             case "mixer":
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:491:28: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+489 |                 let mine = text.split(separator: "\n").filter { $0.contains("pid \(getpid())(") }
+490 |                 log += "awake: mac=\(mine.contains { $0.contains("PreventUserIdleSystemSleep") }) screen=\(mine.contains { $0.contains("DisplaySleep") }) switch=\(Settings.shared.keepAwake)\n"
+491 |             case "render": log += SelfTestMixer.renderTest()
+    |                            `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+492 |             case "mixer":
+493 |                 SelfTestMixer.run(parts) { log += $0; writeLog() }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:493:44: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+491 |             case "render": log += SelfTestMixer.renderTest()
+492 |             case "mixer":
+493 |                 SelfTestMixer.run(parts) { log += $0; writeLog() }
+    |                                            `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+494 |                 delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
+495 |             case "quit": write(); exit(0)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:43:14: warning: concurrently-executed local function 'writeLog()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 41 |             writeLog()
+ 42 |         }
+ 43 |         func writeLog() { try? log.write(to: out.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8) }
+    |              `- warning: concurrently-executed local function 'writeLog()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 44 | 
+ 45 |         vm.airDropper = { items in log += "airdrop called with \(items.count) item(s): \(items.map { String(describing: $0) }.joined(separator: ", "))\n" }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:35:14: warning: concurrently-executed local function 'write()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 33 |         let savedClipboard = NSPasteboard.general.string(forType: .string)
+ 34 |         let usesClipboard = lines.contains { $0.hasPrefix("copytext") }
+ 35 |         func write() {
+    |              `- warning: concurrently-executed local function 'write()' must be marked as '@Sendable'; this is an error in the Swift 6 language mode
+ 36 |             if usesClipboard {
+ 37 |                 NSPasteboard.general.clearContents()
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTest.swift:496:22: warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+494 |                 delay = parts.count > 2 ? Double(parts[2]) ?? 150 : 150
+495 |             case "quit": write(); exit(0)
+496 |             default: log += "unknown: \(lines[n])\n"
+    |                      `- warning: mutation of captured var 'log' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+497 |             }
+498 |             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { step(n + 1) }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:22: warning: 'isPlayable' was deprecated in macOS 13.0: Use load(.isPlayable) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                      `- warning: 'isPlayable' was deprecated in macOS 13.0: Use load(.isPlayable) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:39: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/SelfTestConvert.swift:64:82: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+ 62 |         case .video:
+ 63 |             let a = AVURLAsset(url: u)
+ 64 |             return a.isPlayable && !a.tracks(withMediaType: .video).isEmpty && a.duration.seconds > 0.3
+    |                                                                                  `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+ 65 |         case .sound:
+ 66 |             guard let f = try? AVAudioFile(forReading: u), f.length > 1000,
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:395:24: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+393 |     private static func soundOnly(_ url: URL) -> AVAsset {
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+    |                        `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+397 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:396:129: warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+    |                                                                                                                                 `- warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+397 |         }
+398 |         return only
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:396:153: warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+394 |         let asset = AVURLAsset(url: url), only = AVMutableComposition()
+395 |         for t in asset.tracks(withMediaType: .audio) {
+396 |             try? only.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(t.timeRange, of: t, at: t.timeRange.start)
+    |                                                                                                                                                         `- warning: 'timeRange' was deprecated in macOS 13.0: Use load(.timeRange) instead [#DeprecatedDeclaration]
+397 |         }
+398 |         return only
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:404:25: warning: 'tracks' was deprecated in macOS 13.0: Use load(.tracks) instead [#DeprecatedDeclaration]
+402 |         DispatchQueue.global(qos: .userInitiated).async {
+403 |             let file = AVURLAsset(url: url)
+404 |             guard !file.tracks.isEmpty else { return finish(.failure(ConvertError("macOS can't open this kind of video."))) }
+    |                         `- warning: 'tracks' was deprecated in macOS 13.0: Use load(.tracks) instead [#DeprecatedDeclaration]
+405 |             if target == .m4a && file.tracks(withMediaType: .audio).isEmpty { return finish(.failure(ConvertError("This video has no sound."))) }
+406 |             let asset = target == .m4a ? soundOnly(url) : file
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:405:39: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+403 |             let file = AVURLAsset(url: url)
+404 |             guard !file.tracks.isEmpty else { return finish(.failure(ConvertError("macOS can't open this kind of video."))) }
+405 |             if target == .m4a && file.tracks(withMediaType: .audio).isEmpty { return finish(.failure(ConvertError("This video has no sound."))) }
+    |                                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+406 |             let asset = target == .m4a ? soundOnly(url) : file
+407 |             func export(_ preset: String, orElse: (() -> Void)?) {
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:430:22: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+428 |     private static func gif(_ url: URL, to out: URL) throws -> URL {
+429 |         let asset = AVURLAsset(url: url)
+430 |         guard !asset.tracks(withMediaType: .video).isEmpty else { throw ConvertError("macOS can't open this kind of video.") }
+    |                      `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+431 |         let maker = AVAssetImageGenerator(asset: asset)
+432 |         maker.appliesPreferredTrackTransform = true
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:436:38: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+434 |         maker.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 24)
+435 |         maker.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 24)
+436 |         let n = max(1, Int(min(asset.duration.seconds, 60) * 12))
+    |                                      `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+437 |         guard let dest = CGImageDestinationCreateWithURL(out as CFURL, UTType.gif.identifier as CFString, n, nil) else { throw ConvertError("Couldn't make the GIF.") }
+438 |         CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:534:23: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+532 |         } catch {
+533 |             let asset = AVURLAsset(url: url)
+534 |             if !asset.tracks(withMediaType: .video).isEmpty, asset.tracks(withMediaType: .audio).isEmpty { throw ConvertError("This video has no sound.") }
+    |                       `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+535 |             throw error
+536 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Converter.swift:534:68: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+532 |         } catch {
+533 |             let asset = AVURLAsset(url: url)
+534 |             if !asset.tracks(withMediaType: .video).isEmpty, asset.tracks(withMediaType: .audio).isEmpty { throw ConvertError("This video has no sound.") }
+    |                                                                    `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+535 |             throw error
+536 |         }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:28:9: warning: 'SecKeychainGetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+26 |         Self.lock.lock(); defer { Self.lock.unlock() }
+27 |         var before: DarwinBoolean = true
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+   |         `- warning: 'SecKeychainGetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:29:9: warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+27 |         var before: DarwinBoolean = true
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+   |         `- warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+31 |         var out: CFTypeRef?
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/Face/Secrets.swift:30:17: warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+28 |         SecKeychainGetUserInteractionAllowed(&before)
+29 |         SecKeychainSetUserInteractionAllowed(interactive)
+30 |         defer { SecKeychainSetUserInteractionAllowed(before.boolValue) }
+   |                 `- warning: 'SecKeychainSetUserInteractionAllowed' was deprecated in macOS 10.10: SecKeychain is deprecated [#DeprecatedDeclaration]
+31 |         var out: CFTypeRef?
+32 |         var q = query
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/UpdateChecker.swift:126:17: warning: capture of 'self' with non-Sendable type 'UpdateChecker' in an isolated closure
+ 40 | /// update whose signature is wrong is thrown away. If only the copying fails, the .dmg is
+ 41 | /// opened so it can be dragged in by hand.
+ 42 | final class UpdateChecker: ObservableObject {
+    |             `- note: class 'UpdateChecker' does not conform to the 'Sendable' protocol
+ 43 |     static let shared = UpdateChecker()
+ 44 | 
+    :
+124 |         func finish(_ result: ParseResult) {
+125 |             DispatchQueue.main.async {
+126 |                 self.lastChecked = Date()
+    |                 `- warning: capture of 'self' with non-Sendable type 'UpdateChecker' in an isolated closure
+127 |                 switch result {
+128 |                 case .success(let release):
+
+/Users/runner/work/Brim/Brim/Sources/Brim/Services/AudioDevices.swift:37:90: warning: forming 'UnsafeRawPointer' to a variable of type 'T'; this is likely incorrect because 'T' may contain an object reference.
+ 35 |         var a = address(sel, scope)
+ 36 |         var v = value
+ 37 |         return AudioObjectSetPropertyData(obj, &a, 0, nil, UInt32(MemoryLayout<T>.size), &v) == noErr
+    |                                                                                          `- warning: forming 'UnsafeRawPointer' to a variable of type 'T'; this is likely incorrect because 'T' may contain an object reference.
+ 38 |     }
+ 39 | 
+
+[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[3/5] Write Objects.LinkFileList
+[4/5] Linking Brim
+Build complete! (76.54s)
+Built /Users/runner/work/Brim/Brim/Brim.app (version 1.11.1, x86_64+arm64, signed: ad hoc)

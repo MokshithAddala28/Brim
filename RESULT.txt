@@ -1,0 +1,9 @@
+commit 1c94bbfcf8eb0f860b2b087a6c9451008e521128  build: success  other Macs: success
+== results-macos-15-intel/tests.txt
+Everything passed.
+== results-macos-15/tests.txt
+Everything passed.
+== results-macos-26-intel/tests.txt
+Everything passed.
+== results-macos-26/tests.txt
+Everything passed.

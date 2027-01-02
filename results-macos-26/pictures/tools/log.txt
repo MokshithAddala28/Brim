@@ -1,0 +1,5 @@
+window 534x204 at (245.0, 564.0) level 27
+hover 0,95 -> expanded=true tab=clipboard
+pet: proud
+pet: hidden
+hover 0,95 -> expanded=true tab=clipboard
