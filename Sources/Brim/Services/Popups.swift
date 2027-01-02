@@ -48,11 +48,11 @@ final class Popups: ObservableObject {
     static func volume(_ level: Double, muted: Bool, on d: AudioDevice? = nil) -> Popup {
         let off = muted || level < 0.005
         let symbol = off ? "speaker.slash.fill" : d.flatMap { isHeadphones($0) ? $0.symbol : nil } ?? "speaker.wave.3.fill"
-        return Popup(kind: .volume, symbol: symbol, text: off ? "Muted" : percent(level), level: level, tint: off ? .white.opacity(0.4) : .brim, lit: off ? 1 : level)
+        return Popup(kind: .volume, symbol: symbol, text: off ? "Muted" : percent(level), level: level, tint: .white.opacity(off ? 0.4 : 1), lit: off ? 1 : level)
     }
 
     static func brightness(_ level: Double) -> Popup {
-        Popup(kind: .brightness, symbol: "sun.max.fill", text: percent(level), level: level, tint: .sunlight)
+        Popup(kind: .brightness, symbol: "sun.max.fill", text: percent(level), level: level)
     }
 
     static func headphones(_ d: AudioDevice, battery: Int? = nil) -> Popup {

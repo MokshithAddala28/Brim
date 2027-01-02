@@ -148,7 +148,7 @@ except where noted:
 - Brim's signature: a thin line along the notch's brim that fills up, used by every pop-up.
 - Brim answers the volume, mute and brightness keys itself (`Services/LevelKeys.swift`, needs Accessibility), so macOS doesn't show its display.
   It shows a level only for a key it answered: what it leaves to macOS, macOS shows. Settings, Notch has the switch.
-- Colours: black and white with one blue (`Color.brim`) and its lighter shades; red for focus, yellow for brightness, green and red for batteries.
+- Colours: black and white with one blue (`Color.brim`) and its lighter shades; volume and brightness are all white; red for focus, green and red for batteries.
 - Brightness uses a private macOS function, looked up while running. If it isn't there, that pop-up just never shows.
 - The command bar's shortcut is ⌃⌥B. It needs no permission. Other shortcuts are in Settings.
 - Focus streak: a weekend off doesn't break it, and today only counts once you've done a session.

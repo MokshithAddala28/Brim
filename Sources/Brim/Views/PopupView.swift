@@ -1,9 +1,5 @@
 import SwiftUI
 
-extension Color {
-    static let sunlight = Color(red: 1, green: 0.8, blue: 0.25)
-}
-
 /// The line along the notch's brim that fills up: volume, brightness, battery. It glows in its own colour.
 struct BrimLine: View {
     var level: Double
@@ -43,7 +39,7 @@ struct LevelIcon: View {
 
     var body: some View {
         let isSun = popup.kind == .brightness, level = popup.level ?? 1
-        Sym(name: popup.symbol, size: 13, color: isSun ? .sunlight : .white.opacity(popup.text == "Muted" ? 0.8 : 1), lit: popup.lit)
+        Sym(name: popup.symbol, size: 13, color: .white.opacity(popup.text == "Muted" ? 0.8 : 1), lit: popup.lit)
             .rotationEffect(.degrees(isSun ? level * 135 : 0))
             .scaleEffect(isSun ? 0.78 + 0.3 * level : 1)
             .animation(Motion.snap, value: popup)
